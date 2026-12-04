@@ -1143,3 +1143,30 @@ Staging test hesabı (`staging-uploader@vizcad.test`) yalnız staging'de `role='
 - **Görsel yükleme** (admin oturumuyla, `content-type: image/png`): 800×500 PNG kabul edildi. Anahtarı `blog/a/{id}.png`, URL'si eski `/api/blog/image/...` biçiminde ve 200 `image/png` dönüyor. Aynı dosya ikinci kez yüklenince aynı kayıt geldi (SHA ile tekilleştirme çalışıyor). PNG gibi gösterilen bir SVG 415 ile reddedildi.
 - **Not:** `multipart/form-data` CSRF kontrolünde reddediliyor. Bu bilerek böyle: uç ham gövde bekliyor, admin istemcisi de dosyayı kendi türüyle gönderiyor.
 - **Bekleyen:** yazar ekranı, önbellek ekranı ve editörde görsel seçicinin tarayıcıda gözle kontrolü.
+
+### Pazarlama JS bütçesi (PR: `rewrite-marketing-js`, 4 Aralık 2026)
+Ölçüm `pnpm size:marketing` (`scripts/checkMarketingJs.ts`) ile yapıldı. Script, TanStack Start manifest'inden her pazarlama sayfasının giriş script'ini ve modulepreload listesini (kök, `{-$locale}` ve yaprak rota) okur. Bunlara statik import zincirini ekler; `import()` ile yüklenen chunk'lar sayılmaz. Boyutlar gzip -9 ve brotli 11 ile ölçülür.
+
+| Sayfa | Önce (gzip / brotli) | Sonra (gzip / brotli) |
+|---|---|---|
+| `/` (landing) | 275,4 / 239,0 KB | 126,2 / 110,8 KB |
+| `/blog`, `/blog/page/N` | 275,3 / 238,9 KB | 128,4 / 112,7 KB |
+| `/blog/{slug}` | 276,9 / 240,3 KB | 129,9 / 114,0 KB |
+| `/authors/{slug}` | 276,0 / 239,5 KB | 129,0 / 113,2 KB |
+
+**Sebep.** Rota seçeneklerinden `head`, `validateSearch`, `loader` ve `headers` bölünmez, istemci giriş chunk'ında kalır. Bunlar büyük modüllerden import ediliyordu:
+- `noindexHead` `#/auth/pages`'ten geliyordu ve giriş formlarını getiriyordu.
+- `validateFileSearch` `FileDetailPage`'ten geliyordu ve dosya sayfasının tamamını, Radix ile birlikte getiriyordu.
+- Kök rota tüm uygulama sözlüklerini (`I18nProvider`), Radix toast'ları ve Radix `Button`'ı statik yüklüyordu.
+
+**Yapılanlar.**
+- `noindexHead` `shared/noindexHead.ts`'e, `validateFileSearch` `app/files/fileSearch.ts`'e, `isNodePath` `viewer/tree/nodePath.ts`'e taşındı.
+- Uygulama sağlayıcıları `components/AppProviders.tsx`'te toplandı ve kökten `lazy()` ile yükleniyor. Pazarlama yolları sağlayıcısız çizilir; bu sayfalar uygulama metni ve toast kullanmaz. Kök 404 sayfası düz işaretlemedir.
+- Blog loader ve head'i `components/marketing/blog/list.ts`'e taşındı. `pageHeaders` kendi modülünde. Loader'lar sunucu fonksiyonlarını `import()` ile yükler.
+- Pazarlama ikonları ve kök 404 ikonu düz SVG (`components/staticIcons.tsx`), böylece `lucide-react` çalışma zamanı girişte yok.
+
+**Kural.** Rota dosyalarındaki bölünmeyen seçenekler yalnız küçük, bileşensiz modüllerden import eder. Kök rotaya statik import eklemek her sayfanın ilk JS'ine eklemektir.
+
+**Kalan ve karar.** Kalan ~115 KB gzip'in tamamı çerçeve: react-dom 63,6, router-core 20,6, seroval ve Start istemcisi ~11, React + store + scheduler ~6,5, router hook chunk'ları ~5. Bizim kodumuz ~13 KB. Hidrate eden bir TanStack Start 1.169 + React 19 sayfası 120 KB gzip'in altına inemez. Brotli'de (Cloudflare tarayıcıya brotli gönderir) bütün sayfalar 120 KB'ın altında.
+- `pnpm build` ve `pnpm deploy:staging` script'i koşturur. En kötü sayfa **132 KB gzip** tavanını aşarsa build düşer. Tavan bir mandaldır: sayfalar küçüldükçe düşürülür, gerekçesi buraya yazılmadan yükseltilmez. §7.5 hedefi (120 KB) raporda ayrıca gösterilir.
+- 120 KB gzip için tek yol pazarlama sayfalarını hiç hidrate etmemek (JS 0). Router-core `serverSsr.disableHydration()` içeriyor ama Start 1.169 her istekte `dehydrate()` çağırıyor; bu yüzden ya Start yükseltmesi (`hydrate: false` rota seçeneği) ya da kökte `<Scripts>` ve modulepreload'ları atlayan bir uyarlama gerekiyor. Bunun bedeli, landing three.js (6f) ve iletişim formu (6d) için ada (island) script'leri. Karar bekliyor.
