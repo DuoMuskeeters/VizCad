@@ -73,6 +73,8 @@ export const STATUS: Record<AppError['_tag'], number> = {
   PlaceholderMismatch: 422,
   UnknownPage: 404,
   TranslationIncomplete: 422,
+  LegalUnavailable: 404,
+  LegalImmutable: 409,
 }
 
 /** Denial reasons the UI may show ("disabled + why", docs/08 §4). Everything else stays a server diagnostic. */

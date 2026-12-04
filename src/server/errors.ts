@@ -224,10 +224,12 @@ export class SlugConflict extends Data.TaggedError('SlugConflict')<{}> {}
  * the cause; they carry no content. Reasons: `locale-closed` (D9: blog not open in this locale), `en-not-live` (K3),
  * `archived`, `no-draft`, `invalid-fields` (with `fields`), `not-live`, `other-locales-live` (unpublishing `en` without
  * the confirm flag; `fields` lists the locales), `published-before` (only a never-published post can be deleted),
- * `render-limit` (the markdown nests too deep or renders too large; `fields` is `depth` or `output`).
+ * `render-limit` (the markdown nests too deep or renders too large; `fields` is `depth` or `output`). Legal documents
+ * (6e): `no-controller` (`privacy`/`kvkk`, or a text naming the controller, without `legal.controller`), `draft-marker`
+ * (the text still carries the DRAFT marker of an unreviewed draft).
  */
 export class PublishBlocked extends Data.TaggedError('PublishBlocked')<{
-  readonly reason: 'locale-closed' | 'en-not-live' | 'archived' | 'no-draft' | 'invalid-fields' | 'not-live' | 'other-locales-live' | 'published-before' | 'render-limit'
+  readonly reason: 'locale-closed' | 'en-not-live' | 'archived' | 'no-draft' | 'invalid-fields' | 'not-live' | 'other-locales-live' | 'published-before' | 'render-limit' | 'no-controller' | 'draft-marker'
   readonly fields?: ReadonlyArray<string>
 }> {}
 
@@ -275,6 +277,12 @@ export class UnknownPage extends Data.TaggedError('UnknownPage')<{}> {}
 export class TranslationIncomplete extends Data.TaggedError('TranslationIncomplete')<{
   readonly missing: ReadonlyArray<string>
 }> {}
+
+/** No such legal document, version or draft (or `kvkk` outside `tr`), docs/12 §3.1. */
+export class LegalUnavailable extends Data.TaggedError('LegalUnavailable')<{}> {}
+
+/** A published legal version never changes (docs/12 §1.3): a new text is a new version. */
+export class LegalImmutable extends Data.TaggedError('LegalImmutable')<{}> {}
 
 /** Every error a route handler may have to map to a response. */
 export type AppError =
@@ -348,3 +356,5 @@ export type AppError =
   | PlaceholderMismatch
   | UnknownPage
   | TranslationIncomplete
+  | LegalUnavailable
+  | LegalImmutable
