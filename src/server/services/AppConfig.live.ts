@@ -7,6 +7,9 @@ const Text = Schema.Trimmed.check(Schema.isMinLength(1))
 const optionalText = Schema.optional(Text)
 const Hex32 = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/))
 
+/** A single address (no display name, no spaces or line breaks). */
+const EmailAddress = Schema.Trimmed.check(Schema.isMaxLength(254), Schema.isPattern(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/))
+
 const HttpUrl = Schema.URLFromString.check(
   Schema.makeFilter((url: URL) => url.protocol === 'https:' || url.protocol === 'http:' || 'must be an http(s) URL'),
 )
@@ -53,6 +56,8 @@ const EnvSchema = Schema.Struct({
   SHARE_PROOF_KEY: optionalText,
   /** Unix seconds; trash retention counts from at least this time (legacy trash at cutover). Unset means 0. */
   TRASH_RETENTION_FLOOR: Schema.optional(Schema.String.check(Schema.isPattern(/^\d{1,12}$/))),
+  /** Contact form recipient when the `contact.recipient` site setting is unset. Unset too: the form is closed. */
+  CONTACT_RECIPIENT: Schema.optional(EmailAddress),
 })
 type Env = typeof EnvSchema.Type
 
@@ -195,6 +200,7 @@ export const decodeEnv = Effect.fnUntraced(function* (env: object) {
     shareProofKey: yield* shareProofKey(e),
     securityLogRetentionDays: 90,
     trashRetentionFloor: e.TRASH_RETENTION_FLOOR === undefined ? 0 : Number(e.TRASH_RETENTION_FLOOR),
+    contactRecipient: Option.fromUndefinedOr(e.CONTACT_RECIPIENT),
   })
 })
 
