@@ -11,6 +11,7 @@ import * as DbMemory from '../../services/Db.memory'
 import * as Storage from '../../services/Storage'
 import { seedAuthor, seedPost } from '../../testing/blog'
 import { jpegBytes, pngBytes, svgBytes, webpBytes } from '../../testing/cmsImages'
+import { beforeGuardedBatch } from '../../testing/races'
 import { rows, T0 } from '../../testing/fixtures'
 import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset } from './assets'
 
@@ -25,17 +26,9 @@ const keys = Storage.MemoryStorageControl.use((c) => c.keys)
 type Database = Parameters<Parameters<Db['Service']['use']>[0]>[0]
 const exec = (statement: (d: Database) => Promise<unknown>) => Db.use((db) => db.use(statement))
 
-/**
- * Runs `body` with a Db that applies `write` just before its `at`-th query: another request's save landing between
- * the program's reads and its batch.
- */
-const withWriteBefore = <A, E, R>(at: number, write: (d: Database) => Promise<unknown>, body: Effect.Effect<A, E, R>) =>
-  Db.use((inner) => {
-    let calls = 0
-    return body.pipe(
-      Effect.provideService(Db, Db.of({ use: (query) => (++calls === at ? inner.use(write).pipe(Effect.andThen(inner.use(query))) : inner.use(query)) })),
-    )
-  })
+/** Runs `body` while another request's `write` lands just before its guarded batch (after its reads). */
+const withWriteBefore = <A, E, R>(write: (d: Database) => Promise<unknown>, body: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(beforeGuardedBatch(exec(write)), (db) => body.pipe(Effect.provideService(Db, db)))
 
 describe('uploadAsset', () => {
   it.effect('stores PNG, JPEG and WebP under blog/a/ with their content type and returns the legacy URL', () =>
@@ -205,16 +198,14 @@ describe('asset usage and delete', () => {
   it.effect('a save that lands between the usage check and the delete stops the delete (batch guard)', () =>
     run(Effect.gen(function* () {
       yield* seedPost({ id: 'p1', slug: 'one' })
-      // deleteAsset reads the row (1), checks usage (2), then runs its batch (3): the write lands before 3.
       const inDraft = yield* uploaded(1)
       const draftError = yield* withWriteBefore(
-        3,
         (d) => d.insert(schema.postDrafts).values({ postId: 'p1', locale: 'tr', slug: 'bir', title: 'T', excerpt: '', contentMd: `![x](${inDraft.url})`, revision: 1, updatedAt: new Date(T0 * 1000) }),
         deleteAsset({ assetId: inDraft.id }),
       ).pipe(Effect.flip)
       assert.deepStrictEqual(draftError._tag === 'AssetInUse' ? draftError.places : draftError._tag, ['draft'])
       const asCover = yield* uploaded(2)
-      const coverError = yield* withWriteBefore(3, (d) => d.update(schema.posts).set({ coverAssetId: asCover.id }).where(eq(schema.posts.id, 'p1')), deleteAsset({ assetId: asCover.id })).pipe(Effect.flip)
+      const coverError = yield* withWriteBefore((d) => d.update(schema.posts).set({ coverAssetId: asCover.id }).where(eq(schema.posts.id, 'p1')), deleteAsset({ assetId: asCover.id })).pipe(Effect.flip)
       assert.strictEqual(coverError._tag, 'AssetInUse')
       // Both images and their objects are still there, and the cover was not emptied by ON DELETE SET NULL.
       assert.strictEqual((yield* rows('cmsAssets')).length, 2)

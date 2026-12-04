@@ -27,6 +27,7 @@ import { fromUnixSeconds, toUnixSeconds } from '../../time'
 import { drainCachePurges, enqueuePurges, PUBLISH_MAX_CALLS } from '../cachePurges'
 import { guard, newId, nowSeconds, runBatch } from '../shared'
 import { blogImagePath, httpsLinks, safeImageUrl } from './blog'
+import { assetStillExists, conflictOrAssetGone } from './assets'
 import { requireConfigured } from './cache'
 
 const a = schema.authorProfiles
@@ -235,6 +236,7 @@ export const saveAuthor = Effect.fn('saveAuthor')(function* (input: AuthorInput)
 
   yield* runBatch(
     (d) => [
+      ...assetStillExists(d, input.avatarAssetId),
       ...(current === undefined
         ? [d.insert(a).values({ id, userId: input.userId, ...profile, createdAt: updatedAt })]
         : [
@@ -255,7 +257,7 @@ export const saveAuthor = Effect.fn('saveAuthor')(function* (input: AuthorInput)
       ['author_profiles.slug', (): SlugConflict | ContentConflict => new SlugConflict()],
       ['author_profiles.userId', (): SlugConflict | ContentConflict => new ContentConflict()],
     ],
-  ).pipe(Effect.catchTag('WriteConflict', () => Effect.fail(new ContentConflict())))
+  ).pipe(Effect.catchTag('WriteConflict', () => conflictOrAssetGone(input.avatarAssetId)))
   return { id, revision, purgeTargets: targets.urls.length, purge: yield* purgeAfter(targets.urls.length) } satisfies AuthorSaved
 })
 

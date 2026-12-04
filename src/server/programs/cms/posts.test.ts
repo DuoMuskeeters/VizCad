@@ -11,6 +11,7 @@ import { Db } from '../../services/Db'
 import * as DbMemory from '../../services/Db.memory'
 import { seedAuthor, seedPost } from '../../testing/blog'
 import { rows, seedUser, T0 } from '../../testing/fixtures'
+import { beforeGuardedBatch } from '../../testing/races'
 import { fromUnixSeconds } from '../../time'
 import { drainCachePurges } from '../cachePurges'
 import { getPublicPost, listPublicPosts } from './blog'
@@ -455,6 +456,31 @@ describe('updatePostMeta', () => {
       // Removing the cover clears the legacy URL.
       yield* updatePostMeta({ postId, category: 'guides', tags: [], authorId: 'ada', coverAssetId: null, featured: true, tableOfContents: false, revision: 2 }, actor)
       assert.isNull((yield* rows('posts')).find((r) => r.id === postId)?.coverImage)
+    })))
+
+  it.effect('an asset deleted between the check and the write: saveDraft, publish and meta are AssetUnavailable and write nothing', () =>
+    run(Effect.gen(function* () {
+      const dropAsset = (id: string) => Db.use((db) => db.use((d) => d.delete(schema.cmsAssets).where(eq(schema.cmsAssets.id, id))))
+      /** `body` with `assetId` deleted (another admin's deleteAsset) just before its guarded batch. */
+      const racing = <A, E, R>(assetId: string, body: Effect.Effect<A, E, R>) => Effect.flatMap(beforeGuardedBatch(dropAsset(assetId)), (db) => body.pipe(Effect.provideService(Db, db)))
+      const { postId, revision } = yield* drafted()
+      yield* seedAsset('og1', 'blog/a/og1.webp')
+      assert.strictEqual(yield* tagOf(racing('og1', saveDraft({ postId, locale: 'en', fields: draft({ ogAssetId: 'og1', title: 'Changed' }), revision }, actor))), 'AssetUnavailable')
+      assert.deepInclude((yield* rows('postDrafts')).find((r) => r.postId === postId), { revision, title: 'Hello world', ogAssetId: null })
+
+      yield* seedAsset('og2', 'blog/a/og2.webp')
+      const saved = yield* saveDraft({ postId, locale: 'en', fields: draft({ ogAssetId: 'og2' }), revision }, actor)
+      assert.strictEqual(yield* tagOf(racing('og2', publishTranslation({ postId, locale: 'en', revision: saved.revision }, actor))), 'AssetUnavailable')
+      assert.isUndefined((yield* rows('postTranslations')).find((r) => r.postId === postId))
+      assert.strictEqual((yield* rows('posts')).find((r) => r.id === postId)?.status, 'draft')
+
+      yield* seedAsset('c1', 'blog/a/c1.webp')
+      const meta = { postId, category: 'news', tags: [], authorId: 'ada', coverAssetId: 'c1', featured: false, tableOfContents: true, revision: 0 }
+      assert.strictEqual(yield* tagOf(racing('c1', updatePostMeta(meta, actor))), 'AssetUnavailable')
+      assert.deepInclude((yield* rows('posts')).find((r) => r.id === postId), { coverAssetId: null, coverImage: null, revision: 0 })
+      // With the asset still there, a stale copy is still ContentConflict.
+      yield* seedAsset('c2', 'blog/a/c2.webp')
+      assert.strictEqual(yield* tagOf(racing('nothing', updatePostMeta({ ...meta, coverAssetId: 'c2', revision: 7 }, actor))), 'ContentConflict')
     })))
 
   it.effect('a legacy URL-only cover survives saving other fields; removeCover clears it', () =>

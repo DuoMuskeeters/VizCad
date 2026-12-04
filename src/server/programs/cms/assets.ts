@@ -19,8 +19,8 @@ import type { AdminAsset, AdminAssetList, AssetUsage, UploadResult } from '#/sha
 import { ASSET_EXTENSION, ASSET_LIMITS, readImageInfo } from '../../cms/imageInfo'
 import { blogImageUrl } from '../../cms/markdown'
 import * as schema from '../../db/schema'
-import { AssetInUse, AssetUnavailable, InvalidAsset, PayloadTooLarge, TextTooLong, UnsupportedFileType, WriteConflict } from '../../errors'
-import { Db } from '../../services/Db'
+import { AssetInUse, AssetUnavailable, ContentConflict, InvalidAsset, PayloadTooLarge, TextTooLong, UnsupportedFileType, WriteConflict } from '../../errors'
+import { type Database, Db } from '../../services/Db'
 import { Storage } from '../../services/Storage'
 import { fromUnixSeconds, toUnixSeconds } from '../../time'
 import { guard, newUlid, nowSeconds, runBatch } from '../shared'
@@ -124,6 +124,17 @@ const usageOf = Effect.fnUntraced(function* (row: AssetRow) {
   const flagRow = (flags[0] ?? {}) as Record<string, number>
   return { places: conditions.map(([place]) => place).filter((place) => Number(flagRow[place] ?? 0) > 0), posts } satisfies AssetUsage
 })
+
+/**
+ * Batch statements that abort the batch unless the asset (when one is set) still exists at write time: a save holding
+ * an id read before a concurrent `deleteAsset` fails cleanly instead of on the foreign key.
+ */
+export const assetStillExists = (d: Database, assetId: string | null) =>
+  assetId === null ? [] : [guard(d, sql`EXISTS (SELECT 1 FROM ${ca} AS x WHERE x."id" = ${assetId})`)]
+
+/** After a batch with `assetStillExists` failed its guard: `AssetUnavailable` when the asset is gone, else `ContentConflict`. */
+export const conflictOrAssetGone = (assetId: string | null) =>
+  (assetId === null ? Effect.void : requireRow(assetId)).pipe(Effect.andThen(Effect.fail(new ContentConflict())))
 
 /** `assetUsage(assetId)`: where the image is used (the grid's "used in" list). */
 export const assetUsage = Effect.fn('assetUsage')(function* (input: { readonly assetId: string }) {
