@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { CircleAlert, CircleCheck } from 'lucide-react'
+import { CircleAlertIcon as CircleAlert, CircleCheckIcon as CircleCheck } from '#/components/staticIcons'
 import { turnstileSiteKey } from '#/auth/Turnstile'
 import { Field } from '#/components/ui/Field'
 import { Input, Textarea } from '#/components/ui/Input'

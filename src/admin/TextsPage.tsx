@@ -31,7 +31,7 @@ interface Edit {
   readonly hidden: boolean
 }
 
-/** Groups that have keys today (`contact`, `blog`, `legal` fill in with their pages). */
+/** Groups that have keys today (`blog` and `legal` fill in with their pages). */
 const groups = textGroups.filter((group) => keysOfGroup(group).length > 0)
 
 const initialEdit = (row: AdminTextRow): Edit => {

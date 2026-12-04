@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck } from 'lucide-react'
+import { CircleAlertIcon as CircleAlert, CircleCheckIcon as CircleCheck } from '#/components/staticIcons'
 import { CmsPage } from '#/components/marketing/CmsPage'
 import { MarketingShell } from '#/components/marketing/MarketingShell'
 import type { Locale } from '#/i18n/locales'
