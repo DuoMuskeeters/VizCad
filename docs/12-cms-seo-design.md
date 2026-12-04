@@ -1276,6 +1276,23 @@ Kapsam: site metinleri kaydı, `resolveText`, dil başına taslak ve yayın, `pa
   - Lighthouse 12.8.2 mobil, yerelde build + `wrangler dev --local`, `APP_ENV=production`: `/` 99/100/100/100 (LCP 2,1 s), `/pricing` ve `/faq` 100/100/100/100. TBT 0, CLS ≤ 0,011.
   - Yerelde `/tr/faq` (kapalı): canonical `/faq`, hreflang yok, `FAQPage` var.
 - **Açık kalanlar.**
-  - **`/contact` CMS'i okumuyor.** Metinleri `components/marketing/contact/texts.ts`'te, SEO'su kodda, sitemap'te yok (`SITEMAP_PAGES`). Sayfalar ekranı bunu sayfa üzerinde yazıyor; oradaki değişiklikler saklanır ama görünmez. Küçük bir ek PR: metinleri kayda `contact` grubu olarak taşı, rotayı `cmsPageLoader('contact')`'a bağla, `contact`'ı `SITEMAP_PAGES`'e ekle.
+  - ~~`/contact` CMS'i okumuyor.~~ Kapandı, aşağıdaki "İletişim CMS'te" notuna bak.
   - `blog` ve `legal` gruplarının anahtarları, o kabuklar CMS'i okuyunca eklenir (6e).
 - **Staging kabulü için.** Bir `tr` metnini değiştir → yayınla → `/tr/...` birkaç saniyede güncel, `en` değişmedi; `de`'de eksik varken anahtar kapalı ve liste görünüyor; `tr` sayfasını aç → `/sitemaps/tr.xml` sayfayı listeliyor, `/tr/pricing` kendi canonical'ını ve hreflang'i basıyor; kapat → canonical `en`, hreflang yok; ayar kaydı host temizliği yapıyor.
+
+### İletişim CMS'te (PR: `rewrite-contact-cms`, 4 Aralık 2026)
+
+- **Metinler.** `/contact` metinleri kayıtta, `contact` grubunda: 31 anahtar (`contact.meta.*`, `contact.title`, `contact.lead`, `contact.field.*`, `contact.error.*`, `contact.fail.*`, `contact.sent.*`, `contact.failed.title`, `contact.back`, `contact.home`). Beş dilin çevirisi kodda duruyor. Uzunluk hataları `{max}` parametresi alıyor, değer `CONTACT_LIMITS`'ten geliyor. `contact/texts.ts` artık yalnız çözülmüş metinlerden formun düz nesnesini kuruyor.
+- **Sayfa.** Rota `cmsPageLoader('contact')` ve `marketingHead` kullanıyor. Başlık, açıklama ve OG görseli `page_seo`'dan geliyor; canonical, hreflang ve alt bilgi bağlantıları canlılık haritasından. Kapalı dil İngilizce çizilir (`<main lang="en">`), canonical `en`'e gider ve hreflang basılmaz. Bu, 6d-2'deki "kapalı dilde kodun çevirisi" davranışının yerini alır (§6.2). Form gizli `locale` alanında URL'nin dilini gönderir, böylece JS'siz gönderim aynı ön ekteki sonuç sayfasına düşer. Turnstile dili sayfanın içerik dilidir.
+- **Sonuç sayfaları** (`/contact/sent`, `/contact/failed`). Hâlâ `no-store` + `noindex` (`contact/result.ts`). Metinleri aynı sunucu fonksiyonundan okurlar. Veri yüklenemezse URL dilinin kod metniyle çizilirler, çünkü ziyaretçi sonucu yine görmeli.
+- **Sitemap.** `contact` artık `SITEMAP_PAGES`'te: `en` sitemap'i `/contact`'ı listeler, canlı her dil kendi URL'siyle girer. Sayfalar ekranındaki "CMS'i okumuyor" uyarısı kaldırıldı.
+- **#40 inceleme artıkları.**
+  - `legalController.address` artık `checkText`'ten geçiyor: CRLF LF olur, satır sonu dışındaki kontrol karakterleri `ValidationError` alır.
+  - `publishTexts` `IN (...)`'e grubun bütün anahtarlarını değil, yalnız taslağı olanları bağlıyor; büyük bir grup D1'in 100 parametre sınırına takılmaz.
+  - `sitemapXml` yorumu düzeltildi.
+- **JS.** İletişim ikonları `lucide-react` yerine düz SVG (`staticIcons.tsx`). En kötü sayfa iletişim: 121,5 KB brotli (önce 120,3; tavan 125). Artış, kaydın iletişim sayfasına da girmesinden geliyor. Landing, fiyatlandırma ve SSS 118,1–118,5 KB.
+- **Doğrulama.**
+  - `pnpm check` yeşil: 169 dosya. `pnpm build` yeşil.
+  - Yerelde `vite dev`: kapalı `/tr/contact` İngilizce çizildi, canonical `/contact`. `tr` canlı yapılınca Türkçe çizildi, canonical `/tr/contact`, hreflang basıldı ve `/sitemaps/tr.xml` sayfayı listeledi.
+  - `/tr/contact/failed` `no-store` ve `noindex` ile Türkçe çizildi.
+  - 390 px'te açık ve koyu temada yatay kaydırma yok.
