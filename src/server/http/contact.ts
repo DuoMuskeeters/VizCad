@@ -31,6 +31,14 @@ const localeOf = (value: unknown): Locale => (LOCALES as ReadonlyArray<unknown>)
 
 const redirect = (location: string) => new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store' } })
 
+/** The same log lines as respond.ts `errorResponse`: 5xx by tag, Turnstile failures with their fixed reason code. */
+const logFailure = (error: AppError, meta: RequestMeta) =>
+  STATUS[error._tag] >= 500
+    ? Effect.logError('request failed').pipe(Effect.annotateLogs(logFields(error, meta)))
+    : error._tag === 'CaptchaFailed'
+      ? Effect.logInfo('captcha failed').pipe(Effect.annotateLogs({ ...logFields(error, meta), reason: error.reason }))
+      : Effect.void
+
 const ok = () => Response.json({ ok: true }, { status: 200, headers: { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } })
 
 /**
@@ -54,11 +62,7 @@ export const contactProgram = (request: Request, meta: RequestMeta) =>
     const locale = localeOf(body.success['locale'])
     return yield* submitContactMessage(body.success, visitor).pipe(
       Effect.as(redirect(contactSentPath(locale))),
-      Effect.catch((error) =>
-        (STATUS[error._tag] >= 500 ? Effect.logError('request failed').pipe(Effect.annotateLogs(logFields(error, meta))) : Effect.void).pipe(
-          Effect.as(redirect(contactFailedPath(locale, contactFailureOf(error._tag)))),
-        ),
-      ),
+      Effect.catch((error) => logFailure(error, meta).pipe(Effect.as(redirect(contactFailedPath(locale, contactFailureOf(error._tag)))))),
     )
   })
 

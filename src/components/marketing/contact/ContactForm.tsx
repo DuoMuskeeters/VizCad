@@ -38,9 +38,17 @@ const fieldValue = (data: FormData, name: string) => {
 }
 
 /** The Turnstile global (the implicit widget); typed locally because auth/Turnstile.tsx declares a narrower one. */
+type ImplicitTurnstile = { readonly reset?: (target: HTMLElement) => void; readonly remove?: (target: HTMLElement) => void }
+const turnstileApi = () => (window as unknown as { turnstile?: ImplicitTurnstile }).turnstile
+
+/** A Turnstile token is single use: every failed send needs a fresh one. */
 const turnstileReset = (widget: HTMLElement | null) => {
-  const api = (window as unknown as { turnstile?: { reset?: (target: HTMLElement) => void } }).turnstile
-  if (widget !== null && api?.reset !== undefined) api.reset(widget)
+  if (widget !== null) turnstileApi()?.reset?.(widget)
+}
+
+/** The form goes away after a send: drop the widget with it, or Turnstile keeps refreshing a missing one. */
+const turnstileRemove = (widget: HTMLElement | null) => {
+  if (widget !== null) turnstileApi()?.remove?.(widget)
 }
 
 const tokenOf = (form: HTMLFormElement) => fieldValue(new FormData(form), 'turnstileToken')
@@ -97,8 +105,10 @@ export function ContactForm({ locale, texts }: { readonly locale: Locale; readon
     } catch {
       failure = 'unavailable'
     }
-    if (failure === null) return setStatus({ kind: 'sent' })
-    // A Turnstile token is single use: every failed send needs a fresh one.
+    if (failure === null) {
+      turnstileRemove(widget.current)
+      return setStatus({ kind: 'sent' })
+    }
     turnstileReset(widget.current)
     setStatus({ kind: 'failed', failure })
   }
@@ -142,6 +152,8 @@ export function ContactForm({ locale, texts }: { readonly locale: Locale; readon
             data-size="flexible"
             data-language={locale}
             data-response-field-name="turnstileToken"
+            // Turnstile may fill the container before hydration: its iframe is not a mismatch to report or patch.
+            suppressHydrationWarning
             dangerouslySetInnerHTML={{ __html: '' }}
           />
           <script src={TURNSTILE_SCRIPT} async defer />
