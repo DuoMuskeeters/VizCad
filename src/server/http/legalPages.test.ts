@@ -1,5 +1,8 @@
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Layer } from 'effect'
+import type { Locale } from '#/i18n/locales'
+import type { LegalKind } from '#/shared/legalTypes'
+import * as schema from '../db/schema'
 import { DbError } from '../errors'
 import * as AppConfig from '../services/AppConfig'
 import { Db as DbService } from '../services/Db'
@@ -10,16 +13,21 @@ const config = AppConfig.test({ siteUrl: new URL('https://viz-cad.com') })
 const notFound = { ok: false, status: 404 } as const
 
 /** A published version, as publishLegal leaves it. */
-const publish = (kind: string, locale: string, version: number) =>
+const publish = (kind: LegalKind, locale: Locale, version: number) =>
   DbService.use((db) =>
     db.use((d) =>
-      d.$client
-        .prepare(
-          `INSERT INTO legal_documents (id, kind, locale, version, title, contentMd, contentHtml, effectiveAt, publishedAt, createdAt)
-           VALUES (?, ?, ?, ?, 'Terms', 'md', '<h2 id="a">A</h2>', 1795514400, 1795514400, 1795514400)`,
-        )
-        .bind(`${kind}-${locale}-${version}`, kind, locale, version)
-        .run(),
+      d.insert(schema.legalDocuments).values({
+        id: `${kind}-${locale}-${version}`,
+        kind,
+        locale,
+        version,
+        title: 'Terms',
+        contentMd: 'md',
+        contentHtml: '<h2 id="a">A</h2>',
+        effectiveAt: new Date(1_795_514_400_000),
+        publishedAt: new Date(1_795_514_400_000),
+        createdAt: new Date(1_795_514_400_000),
+      }),
     ),
   )
 
