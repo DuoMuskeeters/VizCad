@@ -3,8 +3,10 @@
  * platform admins (http/cms.ts and http/cmsAssets.ts check `canManageContent` first).
  *
  * - **Upload.** The magic bytes decide the type: PNG, JPEG or WebP only (SVG and the rest `UnsupportedFileType`); the
- *   size comes from the header and is capped (`ASSET_LIMITS`). The same bytes (SHA-256) are stored once: a second
- *   upload returns the first image. R2 gets the right `contentType`, so `/api/blog/image` (and the legacy Worker, which
+ *   size comes from the header and is capped (`ASSET_LIMITS`). Metadata (EXIF with GPS, XMP, IPTC, comments) is
+ *   removed byte by byte before anything is stored (cms/imageMetadata.ts); the EXIF orientation stays, and the stored
+ *   width and height are the displayed ones. The same stored bytes (SHA-256) are kept once: a second upload returns
+ *   the first image. R2 gets the right `contentType`, so `/api/blog/image` (and the legacy Worker, which
  *   reads the same metadata) serves it with its own type.
  * - **URLs** keep the legacy shape `/api/blog/image/{encodeURIComponent(r2Key)}` with keys under `blog/a/`, the prefix
  *   the deletion worker never touches: a rollback to the old Worker keeps every new image working.
@@ -17,6 +19,7 @@ import { desc, eq, lt, sql, type SQL } from 'drizzle-orm'
 import { Effect } from 'effect'
 import type { AdminAsset, AdminAssetList, AssetUsage, UploadResult } from '#/shared/cmsTypes'
 import { ASSET_EXTENSION, ASSET_LIMITS, readImageInfo } from '../../cms/imageInfo'
+import { displaySize, stripMetadata } from '../../cms/imageMetadata'
 import { blogImageUrl } from '../../cms/markdown'
 import * as schema from '../../db/schema'
 import { AssetInUse, AssetUnavailable, ContentConflict, InvalidAsset, PayloadTooLarge, TextTooLong, UnsupportedFileType, WriteConflict } from '../../errors'
@@ -168,13 +171,16 @@ export const listAssets = Effect.fn('listAssets')(function* (input: { readonly c
  * same bytes that wins the row keeps its object; ours is removed and the winner returned.
  */
 export const uploadAsset = Effect.fn('uploadAsset')(function* (input: { readonly bytes: Uint8Array; readonly alt?: string | null }, actor: Actor) {
-  const { bytes } = input
-  if (bytes.length === 0) return yield* new InvalidAsset({ reason: 'empty' })
-  if (bytes.length > ASSET_LIMITS.bytes) return yield* new PayloadTooLarge()
+  if (input.bytes.length === 0) return yield* new InvalidAsset({ reason: 'empty' })
+  if (input.bytes.length > ASSET_LIMITS.bytes) return yield* new PayloadTooLarge()
   const alt = input.alt?.trim() || null
   if (alt !== null && alt.length > ASSET_ALT_MAX) return yield* new TextTooLong({ field: 'alt', max: ASSET_ALT_MAX })
-  const info = readImageInfo(bytes)
+  const info = readImageInfo(input.bytes)
   if (!info.ok) return yield* info.reason === 'type' ? new UnsupportedFileType() : new InvalidAsset({ reason: 'dimensions' })
+  const stripped = stripMetadata(input.bytes, info.mime)
+  if (stripped === null) return yield* new InvalidAsset({ reason: 'structure' })
+  const bytes = stripped.bytes
+  const size = displaySize(info, stripped.orientation)
   const digest = yield* sha256(bytes)
   const db = yield* Db
   const bySha = (sha: string) =>
@@ -189,7 +195,7 @@ export const uploadAsset = Effect.fn('uploadAsset')(function* (input: { readonly
   const storage = yield* Storage
   yield* storage.put(r2Key, bytes, { contentType: info.mime })
   const now = fromUnixSeconds(yield* nowSeconds)
-  const row: AssetRow = { id, r2Key, mime: info.mime, bytes: bytes.length, width: info.width, height: info.height, sha256: digest, variants: null, alt, createdAt: now, createdByUserId: actor.userId }
+  const row: AssetRow = { id, r2Key, mime: info.mime, bytes: bytes.length, width: size.width, height: size.height, sha256: digest, variants: null, alt, createdAt: now, createdByUserId: actor.userId }
   // The only statement has no guard: a WriteConflict here is the sha256 unique key (another upload won).
   const raced = yield* runBatch((d) => [d.insert(ca).values(row)], [['cms_assets.sha256', () => new WriteConflict()]]).pipe(
     Effect.as(false),
