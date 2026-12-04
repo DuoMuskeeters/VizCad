@@ -25,11 +25,8 @@ import { LEGAL_DESCRIPTIONS, LEGAL_TITLES } from '#/shared/legalTitles'
  * archive pages are never listed). Each URL lists its live locales plus `x-default`.
  */
 
-/**
- * Pages listed in the sitemaps. `contact` joins when its route exists (the contact form PR): a sitemap must never list
- * a 404.
- */
-export const SITEMAP_PAGES: ReadonlyArray<SeoPage> = ['landing', 'pricing', 'faq']
+/** Pages listed in the sitemaps (each in its live locales). A sitemap must never list a 404: only pages with a route. */
+export const SITEMAP_PAGES: ReadonlyArray<SeoPage> = ['landing', 'pricing', 'faq', 'contact']
 
 /** Locales with a sitemap, in LOCALES order. */
 export const sitemapLocalesOf = (pages: ReadonlyArray<SitemapPage>, legal: ReadonlyArray<SitemapLegal> = []): ReadonlyArray<Locale> =>
@@ -82,7 +79,10 @@ const legalEntry = (origin: string, locale: Locale, doc: SitemapLegal): SitemapE
 
 const newest = (posts: ReadonlyArray<SitemapPost>) => (posts.length === 0 ? undefined : fromUnixSeconds(Math.max(...posts.map((p) => p.updatedAt))))
 
-/** One locale's sitemap; 404 for a locale without one (not in the index, never cached). One D1 query. */
+/**
+ * One locale's sitemap; 404 for a locale without one (not in the index, never cached). One D1 batch for the pages (SEO
+ * rows and text publish times); a blog locale adds one query for its posts and authors.
+ */
 export const sitemapXml = Effect.fn('sitemapXml')(function* (locale: Locale) {
   const { siteUrl } = yield* AppConfig
   const listed = (yield* sitemapPages).filter((page) => SITEMAP_PAGES.includes(page.pageKey))

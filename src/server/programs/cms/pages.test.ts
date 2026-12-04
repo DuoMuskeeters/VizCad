@@ -167,7 +167,7 @@ describe('page SEO', () => {
       assert.include(landing?.locales.de.missing ?? [], 'landing.hero.title')
       assert.strictEqual(landing?.defaults.title, 'VizCad · CAD file viewer and sharing for teams')
       assert.strictEqual(list.pages[2]?.locales.tr.live, true)
-      assert.strictEqual(list.pages[3]?.defaults.title, null)
+      assert.strictEqual(list.pages[3]?.defaults.title, 'Contact · VizCad')
       assert.strictEqual(list.images[og.id], og.url)
     })))
 })
@@ -188,6 +188,36 @@ describe('getPublicPage', () => {
       // Only the page's and the shared groups are resolved.
       assert.isUndefined(page.texts['faq.title'])
       assert.strictEqual(page.texts['shared.nav.signIn'], 'Sign in')
+    })))
+
+  it.effect('contact: CMS texts and SEO; a closed locale renders English, a live one its own texts and page_seo', () =>
+    run(Effect.gen(function* () {
+      const en = yield* getPublicPage('contact', 'en')
+      assert.strictEqual(en.texts['contact.title'], 'Contact us')
+      assert.strictEqual(en.texts['contact.error.messageTooLong'], 'Message can be at most {max} characters.')
+      assert.deepStrictEqual(en.seo, { title: 'Contact · VizCad', description: en.texts['contact.meta.description'] ?? '', image: null })
+      assert.isUndefined(en.texts['faq.title'])
+
+      // Closed tr: English texts and SEO (§6.2), even though tr is complete in code.
+      const closed = yield* getPublicPage('contact', 'tr')
+      assert.strictEqual(closed.contentLocale, 'en')
+      assert.strictEqual(closed.texts['contact.title'], 'Contact us')
+      assert.deepStrictEqual(closed.livePages.contact, ['en'])
+
+      yield* saveTextDrafts({ drafts: [{ key: 'contact.lead', locale: 'tr', value: 'Bize her konuda yaz.' }] }, admin)
+      yield* publishTexts({ group: 'contact', locale: 'tr' }, admin)
+      yield* savePageSeoDraft({ pageKey: 'contact', locale: 'tr', title: 'İletişim', description: null, ogAssetId: null }, admin)
+      yield* publishPageSeo({ pageKey: 'contact', locale: 'tr' }, admin)
+      yield* setPageLive({ pageKey: 'contact', locale: 'tr', live: true }, admin)
+      const live = yield* getPublicPage('contact', 'tr')
+      assert.strictEqual(live.contentLocale, 'tr')
+      assert.deepStrictEqual(live.livePages.contact, ['en', 'tr'])
+      assert.strictEqual(live.texts['contact.title'], 'Bize yaz')
+      assert.strictEqual(live.texts['contact.lead'], 'Bize her konuda yaz.')
+      assert.strictEqual(live.seo.title, 'İletişim')
+      // An empty SEO field falls back to the page's meta text in that locale.
+      assert.strictEqual(live.seo.description, live.texts['contact.meta.description'])
+      assert.include((yield* sitemapPages).find((p) => p.pageKey === 'contact')?.live ?? [], 'tr')
     })))
 
   it.effect('llms summary: the English landing text, or the code default', () =>

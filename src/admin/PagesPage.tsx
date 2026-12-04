@@ -14,8 +14,6 @@ import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
 import { codeText, isMarketingKey } from '#/i18n/marketing'
 import { type AdminPage, type AdminPageList, type AdminPageLocale, PAGE_SEO_LIMITS, type PageChanged, type PageSeoFields, SEO_HINTS, type SeoPage } from '#/shared/cmsTypes'
 
-/** Pages whose route does not read the CMS yet (`/contact` keeps its texts in code until they join the registry). */
-const NOT_WIRED: ReadonlyArray<SeoPage> = ['contact']
 import { useAdminInfo } from './AdminLayout'
 import { AdminLink } from './AdminLink'
 import { ImageField } from './AssetsPage'
@@ -78,7 +76,6 @@ export const PagesPage = () => {
               {text.pages.names[page.pageKey] ?? page.pageKey}
               <span className="font-mono text-sm font-regular text-text-3">{page.path}</span>
             </h2>
-            {NOT_WIRED.includes(page.pageKey) ? <p className="text-sm text-text-3">{text.pages.notWired}</p> : null}
             <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
               {LOCALES.map((locale) => (
                 <li key={locale}>
@@ -218,7 +215,6 @@ export const PageDetail = ({ pageKey, locale }: { pageKey: SeoPage; locale: Loca
       </TabNav>
 
       <div className="grid max-w-180 gap-8">
-        {NOT_WIRED.includes(pageKey) ? <Notice tone="warn">{text.pages.notWired}</Notice> : null}
         <section aria-label={text.pages.liveTitle} className="grid gap-2">
           <SwitchRow
             label={text.pages.liveTitle}

@@ -4,9 +4,10 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '#/components/ui/test-utils'
 import { ContactForm } from './ContactForm'
+import { resolveTexts } from '#/i18n/marketing'
 import { contactTexts } from './texts'
 
-const texts = contactTexts('tr')
+const texts = contactTexts(resolveTexts(['contact'], 'tr', []))
 
 const mount = (respond: () => Promise<Response>) => {
   const sent: Array<Record<string, unknown>> = []

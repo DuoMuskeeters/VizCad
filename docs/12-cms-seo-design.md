@@ -1276,9 +1276,26 @@ Kapsam: site metinleri kaydı, `resolveText`, dil başına taslak ve yayın, `pa
   - Lighthouse 12.8.2 mobil, yerelde build + `wrangler dev --local`, `APP_ENV=production`: `/` 99/100/100/100 (LCP 2,1 s), `/pricing` ve `/faq` 100/100/100/100. TBT 0, CLS ≤ 0,011.
   - Yerelde `/tr/faq` (kapalı): canonical `/faq`, hreflang yok, `FAQPage` var.
 - **Açık kalanlar.**
-  - **`/contact` CMS'i okumuyor.** Metinleri `components/marketing/contact/texts.ts`'te, SEO'su kodda, sitemap'te yok (`SITEMAP_PAGES`). Sayfalar ekranı bunu sayfa üzerinde yazıyor; oradaki değişiklikler saklanır ama görünmez. Küçük bir ek PR: metinleri kayda `contact` grubu olarak taşı, rotayı `cmsPageLoader('contact')`'a bağla, `contact`'ı `SITEMAP_PAGES`'e ekle.
+  - ~~`/contact` CMS'i okumuyor.~~ Kapandı, aşağıdaki "İletişim CMS'te" notuna bak.
   - `blog` ve `legal` gruplarının anahtarları, o kabuklar CMS'i okuyunca eklenir (6e).
 - **Staging kabulü için.** Bir `tr` metnini değiştir → yayınla → `/tr/...` birkaç saniyede güncel, `en` değişmedi; `de`'de eksik varken anahtar kapalı ve liste görünüyor; `tr` sayfasını aç → `/sitemaps/tr.xml` sayfayı listeliyor, `/tr/pricing` kendi canonical'ını ve hreflang'i basıyor; kapat → canonical `en`, hreflang yok; ayar kaydı host temizliği yapıyor.
+
+### İletişim CMS'te (PR: `rewrite-contact-cms`, 4 Aralık 2026)
+
+- **Metinler.** `/contact` metinleri kayıtta, `contact` grubunda: 31 anahtar (`contact.meta.*`, `contact.title`, `contact.lead`, `contact.field.*`, `contact.error.*`, `contact.fail.*`, `contact.sent.*`, `contact.failed.title`, `contact.back`, `contact.home`). Beş dilin çevirisi kodda duruyor. Uzunluk hataları `{max}` parametresi alıyor, değer `CONTACT_LIMITS`'ten geliyor. `contact/texts.ts` artık yalnız çözülmüş metinlerden formun düz nesnesini kuruyor.
+- **Sayfa.** Rota `cmsPageLoader('contact')` ve `marketingHead` kullanıyor. Başlık, açıklama ve OG görseli `page_seo`'dan geliyor; canonical, hreflang ve alt bilgi bağlantıları canlılık haritasından. Kapalı dil İngilizce çizilir (`<main lang="en">`), canonical `en`'e gider ve hreflang basılmaz. Bu, 6d-2'deki "kapalı dilde kodun çevirisi" davranışının yerini alır (§6.2). Form gizli `locale` alanında URL'nin dilini gönderir, böylece JS'siz gönderim aynı ön ekteki sonuç sayfasına düşer. Turnstile dili sayfanın içerik dilidir.
+- **Sonuç sayfaları** (`/contact/sent`, `/contact/failed`). Hâlâ `no-store` + `noindex` (`contact/result.ts`). Metinleri aynı sunucu fonksiyonundan okurlar. Veri yüklenemezse URL dilinin kod metniyle çizilirler, çünkü ziyaretçi sonucu yine görmeli.
+- **Sitemap.** `contact` artık `SITEMAP_PAGES`'te: `en` sitemap'i `/contact`'ı listeler, canlı her dil kendi URL'siyle girer. Sayfalar ekranındaki "CMS'i okumuyor" uyarısı kaldırıldı.
+- **#40 inceleme artıkları.**
+  - `legalController.address` artık `checkText`'ten geçiyor: CRLF LF olur, satır sonu dışındaki kontrol karakterleri `ValidationError` alır.
+  - `publishTexts` `IN (...)`'e grubun bütün anahtarlarını değil, yalnız taslağı olanları bağlıyor; büyük bir grup D1'in 100 parametre sınırına takılmaz.
+  - `sitemapXml` yorumu düzeltildi.
+- **JS.** İletişim ikonları `lucide-react` yerine düz SVG (`staticIcons.tsx`). En kötü sayfa iletişim: 121,5 KB brotli (önce 120,3; tavan 125). Artış, kaydın iletişim sayfasına da girmesinden geliyor. Landing, fiyatlandırma ve SSS 118,1–118,5 KB.
+- **Doğrulama.**
+  - `pnpm check` yeşil: 168 dosya, 9788 test. `pnpm build` yeşil.
+  - Yerelde `vite dev`: kapalı `/tr/contact` İngilizce çizildi, canonical `/contact`. `tr` canlı yapılınca Türkçe çizildi, canonical `/tr/contact`, hreflang basıldı ve `/sitemaps/tr.xml` sayfayı listeledi.
+  - `/tr/contact/failed` `no-store` ve `noindex` ile Türkçe çizildi.
+  - 390 px'te açık ve koyu temada yatay kaydırma yok.
 
 ## 6e uygulama notları (PR: `rewrite-6e-legal`)
 
@@ -1303,7 +1320,7 @@ Kapsam: yasal belgelerin sürümlü taslak/yayın akışı, genel `/legal/{belge
   - Sitemap: kendi sürümü olan dilde listelenir, `lastmod` = son yayın; yasal sürümü olan dil sitemap dillerine girer. `llms.txt` ürün bölümüne yayındaki İngilizce yasal belgeleri ekler.
 - **Kabul kaydı** (§8.3, `programs/legalAcceptances.ts`). better-auth `databaseHooks.user.create.after` (await edilir) → `recordSignupAcceptances`: `terms` ve `privacy` için kullanıcının dilindeki yürürlükteki sürüm, yoksa İngilizcesi; `onConflictDoNothing`. Dil: kayıt formunun gönderdiği `x-vizcad-locale` başlığı, yoksa (Google) `Accept-Language`. Hook hatası yalnız etiketle loglanır, kaydı bozmaz (test: tablo yokken kayıt 200). Gerçek SDK ile test: 0/1/2 satır, başlık önceliği, aynı e-postayla ikinci kayıtta satır yok.
 - **Admin Yasal ekranı** (`/admin/cms/legal`, `/admin/cms/legal/{taslakId}`, `admin/LegalPage.tsx`, metinler `admin/legalText.ts`). Belge × dil listesi (yürürlükteki sürüm, taslak rozeti, Görüntüle, Taslak başlat / Yeni sürüm / Taslağı düzenle), "taslaklar hukuki inceleme ister" notu, veri sorumlusu yoksa Ayarlar bağlantılı uyarı. Editör: başlık, yürürlük tarihi (UTC gün), değişiklik özeti, CodeMirror (tembel), boyut sayacı, Önizleme (sunucu render'ı), Taslağı sil, Sürümü yayınla (geri alınamaz onayı). Yayın düğmesi nedeniyle kapalı: temizleme kapalı, kaydedilmemiş değişiklik, DRAFT notu, veri sorumlusu yok. `?fixture=admin` ile ağsız açılır (`admin/fixtureLegal.ts`, `legal-seed` taslağı). 390 px açık/koyu kontrol edildi.
-- **Doğrulama.** `pnpm check` yeşil (173 dosya, 9814 test), `pnpm build` yeşil. Pazarlama JS: en kötü sayfa 121,1 KB brotli (iletişim; 6d sonrası 120,3), landing/SSS 119,3, yasal sayfalar 119,3; tavan 125. Artış iki yeni rotanın giriş parçasındaki seçenekleri ve ortak `legalHead`. Yerelde (`pnpm dev`, yerel D1'e elle yazılmış sürümler): `/legal/terms` 200 + hreflang en/tr, `/de/legal/terms` İngilizce yedek + canonical `en`, `/tr/legal/kvkk` 200 hreflang yok, `/legal/kvkk` 404, `/legal/terms/v/1` `noindex`, `/de/legal/terms/v/1` 404, `/legal/bogus` 404.
+- **Doğrulama.** `rewrite` (#41) birleştirildikten sonra `pnpm check` yeşil (174 dosya, 9822 test), `pnpm build` yeşil. Pazarlama JS: en kötü sayfa 122,5 KB brotli (iletişim; #41 sonrası 121,5), landing/SSS 119,1, yasal sayfalar 116,7; tavan 125. Artış iki yeni rotanın giriş parçasındaki seçenekleri ve ortak `legalHead`. Yerelde (`pnpm dev`, yerel D1'e elle yazılmış sürümler): `/legal/terms` 200 + hreflang en/tr, `/de/legal/terms` İngilizce yedek + canonical `en`, `/tr/legal/kvkk` 200 hreflang yok, `/legal/kvkk` 404, `/legal/terms/v/1` `noindex`, `/de/legal/terms/v/1` 404, `/legal/bogus` 404.
 - **Açık kalanlar.**
   - Metinlerin hukuki incelemesi ve `[[KARAR]]` maddeleri sahibin ve avukatın işi; veri sorumlusu (Q9) gelince `privacy`/`kvkk` yayınlanabilir.
   - Çerçeve metinleri CMS'in `legal` grubuna taşınmadı (kodda, 5 dil). Gerekirse küçük bir ek PR.

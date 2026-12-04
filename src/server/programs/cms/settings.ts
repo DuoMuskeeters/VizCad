@@ -110,8 +110,8 @@ const checkSettings = Effect.fnUntraced(function* (input: SiteSettings) {
   let legalController: LegalController | null = null
   if (input.legalController !== null) {
     const name = yield* checkText('controllerName', trimmed(input.legalController.name), SETTINGS_LIMITS.controllerName)
-    const address = trimmed(input.legalController.address)
-    if (address !== null && address.length > SETTINGS_LIMITS.controllerAddress) return yield* new TextTooLong({ field: 'controllerAddress', max: SETTINGS_LIMITS.controllerAddress })
+    // The address may span lines (a textarea): CRLF becomes LF, other control characters are refused.
+    const address = yield* checkText('controllerAddress', trimmed(input.legalController.address.replace(/\r\n?/g, '\n')), SETTINGS_LIMITS.controllerAddress)
     const email = yield* checkEmail('controllerEmail', trimmed(input.legalController.email))
     const filled = [name, address, email].filter((v) => v !== null).length
     // All three or none: a half-filled controller would let a privacy text go live without a contact (6e).

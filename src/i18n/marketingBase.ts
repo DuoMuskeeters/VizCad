@@ -7,8 +7,8 @@
 import type { Locale } from './locales'
 
 /**
- * Page groups. A page reads its own group plus `shared` (top bar and footer). `contact` texts come with the contact
- * form; `blog` and `legal` (page shells) are registered when those shells read the CMS.
+ * Page groups. A page reads its own group plus `shared` (top bar and footer). `blog` and `legal` (page shells) are
+ * registered when those shells read the CMS.
  */
 export const textGroups = ['shared', 'landing', 'pricing', 'faq', 'contact', 'blog', 'legal'] as const
 export type TextGroup = (typeof textGroups)[number]
@@ -60,7 +60,7 @@ export type SharedKey = keyof typeof sharedTexts
 
 /**
  * The frame's text: the page's resolved `shared` texts (CMS), else the code text of the URL's locale, else English. Blog
- * and contact pages do not load site texts yet, so they show the code texts.
+ * pages do not load site texts yet, so they show the code texts.
  */
 export const sharedLookup = (texts: Readonly<Partial<Record<string, string>>> | undefined, locale: Locale) => (key: SharedKey) =>
   texts?.[key] ?? (sharedTexts[key] as TextDef)[locale] ?? sharedTexts[key].en
