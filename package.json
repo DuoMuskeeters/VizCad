@@ -8,8 +8,9 @@
 	},
 	"scripts": {
 		"dev": "vite dev --port 3000",
-		"build": "vite build",
+		"build": "vite build && node scripts/checkMarketingJs.ts",
 		"size:viewer": "node scripts/viewer-bundle-size.ts",
+		"size:marketing": "node scripts/checkMarketingJs.ts",
 		"preview": "pnpm run build && vite preview",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit",

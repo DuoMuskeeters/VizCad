@@ -54,6 +54,7 @@ if (command === 'migrate') {
   run(['wrangler', 'd1', 'migrations', 'apply', STAGING.d1Name, '--remote'])
 } else if (command === 'deploy') {
   run(['vite', 'build'])
+  run(['node', 'scripts/checkMarketingJs.ts'])
   const target = redirectTarget()
   const expected = resolve('dist/server/wrangler.json')
   if (target !== expected) stop(`build redirect points to ${String(target)}, expected ${expected}`)
