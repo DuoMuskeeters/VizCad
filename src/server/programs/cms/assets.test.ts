@@ -22,7 +22,20 @@ const run = <A, E, R extends Db | Storage.Storage | Storage.MemoryStorageControl
 
 const tagOf = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(Effect.flip, Effect.map((e) => e._tag))
 const keys = Storage.MemoryStorageControl.use((c) => c.keys)
-const exec = (statement: (d: Parameters<Parameters<Db['Service']['use']>[0]>[0]) => Promise<unknown>) => Db.use((db) => db.use(statement))
+type Database = Parameters<Parameters<Db['Service']['use']>[0]>[0]
+const exec = (statement: (d: Database) => Promise<unknown>) => Db.use((db) => db.use(statement))
+
+/**
+ * Runs `body` with a Db that applies `write` just before its `at`-th query: another request's save landing between
+ * the program's reads and its batch.
+ */
+const withWriteBefore = <A, E, R>(at: number, write: (d: Database) => Promise<unknown>, body: Effect.Effect<A, E, R>) =>
+  Db.use((inner) => {
+    let calls = 0
+    return body.pipe(
+      Effect.provideService(Db, Db.of({ use: (query) => (++calls === at ? inner.use(write).pipe(Effect.andThen(inner.use(query))) : inner.use(query)) })),
+    )
+  })
 
 describe('uploadAsset', () => {
   it.effect('stores PNG, JPEG and WebP under blog/a/ with their content type and returns the legacy URL', () =>
@@ -55,6 +68,31 @@ describe('uploadAsset', () => {
       assert.notStrictEqual(other.asset.id, first.asset.id)
       assert.strictEqual((yield* rows('cmsAssets')).length, 2)
       assert.strictEqual((yield* keys).length, 2)
+      // A duplicate of an image in use says so.
+      yield* seedPost({ id: 'p1', slug: 'one' })
+      yield* exec((d) => d.update(schema.posts).set({ coverAssetId: first.asset.id }).where(eq(schema.posts.id, 'p1')))
+      assert.isTrue((yield* uploadAsset({ bytes: pngBytes(100, 100, 1) }, actor)).asset.inUse)
+      assert.isFalse((yield* uploadAsset({ bytes: pngBytes(100, 100, 2) }, actor)).asset.inUse)
+    })))
+
+  it.effect('a failed row insert removes the object it just stored; an insert that may have committed keeps it', () =>
+    run(Effect.gen(function* () {
+      // No such user: the createdByUserId foreign key fails the insert after the R2 put.
+      const error = yield* uploadAsset({ bytes: pngBytes(10, 10) }, { userId: 'ghost' }).pipe(Effect.flip)
+      assert.strictEqual(error._tag, 'DbError')
+      assert.deepStrictEqual(yield* keys, [])
+      assert.strictEqual((yield* rows('cmsAssets')).length, 0)
+      // The batch commits but its reply is lost (a D1 network error): the row exists, so the object must stay.
+      const lost = yield* Db.use((inner) => {
+        let calls = 0
+        return uploadAsset({ bytes: pngBytes(10, 10, 3) }, actor).pipe(
+          Effect.provideService(Db, Db.of({ use: (query) => (++calls === 2 ? inner.use(query).pipe(Effect.andThen(inner.use(() => Promise.reject(new Error('network'))))) : inner.use(query)) })),
+          Effect.flip,
+        )
+      })
+      assert.strictEqual(lost._tag, 'DbError')
+      assert.strictEqual((yield* rows('cmsAssets')).length, 1)
+      assert.strictEqual((yield* keys).length, 1)
     })))
 
   it.effect('refuses SVG and other types (415), oversized or unreadable images (422), empty and over-cap bodies', () =>
@@ -136,6 +174,52 @@ describe('asset usage and delete', () => {
       const img = yield* uploaded(99)
       yield* exec((d) => d.update(schema.posts).set({ coverAssetId: img.id }).where(eq(schema.posts.id, 'p1')))
       assert.deepStrictEqual((yield* assetUsage({ assetId: img.id })).posts.map((p) => p.id), ['p1'])
+    })))
+
+  it.effect('usage search ignores case and the spelling of the path (%2f, mixed encodings)', () =>
+    run(Effect.gen(function* () {
+      yield* seedPost({ id: 'p1', slug: 'one' })
+      const spellings: ReadonlyArray<(img: { url: string; key: string }) => string> = [
+        (img) => img.url.toLowerCase(),
+        (img) => `/api/blog/image/${img.key.replace('blog/a/', 'blog/a%2F')}`,
+        (img) => `https://viz-cad.com/api/blog/image/${encodeURIComponent(img.key).replace(/%2F/g, '%2f')}`,
+        (img) => img.key.toUpperCase(),
+      ]
+      let salt = 30
+      for (const spell of spellings) {
+        const img = yield* uploaded(salt++)
+        const text = spell(img)
+        yield* exec((d) => d.update(schema.postTranslations).set({ contentMd: `![x](${text})` }).where(eq(schema.postTranslations.postId, 'p1')))
+        assert.include((yield* assetUsage({ assetId: img.id })).places, 'translation', text)
+        assert.isTrue((yield* listAssets({})).rows.find((r) => r.id === img.id)?.inUse, text)
+        assert.strictEqual(yield* tagOf(deleteAsset({ assetId: img.id })), 'AssetInUse', text)
+      }
+      // A legacy key outside blog/a/ is matched raw or encoded, in any case.
+      const legacy = yield* uploaded(40)
+      yield* exec((d) => d.update(schema.cmsAssets).set({ r2Key: 'blog/Old_Cover.png' }).where(eq(schema.cmsAssets.id, legacy.id)))
+      yield* exec((d) => d.update(schema.posts).set({ content: '![x](/api/blog/image/blog%2fold_cover.png)' }).where(eq(schema.posts.id, 'p1')))
+      assert.include((yield* assetUsage({ assetId: legacy.id })).places, 'post')
+      assert.isTrue((yield* listAssets({})).rows.find((r) => r.id === legacy.id)?.inUse)
+    })))
+
+  it.effect('a save that lands between the usage check and the delete stops the delete (batch guard)', () =>
+    run(Effect.gen(function* () {
+      yield* seedPost({ id: 'p1', slug: 'one' })
+      // deleteAsset reads the row (1), checks usage (2), then runs its batch (3): the write lands before 3.
+      const inDraft = yield* uploaded(1)
+      const draftError = yield* withWriteBefore(
+        3,
+        (d) => d.insert(schema.postDrafts).values({ postId: 'p1', locale: 'tr', slug: 'bir', title: 'T', excerpt: '', contentMd: `![x](${inDraft.url})`, revision: 1, updatedAt: new Date(T0 * 1000) }),
+        deleteAsset({ assetId: inDraft.id }),
+      ).pipe(Effect.flip)
+      assert.deepStrictEqual(draftError._tag === 'AssetInUse' ? draftError.places : draftError._tag, ['draft'])
+      const asCover = yield* uploaded(2)
+      const coverError = yield* withWriteBefore(3, (d) => d.update(schema.posts).set({ coverAssetId: asCover.id }).where(eq(schema.posts.id, 'p1')), deleteAsset({ assetId: asCover.id })).pipe(Effect.flip)
+      assert.strictEqual(coverError._tag, 'AssetInUse')
+      // Both images and their objects are still there, and the cover was not emptied by ON DELETE SET NULL.
+      assert.strictEqual((yield* rows('cmsAssets')).length, 2)
+      assert.strictEqual((yield* keys).length, 2)
+      assert.strictEqual((yield* rows('posts')).find((r) => r.id === 'p1')?.coverAssetId, asCover.id)
     })))
 
   it.effect('a variant key in use blocks the delete too, and every variant object is removed with an unused image', () =>
