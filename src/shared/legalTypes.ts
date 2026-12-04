@@ -59,6 +59,8 @@ export interface LegalDocumentView {
   readonly contentLocale: Locale
   readonly version: number
   readonly title: string
+  /** The page's meta description (code text in `contentLocale`, shared/legalTitles.ts). */
+  readonly description: string
   /** Rendered and made safe when the version was published (server/cms/markdown.ts); printed as is. */
   readonly contentHtml: string
   readonly toc: ReadonlyArray<LegalTocEntry>

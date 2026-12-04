@@ -10,6 +10,7 @@ import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import type { Locale } from '#/i18n/locales'
 import { type LegalDocumentView, type LegalKind, legalKinds, legalLocalesOf, type LegalVersionSummary } from '#/shared/legalTypes'
+import { LEGAL_DESCRIPTIONS } from '#/shared/legalTitles'
 import { paths } from '#/shared/marketingRoutes'
 import { legalToc } from '../../cms/legal'
 import * as schema from '../../db/schema'
@@ -68,6 +69,7 @@ export const getLegalDocument = Effect.fn('getLegalDocument')(function* (input: 
     contentLocale,
     version: text.version,
     title: text.title,
+    description: LEGAL_DESCRIPTIONS[kind][contentLocale],
     contentHtml: text.contentHtml,
     toc: legalToc(text.contentHtml),
     effectiveAt: current.effectiveAt,
