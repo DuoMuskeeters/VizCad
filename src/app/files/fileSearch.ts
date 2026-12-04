@@ -1,4 +1,4 @@
-import { isNodePath } from '#/viewer/tree/outline'
+import { isNodePath } from '#/viewer/tree/nodePath'
 
 /**
  * Search params of `/app/files/$id`. Kept apart from FileDetailPage: `validateSearch` stays in the client entry chunk,

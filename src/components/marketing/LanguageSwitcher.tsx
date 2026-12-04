@@ -1,5 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
-import { Check, ChevronDown, Globe } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, GlobeIcon } from '#/components/staticIcons'
 import { LOCALES, LOCALE_NAMES, type Locale } from '#/i18n/locales'
 import { localeOfPath, switchLocalePath } from '#/shared/marketingRoutes'
 
@@ -29,17 +29,17 @@ export function LanguageMenu({ alternates }: Props) {
   return (
     <details className="group relative">
       <summary className="inline-flex min-h-11 min-w-11 justify-center cursor-pointer list-none items-center gap-1.5 rounded-md px-3 text-sm text-text-2 hover:bg-hover hover:text-text [&::-webkit-details-marker]:hidden">
-        <Globe aria-hidden className="size-4" />
+        <GlobeIcon aria-hidden className="size-4" />
         <span className="sr-only sm:not-sr-only">{LOCALE_NAMES[current]}</span>
         <span className="sr-only">, {LANGUAGE_LABEL[current].toLowerCase()}</span>
-        <ChevronDown aria-hidden className="hidden size-4 transition-transform group-open:rotate-180 sm:block" />
+        <ChevronDownIcon aria-hidden className="hidden size-4 transition-transform group-open:rotate-180 sm:block" />
       </summary>
       <ul className="absolute right-0 z-10 mt-1 grid w-44 max-w-[calc(100vw-24px)] gap-0.5 rounded-lg border border-line bg-bg p-1.5 shadow-pop">
         {links.map(({ locale, href }) => (
           <li key={locale}>
             <a href={href} hrefLang={locale} lang={locale} aria-current={locale === current ? 'true' : undefined} className={`${item} ${locale === current ? 'font-medium text-text' : 'text-text-2'}`}>
               <span className="flex-1">{LOCALE_NAMES[locale]}</span>
-              {locale === current ? <Check aria-hidden className="size-4" /> : null}
+              {locale === current ? <CheckIcon aria-hidden className="size-4" /> : null}
             </a>
           </li>
         ))}

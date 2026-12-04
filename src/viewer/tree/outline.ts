@@ -4,6 +4,10 @@
  * docs/11 §1.3 (`0.3.2`).
  */
 
+import { isNodePath } from './nodePath'
+
+export { isNodePath }
+
 export type OutlineNode = {
   readonly path: string
   /** The name in the file (a scene record may show another one, docs/11 §3). */
@@ -16,11 +20,6 @@ export type OutlineNode = {
 }
 
 export const ROOT = '0'
-
-const PATH = /^0(\.(0|[1-9]\d{0,5}))*$/
-
-/** A path as the URL may carry it (`?node=`): `0`, `0.3.2`; at most 64 levels. */
-export const isNodePath = (value: unknown): value is string => typeof value === 'string' && value.length <= 448 && PATH.test(value)
 
 /** `path` is `ancestor` or lies under it. */
 export const isUnder = (path: string, ancestor: string) => path === ancestor || path.startsWith(`${ancestor}.`)
