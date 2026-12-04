@@ -1,6 +1,7 @@
 import { notFound } from '@tanstack/react-router'
 import type { Locale } from '#/i18n/locales'
-import { faqItems, type MarketingKey } from '#/i18n/marketing'
+import type { MarketingKey } from '#/i18n/marketing'
+import { faqItems } from '#/i18n/marketingBase'
 import type { SeoPage } from '#/shared/cmsTypes'
 import { pagePaths } from '#/shared/marketingRoutes'
 import type { PublicPage } from '#/shared/pageTypes'

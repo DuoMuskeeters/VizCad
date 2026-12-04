@@ -8,53 +8,18 @@
  * Texts are plain text: no HTML, no markdown. A link is a component in code; the text only gives its label.
  */
 import type { Locale } from './locales'
+import { formatText } from './marketingBase'
 
-/**
- * Page groups. A page reads its own group plus `shared` (top bar and footer). `contact` texts come with the contact
- * form; `blog` and `legal` (page shells) are registered when those shells read the CMS.
- */
-export const textGroups = ['shared', 'landing', 'pricing', 'faq', 'contact', 'blog', 'legal'] as const
-export type TextGroup = (typeof textGroups)[number]
+import { sharedTexts, type TextDef, type TextGroup } from './marketingBase'
 
-export interface TextDef {
-  readonly group: TextGroup
-  /** Longest value in characters (the server refuses longer with `TextTooLong`). */
-  readonly max: number
-  /**
-   * A page may go live in a locale only when every required key of the page (and of `shared`) has a value in that
-   * locale, in D1 or in code (docs/12 §6.2). Default true.
-   */
-  readonly required?: boolean
-  /** An empty value is allowed and hides the item in that locale (FAQ questions, §5.1). */
-  readonly hideable?: boolean
-  readonly en: string
-  /** Translations kept in code (the `app.ts`/`files.ts` pattern). Turkish is complete; others are admin work. */
-  readonly tr?: string
-  readonly de?: string
-  readonly es?: string
-  readonly fr?: string
-}
-
-/** FAQ items in display order. Adding a question is a code change (§5.1); admins change the texts. */
-export const faqItems = ['what', 'formats', 'install', 'share', 'guests', 'download', 'plan'] as const
-export type FaqItem = (typeof faqItems)[number]
+export { faqItems, type FaqItem, formatText, textGroups, type TextDef, type TextGroup } from './marketingBase'
 
 export const LLMS_SUMMARY_EN =
   'VizCad is a web app for teams to upload, view, share and comment on 3D CAD files (STEP, IGES, STL and more) in the browser, with workspaces, roles and share links.'
 
 export const marketingTexts = {
-  // Top bar and footer, on every marketing page (a change purges the whole host, §7.4).
-  'shared.nav.signIn': { group: 'shared', max: 30, en: 'Sign in', tr: 'Giriş yap' },
-  'shared.nav.startFree': { group: 'shared', max: 30, en: 'Start free', tr: 'Ücretsiz başla' },
-  'shared.footer.pricing': { group: 'shared', max: 30, en: 'Pricing', tr: 'Fiyatlandırma' },
-  'shared.footer.faq': { group: 'shared', max: 30, en: 'FAQ', tr: 'SSS' },
-  'shared.footer.blog': { group: 'shared', max: 30, en: 'Blog', tr: 'Blog' },
-  'shared.footer.contact': { group: 'shared', max: 30, en: 'Contact', tr: 'İletişim' },
-  'shared.footer.privacy': { group: 'shared', max: 30, en: 'Privacy', tr: 'Gizlilik' },
-  'shared.footer.terms': { group: 'shared', max: 30, en: 'Terms', tr: 'Koşullar' },
-  // A page whose data failed to load (500): only code texts are available then.
-  'shared.error.title': { group: 'shared', max: 60, en: 'Something broke', tr: 'Bir şeyler bozuldu' },
-  'shared.error.body': { group: 'shared', max: 200, en: 'We could not load this page. Try again in a moment.', tr: 'Bu sayfayı yükleyemedik. Birazdan tekrar dene.' },
+  // Top bar and footer (marketingBase.ts, so the page frame never loads this registry).
+  ...sharedTexts,
 
   // Landing placeholder (6f builds the real landing; only what the product does today, 03 §6).
   'landing.meta.title': { group: 'landing', max: 70, en: 'VizCad · CAD file viewer and sharing for teams', tr: 'VizCad · Ekipler için CAD dosyası görüntüleme ve paylaşma' },
@@ -219,9 +184,6 @@ export const resolveTexts = (
   return out
 }
 
-/** `{name}` → the parameter; unknown parameters stay as written. */
-export const formatText = (text: string, params: Readonly<Record<string, string | number>> = {}) =>
-  text.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (whole, name: string) => (Object.hasOwn(params, name) ? String(params[name]) : whole))
 
 /** A page's text lookup with the English default as the last resort (the dictionary may predate a new key). */
 export const textLookup = (texts: MarketingTexts) => (key: MarketingKey, params?: Readonly<Record<string, string | number>>) =>

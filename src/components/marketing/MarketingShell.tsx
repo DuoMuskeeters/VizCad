@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import { Logo } from '#/components/ui/Logo'
 import type { Locale } from '#/i18n/locales'
-import { type MarketingTexts, resolveTexts, textLookup } from '#/i18n/marketing'
+import type { MarketingTexts } from '#/i18n/marketing'
+import { sharedLookup } from '#/i18n/marketingBase'
 import type { SeoPage } from '#/shared/cmsTypes'
 import { blogLocales, localeOfPath, localizedPath, pagePaths, paths } from '#/shared/marketingRoutes'
 import { LanguageLinks, LanguageMenu } from './LanguageSwitcher'
@@ -32,7 +33,7 @@ interface ShellProps {
 export function MarketingShell({ children, alternates, texts, livePages, contentLocale }: ShellProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const locale = localeOfPath(pathname)
-  const t = textLookup(texts ?? resolveTexts(['shared'], locale, []))
+  const t = sharedLookup(texts, locale)
   const home = localizedPath(locale, '/')
   const pageHref = (page: SeoPage) => localizedPath(livePages?.[page].includes(locale) === true ? locale : 'en', pagePaths[page])
   const linkBase = 'inline-flex min-h-11 items-center whitespace-nowrap rounded-md text-sm text-text-2 hover:bg-hover hover:text-text'

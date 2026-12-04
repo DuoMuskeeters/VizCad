@@ -3,6 +3,7 @@ import { CmsHeader, CmsPage, CmsPageFailed } from '#/components/marketing/CmsPag
 import { pageHeaders } from '#/components/marketing/pageHeaders'
 import { cmsPageLoader, failedHead, marketingHead, visibleFaq } from '#/components/marketing/pageData'
 import { textLookup } from '#/i18n/marketing'
+import { formatText } from '#/i18n/marketingBase'
 import { localizedPath, pagePaths } from '#/shared/marketingRoutes'
 import { faqPage } from '#/shared/seo/jsonld'
 
@@ -17,7 +18,8 @@ export const Route = createFileRoute('/{-$locale}/faq')({
   head: ({ loaderData }) => {
     if (loaderData?.ok !== true) return failedHead('FAQ · VizCad')
     const page = loaderData.data
-    const items = visibleFaq(textLookup(page.texts))
+    // The server resolves every key of the page, so the head needs no registry defaults (entry chunk stays small).
+    const items = visibleFaq((key) => formatText(page.texts[key] ?? ''))
     // The canonical URL: the page itself when live in its locale, else the English page.
     const url = `${loaderData.siteOrigin}${localizedPath(page.contentLocale, pagePaths.faq)}`
     return marketingHead(loaderData.siteOrigin, page, [faqPage({ url, locale: page.contentLocale, items })])
