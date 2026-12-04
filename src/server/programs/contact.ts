@@ -4,7 +4,7 @@ import { LOCALES } from '#/i18n/locales'
 import { CONTACT_LIMITS, CONTACT_TURNSTILE_ACTION, EMAIL_PATTERN, SINGLE_LINE } from '#/shared/contact'
 import * as schema from '../db/schema'
 import { type ContactMail, contactEmail } from '../emails/contact'
-import { ConfigError, ValidationError } from '../errors'
+import { CaptchaFailed, ConfigError, ValidationError } from '../errors'
 import { AppConfig } from '../services/AppConfig'
 import { Db } from '../services/Db'
 import { Email } from '../services/Email'
@@ -39,7 +39,8 @@ export const ContactSubmission = Schema.Struct({
   company: Schema.optional(Schema.Trim.check(Schema.isMaxLength(CONTACT_LIMITS.company), Schema.isPattern(SINGLE_LINE))),
   message: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(CONTACT_LIMITS.message)),
   locale: Schema.Literals(LOCALES),
-  turnstileToken: Schema.String.check(Schema.isMaxLength(2048)),
+  /** Absent when the visitor's browser ran no script (the widget writes it): that is a failed check, not a bad body. */
+  turnstileToken: Schema.optional(Schema.String.check(Schema.isMaxLength(2048))),
 })
 export type ContactSubmission = typeof ContactSubmission.Type
 
@@ -100,7 +101,9 @@ export const submitContactMessage = Effect.fn('submitContactMessage')(function* 
   )
   yield* (yield* RateLimit).hit({ action: 'contact', ip: visitor.ip })
   const recipient = yield* contactRecipient
-  yield* (yield* Turnstile).verify({ token: input.turnstileToken, action: CONTACT_TURNSTILE_ACTION, ip: visitor.ip })
+  const token = input.turnstileToken ?? ''
+  if (token === '') return yield* new CaptchaFailed({ reason: 'missing-token' })
+  yield* (yield* Turnstile).verify({ token, action: CONTACT_TURNSTILE_ACTION, ip: visitor.ip })
   const db = yield* Db
   const id = yield* newUlid
   const createdAt = toDate(yield* nowSeconds)

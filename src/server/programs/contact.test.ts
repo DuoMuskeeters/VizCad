@@ -2,6 +2,7 @@ import { assert, describe, it } from '@effect/vitest'
 import { Effect, Option, Ref } from 'effect'
 import { TestClock } from 'effect/testing'
 import * as schema from '../db/schema'
+import { CaptchaFailed } from '../errors'
 import { Db } from '../services/Db'
 import { EmailOutbox } from '../services/Email'
 import { programLayer, T0 } from '../testing/fixtures'
@@ -103,10 +104,15 @@ describe('submitContactMessage', () => {
     })),
   )
 
-  it.effect('a failed Turnstile check stores and sends nothing', () =>
+  it.effect('a failed or missing Turnstile token (no script ran) stores and sends nothing', () =>
     within()(Effect.gen(function* () {
       const error = yield* submitContactMessage({ ...valid, turnstileToken: 'fail' }, visitor).pipe(Effect.flip)
       assert.strictEqual(error._tag, 'CaptchaFailed')
+      const { turnstileToken: _omit, ...noToken } = valid
+      for (const body of [noToken, { ...valid, turnstileToken: '' }]) {
+        const missing = yield* submitContactMessage(body, visitor).pipe(Effect.flip)
+        assert.deepStrictEqual(missing, new CaptchaFailed({ reason: 'missing-token' }))
+      }
       assert.lengthOf(yield* messages, 0)
       assert.lengthOf(yield* outbox, 0)
     })),
@@ -140,7 +146,7 @@ describe('submitContactMessage', () => {
         { ...valid, message: 'x'.repeat(4001) },
         { ...valid, locale: 'it' },
         { ...valid, ip: '1.2.3.4' },
-        { ...valid, turnstileToken: undefined },
+        { ...valid, turnstileToken: 7 },
         'name=x',
       ]
       for (const body of bad) {
