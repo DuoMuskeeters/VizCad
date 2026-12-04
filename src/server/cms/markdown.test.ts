@@ -138,9 +138,22 @@ describe('render caps', () => {
     const started = performance.now()
     expect(render(`${'- '.repeat(10_000)}x`).exceeded).toBe('depth')
     expect(render(`${'1. > '.repeat(3000)}x`).exceeded).toBe('depth')
-    expect(performance.now() - started).toBeLessThan(200)
+    // micromark skips a leading BOM, splits lines on \r too, and a footnote definition is a container: none hides a run.
+    expect(render(`\uFEFF${'- '.repeat(3000)}x`).exceeded).toBe('depth')
+    expect(render(`a\r${'- '.repeat(3000)}x`).exceeded).toBe('depth')
+    expect(render(`a\r\n\r${'> '.repeat(3000)}x`).exceeded).toBe('depth')
+    expect(render(`[^a]: ${'- '.repeat(3000)}x`).exceeded).toBe('depth')
+    expect(render(`${'[^n\\]]: > '.repeat(3000)}x`).exceeded).toBe('depth')
+    expect(render(`\uFEFF- [^a]:\t${'1) [^b]: '.repeat(2000)}x`).exceeded).toBe('depth')
+    expect(performance.now() - started).toBeLessThan(400)
     // Thematic breaks, emphasis and numbers that are not markers are fine.
     expect(render('- - -\n\n* * *\n\n*a* -b 1.5 2)x').exceeded).toBeUndefined()
+    // Not footnote definitions (no colon, blank or spaced label) and \r line endings with shallow nesting are fine.
+    expect(render(`${'[^a] - '.repeat(50)}x`).exceeded).toBeUndefined()
+    expect(render(`[^]: ${'- '.repeat(20)}x\r[^a b]: ${'- '.repeat(20)}x`).exceeded).toBeUndefined()
+    const footnote = render('Text[^a].\r\n\r\n[^a]: - note\r')
+    expect(footnote.exceeded).toBeUndefined()
+    expect(footnote.html).toContain('note')
     const ok = render('> - a\n>   - b\n>     > c')
     expect(ok.exceeded).toBeUndefined()
     expect(ok.html).toContain('<blockquote>')
