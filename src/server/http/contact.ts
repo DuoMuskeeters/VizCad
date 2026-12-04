@@ -24,7 +24,10 @@ const isForm = (request: Request) => (request.headers.get('content-type') ?? '')
 /** The plain form's fields as an object (the last value of a repeated field wins); the program's Schema decides the rest. */
 const readFormBody = (request: Request) =>
   readBinaryBody(request, CONTACT_BODY_BYTES).pipe(
-    Effect.map((bytes): Record<string, string> => Object.fromEntries(new URLSearchParams(new TextDecoder().decode(bytes)))),
+    Effect.map((bytes): Record<string, string> => Object.fromEntries(
+        // A plain form POST sends textarea line breaks as CRLF; count them like the browser's maxlength and JSON mode do.
+        [...new URLSearchParams(new TextDecoder().decode(bytes))].map(([k, v]) => [k, v.replace(/\r\n?/g, '\n')]),
+      )),
   )
 
 const localeOf = (value: unknown): Locale => (LOCALES as ReadonlyArray<unknown>).includes(value) ? (value as Locale) : 'en'

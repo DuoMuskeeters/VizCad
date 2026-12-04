@@ -18,8 +18,8 @@ export const CONTACT_ENDPOINT = '/api/contact'
 
 /** One line, no control characters (name, company). `email` adds the address shape. */
 export const SINGLE_LINE = /^[^\u0000-\u001f\u007f-\u009f\u2028\u2029]*$/
-/** A single address: no display name, spaces or line breaks. */
-export const EMAIL_PATTERN = /^[^\s@<>()",;:\\]+@[^\s@<>()",;:\\]+\.[^\s@<>()",;:\\]+$/
+/** A single address: no display name, spaces, line breaks or control characters (it becomes `Reply-To`). */
+export const EMAIL_PATTERN = /^[^\s@<>()",;:\\\u0000-\u001f\u007f-\u009f\u2028\u2029]+@[^\s@<>()",;:\\\u0000-\u001f\u007f-\u009f\u2028\u2029]+\.[^\s@<>()",;:\\\u0000-\u001f\u007f-\u009f\u2028\u2029]+$/
 
 /** Why a submission failed, as the result page and the inline form show it. */
 export const contactFailures = ['invalid', 'captcha', 'rate', 'unavailable'] as const

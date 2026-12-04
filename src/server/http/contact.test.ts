@@ -108,6 +108,16 @@ describe('POST /api/contact (plain form, no JS)', () => {
     })),
   )
 
+  it.effect('textarea CRLF line breaks count as one character, like maxlength and JSON mode', () =>
+    run(Effect.gen(function* () {
+      const message = `${'x'.repeat(1999)}\r\n${'y'.repeat(2000)}`
+      const response = yield* call(form({ ...valid, message }))
+      assert.strictEqual(response.headers.get('location'), '/contact/sent')
+      const [row] = yield* stored
+      assert.strictEqual(row?.message, `${'x'.repeat(1999)}\n${'y'.repeat(2000)}`)
+    })),
+  )
+
   it.effect('failures are a 303 to the failed page with the reason; no token (no script ran) is a captcha failure', () =>
     run(Effect.gen(function* () {
       const { turnstileToken: _omit, ...noToken } = valid

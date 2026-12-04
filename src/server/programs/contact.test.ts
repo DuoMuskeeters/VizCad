@@ -130,13 +130,17 @@ describe('submitContactMessage', () => {
     })),
   )
 
-  it.effect('Schema rejects CR/LF in name and email, bad addresses, empty or oversized fields and unknown fields (ValidationError)', () =>
+  it.effect('Schema rejects CR/LF and control characters in name and email, bad addresses, empty or oversized fields and unknown fields (ValidationError)', () =>
     within()(Effect.gen(function* () {
       const bad: ReadonlyArray<unknown> = [
         { ...valid, name: 'Eve\r\nBcc: victim@example.com' },
         { ...valid, name: 'Eve\nX' },
         { ...valid, email: 'eve@example.com\r\nBcc: victim@example.com' },
         { ...valid, email: 'Eve <eve@example.com>' },
+        { ...valid, email: 'a\u0000b@example.com' },
+        { ...valid, email: 'a\u0085b@example.com' },
+        { ...valid, email: 'a\u2028b@example.com' },
+        { ...valid, email: 'a\u007f@example.com' },
         { ...valid, email: 'no-at-sign' },
         { ...valid, company: 'Acme\nInc' },
         { ...valid, name: '   ' },
