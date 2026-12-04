@@ -11,6 +11,10 @@ import { isBanned } from './accountStatus'
 import type { AuthMailer } from './authOptions'
 import { Email } from './Email'
 import { googleUserInfo } from './googleProfile'
+import { LOCALES, type Locale } from '#/i18n/locales'
+import { SIGNUP_LOCALE_HEADER } from '#/shared/legalTypes'
+import { recordSignupAcceptances } from '../programs/legalAcceptances'
+import * as DbLive from './Db.live'
 import { dontRememberCookieName, readCookie, SESSION_EXPIRES_IN, SESSION_UPDATE_AGE, sessionCookieName, signCookieValue, verifySignedCookie } from './sessionCookie'
 
 const fail = (operation: string) => (cause: unknown) => new AuthError({ operation, cause })
@@ -60,6 +64,25 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
           send('passwordReset', passwordResetEmail({ url, locale: localeFromHeader(request?.headers.get('accept-language')) }), user.email),
       }
 
+      const dbLayer = DbLive.layer(d1)
+
+      /**
+       * docs/12 §8.3: the legal acceptances of a new account, in the language the visitor signed up in. Awaited inside the
+       * sign-up request (two small queries), so the rows exist when the response goes out; a failure is logged by tag and
+       * never fails the sign-up.
+       */
+      const onUserCreated = (userId: string, headers: Headers | undefined) => {
+        const sent = headers?.get(SIGNUP_LOCALE_HEADER) ?? ''
+        const locale: Locale = (LOCALES as ReadonlyArray<string>).includes(sent) ? (sent as Locale) : localeFromHeader(headers?.get('accept-language'))
+        return recordSignupAcceptances({ userId, locale }).pipe(
+          Effect.provide(dbLayer),
+          Effect.catch((error) => Effect.logError('legal acceptance failed').pipe(Effect.annotateLogs({ error: error._tag, operation: 'recordSignupAcceptances' }))),
+          Effect.catchCause(() => Effect.logError('legal acceptance crashed').pipe(Effect.annotateLogs({ error: 'Defect', operation: 'recordSignupAcceptances' }))),
+          Effect.asVoid,
+          Effect.runPromise,
+        )
+      }
+
       const findUserByEmail = (address: string) =>
         Effect.tryPromise({
           try: () => db.select({ emailVerified: schema.user.emailVerified }).from(schema.user).where(eq(schema.user.email, address)).limit(1),
@@ -79,6 +102,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
                 trustedOrigins: config.trustedOrigins,
                 mailer,
                 googleUserInfo: (idToken) => googleUserInfo(idToken, findUserByEmail).pipe(Effect.runPromise),
+                onUserCreated,
               }),
             ),
           catch: fail('init'),

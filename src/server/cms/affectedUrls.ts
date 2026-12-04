@@ -4,10 +4,12 @@
  * purge client adds it). Blog, author and RSS URLs exist only in `blogLocales` (D9): outside it they are 404, never
  * cached, so they are never listed.
  */
+import { legalLocalesOf } from '#/shared/legalTypes'
 import {
   blogLocales,
   LOCALES,
   type LegalKind,
+  legalKinds,
   type Locale,
   type PageKey,
   paths,
@@ -54,7 +56,11 @@ export type ContentChange =
   /** `site_settings` (organization, default OG): in every page's head. */
   | { readonly kind: 'settings' }
   | { readonly kind: 'author'; readonly authorSlug: string | null; readonly previousSlug?: string | null; readonly posts: ReadonlyArray<{ readonly slugs: Partial<Record<Locale, string>> }> }
-  | { readonly kind: 'legal'; readonly legalKind: LegalKind; readonly locale: Locale }
+  /**
+   * A legal version was published in `locale`. `first`: the document's first version in that locale (its hreflang
+   * alternates and every legal page's document list change).
+   */
+  | { readonly kind: 'legal'; readonly legalKind: LegalKind; readonly locale: Locale; readonly first: boolean }
 
 export interface PurgeTargets {
   /** Absolute URLs, deduplicated, in a stable order. */
@@ -151,9 +157,22 @@ const changePaths = (change: ContentChange): { readonly paths: Array<string>; re
       }
       return { paths: out, host: false }
     }
-    case 'legal':
-      // llms.txt links the legal pages.
-      return { paths: [paths.legal(change.locale, change.legalKind), paths.sitemap(change.locale), paths.sitemapIndex(), paths.llms()], host: false }
+    case 'legal': {
+      const out: Array<string> = []
+      if (change.first) {
+        // Every legal page of the affected locales lists the documents readable there; an `en` text is also what every
+        // locale without its own version shows (§6.2 fallback). The document's hreflang changes in every locale.
+        const pageLocales: ReadonlyArray<Locale> = change.locale === 'en' ? LOCALES : [change.locale]
+        for (const kind of legalKinds) for (const locale of legalLocalesOf(kind)) if (pageLocales.includes(locale)) out.push(paths.legal(locale, kind))
+        for (const locale of legalLocalesOf(change.legalKind)) out.push(paths.legal(locale, change.legalKind))
+      } else {
+        for (const locale of change.locale === 'en' ? legalLocalesOf(change.legalKind) : [change.locale]) out.push(paths.legal(locale, change.legalKind))
+      }
+      // Old versions (`/v/{n}`) never change: an archive page shows its own text and a link to the current page only.
+      const sitemaps = change.first ? LOCALES : [change.locale]
+      // llms.txt links the English legal pages.
+      return { paths: [...out, ...sitemaps.map((locale) => paths.sitemap(locale)), paths.sitemapIndex(), paths.llms()], host: false }
+    }
   }
 }
 

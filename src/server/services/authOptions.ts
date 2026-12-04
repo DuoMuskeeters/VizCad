@@ -56,6 +56,11 @@ export interface AuthOptionsInput {
   readonly mailer: AuthMailer
   /** Google's provider-level `getUserInfo` (the pre-account-takeover guard, googleProfile.ts). */
   readonly googleUserInfo: (idToken: string | undefined) => Promise<GoogleUserInfo | null>
+  /**
+   * After a user row is created (email sign-up or first Google sign-in): records the legal acceptances (docs/12 §8.3).
+   * Must never reject: a failure is logged by the caller and the sign-up goes on.
+   */
+  readonly onUserCreated?: (userId: string, headers: Headers | undefined) => Promise<void>
 }
 
 export { isBanned }
@@ -119,6 +124,13 @@ export const authOptions = (input: AuthOptionsInput) => {
       encryptOAuthTokens: true,
     },
     databaseHooks: {
+      user: {
+        create: {
+          after: async (user, context) => {
+            await input.onUserCreated?.(user.id, context?.request?.headers ?? context?.headers)
+          },
+        },
+      },
       session: {
         create: {
           // A banned user gets no session, by any route (password, Google callback). An expired ban does not block.

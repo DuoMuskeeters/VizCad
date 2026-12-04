@@ -19,6 +19,12 @@ export const isLegalKind = (value: string): value is LegalKind => (legalKinds as
  */
 export const CONTROLLER_KINDS: ReadonlyArray<LegalKind> = ['privacy', 'kvkk']
 
+/**
+ * Request header of the sign-up call with the interface language the visitor saw the legal links in (the app keeps it
+ * in local storage, the server cannot read that). Google sign-up has no such call: `Accept-Language` decides there.
+ */
+export const SIGNUP_LOCALE_HEADER = 'x-vizcad-locale'
+
 /** The documents a sign-up accepts (docs/12 §8.3): one `legal_acceptances` row per document in force. */
 export const ACCEPTED_AT_SIGNUP: ReadonlyArray<LegalKind> = ['terms', 'privacy']
 

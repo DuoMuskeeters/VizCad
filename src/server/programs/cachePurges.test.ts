@@ -31,7 +31,7 @@ const urlCount = (all: ReadonlyArray<PurgeCall>) => all.map((c) => (c.kind === '
 describe('enqueuePurges', () => {
   it.effect('writes every target twice (now and +60 s); queueing the same targets again keeps one row each', () =>
     within()(Effect.gen(function* () {
-      const targets = affectedUrls(site, { kind: 'legal', legalKind: 'terms', locale: 'en' })
+      const targets = affectedUrls(site, { kind: 'legal', legalKind: 'terms', locale: 'en', first: false })
       yield* enqueue(targets)
       yield* enqueue(targets)
       const queued = yield* rows('cachePurges')

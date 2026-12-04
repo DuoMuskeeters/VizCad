@@ -4,6 +4,7 @@ import { decideContent } from '../permissions'
 import { LOCALES } from '#/i18n/locales'
 import { textGroups } from '#/i18n/marketing'
 import { TEXT_DRAFTS_MAX } from '#/shared/cmsTypes'
+import { legalKinds } from '#/shared/legalTypes'
 import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset } from '../programs/cms/assets'
 import { deleteAuthor, listAuthors, saveAuthor } from '../programs/cms/authors'
 import { clearPurges, drainPurges, listPurges, purgeSiteHost, purgeUrls, retryPurges } from '../programs/cms/cache'
@@ -22,6 +23,7 @@ import {
   unpublishTranslation,
   updatePostMeta,
 } from '../programs/cms/posts'
+import { createLegalDraft, discardLegalDraft, listLegal, previewLegal, publishLegal, saveLegalDraft } from '../programs/cms/legal'
 import { listPages, publishPageSeo, savePageSeoDraft, setPageLive } from '../programs/cms/pages'
 import { getSettings, saveSettings } from '../programs/cms/settings'
 import { discardTextDrafts, listSiteTexts, publishTexts, saveTextDrafts } from '../programs/cms/siteTexts'
@@ -121,7 +123,7 @@ const PurgeIds = Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 1, ma
 
 /**
  * The cache screen's queue and purges (6a: docs/12 §3.2 `listPurges`, `drainPurges`, `purgeUrls`, plus a site hostname
- * purge), the posts (6c), authors and images (6c-2), site texts, page SEO and settings (6d). Legal joins in 6e.
+ * purge), the posts (6c), authors and images (6c-2), site texts, page SEO and settings (6d), legal documents (6e).
  */
 const operations: Readonly<Record<string, Operation>> = {
   listPurges: op(false, { limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 }))) }, (input) =>
@@ -212,6 +214,25 @@ const operations: Readonly<Record<string, Operation>> = {
   setPageLive: op(true, { pageKey: PageKey, locale: Locale, live: Schema.Boolean }, (input, caller) => setPageLive(input, caller)),
   getSettings: noInput(false, () => getSettings()),
   saveSettings: op(true, Settings, (input, caller) => saveSettings(input, caller)),
+  // Legal documents (6e). A legal text is at most `LEGAL_LIMITS.contentMd`; the body cap leaves room for JSON escaping.
+  listLegal: noInput(false, () => listLegal()),
+  createLegalDraft: op(true, { kind: Schema.Literals(legalKinds), locale: Locale }, (input, caller) => createLegalDraft(input, caller)),
+  saveLegalDraft: op(
+    true,
+    {
+      id: Id,
+      title: Text(1000),
+      contentMd: Text(256 * 1024),
+      changeSummary: OptionalText(5000),
+      effectiveAt: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
+    },
+    (input) => saveLegalDraft(input),
+    DRAFT_BODY_BYTES,
+  ),
+  // Renders markdown (CPU): rate limited like a write.
+  previewLegal: op(true, { id: Id }, (input) => previewLegal(input)),
+  publishLegal: op(true, { id: Id }, (input) => publishLegal(input)),
+  discardLegalDraft: op(true, { id: Id }, (input) => discardLegalDraft(input)),
   // Contact form messages (6d-2): read only.
   listContactMessages: op(false, { page: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10_000 }))) }, (input) =>
     listContactMessages({ page: input.page ?? 1 })),

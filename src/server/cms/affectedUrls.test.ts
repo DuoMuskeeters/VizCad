@@ -80,14 +80,36 @@ describe('affectedUrls', () => {
   })
 
   it('legal version: the document URL, that locale sitemap, the index and llms.txt', () => {
-    expect(affectedUrls(site, { kind: 'legal', legalKind: 'kvkk', locale: 'tr' }).urls).toEqual(abs('/tr/legal/kvkk', '/sitemaps/tr.xml', '/sitemap.xml', '/llms.txt'))
+    expect(affectedUrls(site, { kind: 'legal', legalKind: 'kvkk', locale: 'tr', first: false }).urls).toEqual(abs('/tr/legal/kvkk', '/sitemaps/tr.xml', '/sitemap.xml', '/llms.txt'))
+    expect(affectedUrls(site, { kind: 'legal', legalKind: 'terms', locale: 'de', first: false }).urls).toEqual(abs('/de/legal/terms', '/sitemaps/de.xml', '/sitemap.xml', '/llms.txt'))
+  })
+
+  it('legal en version: every locale without its own text shows the English one, so the document in every locale', () => {
+    expect(affectedUrls(site, { kind: 'legal', legalKind: 'terms', locale: 'en', first: false }).urls).toEqual(
+      abs('/legal/terms', '/tr/legal/terms', '/de/legal/terms', '/es/legal/terms', '/fr/legal/terms', '/sitemaps/en.xml', '/sitemap.xml', '/llms.txt'),
+    )
+  })
+
+  it('legal first version: the document list on every legal page of the locale, the hreflang in every locale, every sitemap', () => {
+    const { urls } = affectedUrls(site, { kind: 'legal', legalKind: 'privacy', locale: 'tr', first: true })
+    expect(urls).toEqual(
+      abs(
+        '/tr/legal/privacy', '/tr/legal/terms', '/tr/legal/cookies', '/tr/legal/subprocessors', '/tr/legal/kvkk',
+        '/legal/privacy', '/de/legal/privacy', '/es/legal/privacy', '/fr/legal/privacy',
+        '/sitemaps/en.xml', '/sitemaps/tr.xml', '/sitemaps/de.xml', '/sitemaps/es.xml', '/sitemaps/fr.xml', '/sitemap.xml', '/llms.txt',
+      ),
+    )
+    // The first English version: every legal page in every locale (21), plus the sitemaps; never an archive page.
+    const en = affectedUrls(site, { kind: 'legal', legalKind: 'terms', locale: 'en', first: true }).urls
+    expect(en.filter((url) => url.includes('/legal/'))).toHaveLength(21)
+    expect(en.some((url) => url.includes('/v/'))).toBe(false)
   })
 
   it('several changes merge without duplicates; every URL is on the site host and in the cached URL space', () => {
     const { urls, host } = affectedUrls(site, [
       { kind: 'postTranslation', locale: 'en', ...context },
       { kind: 'postTranslation', locale: 'en', ...context },
-      { kind: 'legal', legalKind: 'terms', locale: 'en' },
+      { kind: 'legal', legalKind: 'terms', locale: 'en', first: true },
     ])
     expect(host).toBe(false)
     expect(new Set(urls).size).toBe(urls.length)
