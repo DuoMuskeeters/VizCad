@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { pageHeaders } from '#/components/marketing/blog/data'
-import { BlogList, BlogNotFound, listHead, listLoader } from './-list'
+import { pageHeaders } from '#/components/marketing/pageHeaders'
+import { listHead, listLoader } from '#/components/marketing/blog/list'
+import { BlogList, BlogNotFound } from './-list'
 
 /** `/blog` (and `/{locale}/blog` once the locale is in blogLocales; 404 until then, D9/K14). SSR + edge cache. */
 export const Route = createFileRoute('/{-$locale}/blog/')({

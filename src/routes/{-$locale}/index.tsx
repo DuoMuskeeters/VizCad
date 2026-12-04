@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { MarketingShell } from '#/components/marketing/MarketingShell'
-import { loadSite, siteHeaders } from '#/components/marketing/siteInfo'
+import { pageHeaders } from '#/components/marketing/pageHeaders'
 import { buildHead, sameAlternates } from '#/shared/seo/head'
 import { organization, website } from '#/shared/seo/jsonld'
 
@@ -12,9 +12,9 @@ const DESCRIPTION = 'Open, share and review 3D CAD files in the browser, with co
 // in 6d; until then the landing is live (indexable) in `en` only and other locales render the English fallback with
 // canonical `en` and no hreflang (docs/12 §6.2). No og:image until the default OG images arrive with the settings (6d).
 export const Route = createFileRoute('/{-$locale}/')({
-  loader: () => loadSite(),
+  loader: async () => (await import('#/components/marketing/siteInfo')).loadSite(),
   staleTime: Infinity,
-  headers: ({ loaderData }) => siteHeaders(loaderData),
+  headers: ({ loaderData }) => pageHeaders(loaderData),
   head: ({ loaderData: site, params }) => {
     if (site?.ok !== true) return { meta: [{ title: TITLE }, { name: 'description', content: DESCRIPTION }] }
     const siteUrl = new URL(site.siteOrigin)

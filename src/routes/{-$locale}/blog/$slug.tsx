@@ -1,7 +1,7 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { MarketingShell } from '#/components/marketing/MarketingShell'
 import { BlogMessage } from '#/components/marketing/blog/BlogParts'
-import { loadPost, pageHeaders } from '#/components/marketing/blog/data'
+import { pageHeaders } from '#/components/marketing/pageHeaders'
 import { absoluteUrl, blogHead, blogTitle, organizationNode } from '#/components/marketing/blog/head'
 import { PostArticle } from '#/components/marketing/blog/PostArticle'
 import { BLOG_SLUG_MAX, paths } from '#/shared/marketingRoutes'
@@ -18,6 +18,7 @@ export const Route = createFileRoute('/{-$locale}/blog/$slug')({
     const locale = params.locale ?? 'en'
     // Same limit as the server's Schema: a longer slug is 404 without a call.
     if (params.slug.length > BLOG_SLUG_MAX) throw notFound()
+    const { loadPost } = await import('#/components/marketing/blog/data')
     const result = await loadPost({ data: { locale, slug: params.slug } })
     if (!result.ok && result.status === 404) throw notFound()
     if (result.ok && result.data.kind === 'redirect') throw redirect({ href: result.data.path, statusCode: 301 })
