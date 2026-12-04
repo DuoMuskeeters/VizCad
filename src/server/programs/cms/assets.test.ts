@@ -10,7 +10,7 @@ import { Db } from '../../services/Db'
 import * as DbMemory from '../../services/Db.memory'
 import * as Storage from '../../services/Storage'
 import { seedAuthor, seedPost } from '../../testing/blog'
-import { jpegBytes, pngBytes, svgBytes, webpBytes } from '../../testing/cmsImages'
+import { jpegBytes, jpegWithExifBytes, pngBytes, svgBytes, webpBytes } from '../../testing/cmsImages'
 import { beforeGuardedBatch } from '../../testing/races'
 import { rows, T0 } from '../../testing/fixtures'
 import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset } from './assets'
@@ -49,6 +49,30 @@ describe('uploadAsset', () => {
       assert.strictEqual(head._tag === 'Some' ? head.value.contentType : null, 'image/png')
       assert.strictEqual((yield* keys).length, 3)
       assert.strictEqual(pngRow?.createdByUserId, 'ada')
+    })))
+
+  it.effect('stores the image without its metadata: no GPS or comment in R2, the orientation kept, the displayed size', () =>
+    run(Effect.gen(function* () {
+      const photo = jpegWithExifBytes(4000, 3000, 6)
+      const { asset } = yield* uploadAsset({ bytes: photo }, actor)
+      // Orientation 6 shows the 4000 × 3000 frame turned: 3000 wide, 4000 high.
+      assert.deepStrictEqual([asset.width, asset.height], [3000, 4000])
+      const storage = yield* Storage.Storage
+      const [row] = yield* rows('cmsAssets')
+      const stored = yield* storage.get(row?.r2Key ?? '')
+      assert.strictEqual(stored._tag, 'Some')
+      const bytes = stored._tag === 'Some' ? new Uint8Array(yield* Effect.promise(() => new Response(stored.value.body).arrayBuffer())) : new Uint8Array()
+      const text = String.fromCharCode(...bytes)
+      assert.notInclude(text, 'GPS')
+      assert.notInclude(text, 'my comment')
+      assert.include(text, 'Exif')
+      assert.strictEqual(row?.bytes, bytes.length)
+      assert.isBelow(bytes.length, photo.length)
+      // The same photo again is a duplicate (the hash is of the stored bytes); a broken file is refused.
+      assert.isTrue((yield* uploadAsset({ bytes: photo }, actor)).duplicate)
+      // After the frame header (which readImageInfo accepts), a segment runs past the end.
+      const broken = new Uint8Array([...photo.slice(0, -2), 0xff, 0xe1, 0x7f, 0xff, 0])
+      assert.deepInclude(yield* uploadAsset({ bytes: broken }, actor).pipe(Effect.flip), { _tag: 'InvalidAsset', reason: 'structure' })
     })))
 
   it.effect('dedupes by SHA-256: the same bytes return the first image and store nothing new', () =>
