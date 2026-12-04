@@ -69,6 +69,10 @@ export const STATUS: Record<AppError['_tag'], number> = {
   AssetInUse: 409,
   InvalidAsset: 422,
   AuthorHasPosts: 409,
+  UnknownTextKey: 422,
+  PlaceholderMismatch: 422,
+  UnknownPage: 404,
+  TranslationIncomplete: 422,
 }
 
 /** Denial reasons the UI may show ("disabled + why", docs/08 §4). Everything else stays a server diagnostic. */
@@ -112,6 +116,8 @@ export const errorResponse = (error: AppError, meta: RequestMeta) =>
       : error._tag === 'TextTooLong' ? { field: error.field, max: error.max }
       : error._tag === 'AssetInUse' ? { fields: error.places }
       : error._tag === 'InvalidAsset' ? { reason: error.reason }
+      : error._tag === 'TranslationIncomplete' ? { fields: error.missing }
+      : error._tag === 'UnknownTextKey' || error._tag === 'PlaceholderMismatch' ? { field: error.key }
       : {}
     return Response.json({ ok: false, error: error._tag, ...reason, ...extra }, { status, headers })
   })

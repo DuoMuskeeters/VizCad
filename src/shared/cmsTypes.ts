@@ -225,3 +225,118 @@ export interface AuthorSaved {
   readonly purgeTargets: number
   readonly purge: PurgeSummary | null
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Site texts, pages and settings (6d, programs/cms/siteTexts.ts, pages.ts, settings.ts)
+
+/** Pages with their own URL and page SEO (`page_seo.pageKey`), in the admin's order. */
+export const SEO_PAGES = ['landing', 'pricing', 'faq', 'contact'] as const
+export type SeoPage = (typeof SEO_PAGES)[number]
+
+/** Page SEO limits (characters), like a post's meta fields; the search-result hints are `SEO_HINTS`. */
+export const PAGE_SEO_LIMITS = { title: 120, description: 300 } as const
+
+/** At most this many text drafts per save (docs/12 §3.2). */
+export const TEXT_DRAFTS_MAX = 200
+
+export interface AdminTextRow {
+  readonly key: string
+  readonly group: string
+  readonly max: number
+  readonly required: boolean
+  /** An empty value hides the item (FAQ). */
+  readonly hideable: boolean
+  readonly placeholders: ReadonlyArray<string>
+  /** What English visitors see: the published `en` override, or the code default. */
+  readonly english: string
+  /** The translation kept in code for this locale, if any. */
+  readonly code: string | null
+  /** The published override in this locale (`site_texts.value`). */
+  readonly live: string | null
+  /** The unpublished change (`draftValue`); '' resets a key to its default (or hides a hideable item). */
+  readonly draft: string | null
+  readonly publishedAt: number | null
+  /** English changed after this locale's value was published (docs/12 §5.2 "İngilizce sonradan değişti"). */
+  readonly stale: boolean
+  /** Required, and no value in this locale (neither D1 nor code): the page cannot go live here. */
+  readonly missing: boolean
+}
+
+export interface AdminTextList {
+  readonly locale: Locale
+  readonly rows: ReadonlyArray<AdminTextRow>
+}
+
+export interface TextsPublished {
+  readonly published: number
+  readonly purgeTargets: number
+  /** A shared text or setting purges the whole host. */
+  readonly host: boolean
+  readonly purge: PurgeSummary | null
+}
+
+export interface PageSeoFields {
+  readonly title: string | null
+  readonly description: string | null
+  readonly ogAssetId: string | null
+}
+
+export interface AdminPageLocale {
+  /** Indexable in this locale (`page_seo.live`; `en` always). */
+  readonly live: boolean
+  /** Required keys without a value here (the "live" switch is off while this is not empty). */
+  readonly missing: ReadonlyArray<string>
+  readonly seo: PageSeoFields
+  /** The fields being edited; differs from `seo` while unpublished. */
+  readonly draft: PageSeoFields
+  readonly publishedAt: number | null
+  /** Unpublished text drafts of the page's group in this locale. */
+  readonly textDrafts: number
+}
+
+export interface AdminPage {
+  readonly pageKey: SeoPage
+  /** The unprefixed path (`/pricing`). */
+  readonly path: string
+  readonly locales: Readonly<Record<Locale, AdminPageLocale>>
+  /** Code defaults of the title and description (the `{page}.meta.*` texts in English), when the page has them. */
+  readonly defaults: { readonly title: string | null; readonly description: string | null }
+}
+
+export interface AdminPageList {
+  readonly pages: ReadonlyArray<AdminPage>
+  /** URLs of the OG images the rows name, by asset id. */
+  readonly images: Readonly<Record<string, string>>
+}
+
+export interface PageChanged {
+  readonly purgeTargets: number
+  readonly purge: PurgeSummary | null
+}
+
+/** `legal.controller`: the data controller shown in the privacy texts (6e). */
+export interface LegalController {
+  readonly name: string
+  readonly address: string
+  readonly email: string
+}
+
+/** `site_settings` (docs/12 §1.3), typed. Null: not set. */
+export interface SiteSettings {
+  readonly legalName: string | null
+  /** `organization.sameAs`: official profiles, https only. */
+  readonly sameAs: ReadonlyArray<string>
+  readonly logoAssetId: string | null
+  /** `contact.recipient`: where contact form messages go (read by the contact form). */
+  readonly contactRecipient: string | null
+  /** `defaultOg.{locale}`: the social image of pages without their own. */
+  readonly defaultOg: Readonly<Partial<Record<Locale, string | null>>>
+  readonly legalController: LegalController | null
+}
+
+export const SETTINGS_LIMITS = { legalName: 200, sameAs: 10, link: 300, email: 254, controllerName: 200, controllerAddress: 500 } as const
+
+export interface AdminSettings {
+  readonly settings: SiteSettings
+  readonly images: Readonly<Record<string, string>>
+}
