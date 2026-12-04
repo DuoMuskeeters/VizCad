@@ -64,12 +64,12 @@ const run = <A, E, R>(body: Effect.Effect<A, E, R>, cache: MemoryOptions = {}, c
 const purgeCalls = CachePurges.use(Ref.get)
 
 describe('POST /api/cms/<operation>', () => {
-  it('has exactly the operations of 6a (cache), 6c-1 (posts), 6c-2 (authors, images, failed purges) and 6d (texts, pages, settings)', () => {
+  it('has exactly the operations of 6a (cache), 6c-1 (posts), 6c-2 (authors, images, failed purges) and 6d (texts, pages, settings) and 6e (legal)', () => {
     assert.deepStrictEqual([...cmsOperationNames].sort(), [
-      'archivePost', 'assetUsage', 'clearPurges', 'createPost', 'deleteAsset', 'deleteAuthor', 'deletePost', 'discardTextDrafts', 'drainPurges',
-      'getPostAdmin', 'getSettings', 'listAssets', 'listAuthors', 'listContactMessages', 'listPages', 'listPostsAdmin', 'listPurges', 'listSiteTexts',
-      'previewDraft', 'publishPageSeo', 'publishTexts', 'publishTranslation', 'purgeHost', 'purgeUrls', 'restorePost', 'retryPurges', 'saveAuthor',
-      'saveDraft', 'savePageSeoDraft', 'saveSettings', 'saveTextDrafts', 'setPageLive', 'unpublishTranslation', 'updateAssetAlt', 'updatePostMeta',
+      'archivePost', 'assetUsage', 'clearPurges', 'createLegalDraft', 'createPost', 'deleteAsset', 'deleteAuthor', 'deletePost', 'discardLegalDraft',
+      'discardTextDrafts', 'drainPurges', 'getPostAdmin', 'getSettings', 'listAssets', 'listAuthors', 'listContactMessages', 'listLegal', 'listPages',
+      'listPostsAdmin', 'listPurges', 'listSiteTexts', 'previewDraft', 'previewLegal', 'publishLegal', 'publishPageSeo', 'publishTexts', 'publishTranslation', 'purgeHost', 'purgeUrls', 'restorePost', 'retryPurges', 'saveAuthor',
+      'saveDraft', 'saveLegalDraft', 'savePageSeoDraft', 'saveSettings', 'saveTextDrafts', 'setPageLive', 'unpublishTranslation', 'updateAssetAlt', 'updatePostMeta',
     ])
   })
 
@@ -390,5 +390,35 @@ describe('POST /api/cms/<operation>', () => {
       assert.strictEqual(settings.status, 200)
       assert.strictEqual(((yield* call(post('getSettings', {}))).body.data as { settings: { legalName: string } }).settings.legalName, 'VizCad')
       assert.strictEqual((yield* call(post('listSiteTexts', { locale: 'de' }, { cookie: 'session=tok-user' }))).status, 403)
+    })))
+
+  it.effect('legal over HTTP (6e): drafts, DRAFT marker and controller refusals, publish, then the version is immutable (409)', () =>
+    run(Effect.gen(function* () {
+      yield* seedUser('admin')
+      assert.strictEqual((yield* call(post('createLegalDraft', { kind: 'nope', locale: 'en' }))).status, 400)
+      assert.deepStrictEqual(((r) => [r.status, r.body.error])(yield* call(post('createLegalDraft', { kind: 'kvkk', locale: 'en' }))), [404, 'LegalUnavailable'])
+      const created = yield* call(post('createLegalDraft', { kind: 'terms', locale: 'en' }))
+      assert.strictEqual(created.status, 200)
+      const draft = created.body.data as { id: string; contentMd: string; marked: boolean; effectiveAt: number }
+      assert.isTrue(draft.marked)
+      const marked = yield* call(post('publishLegal', { id: draft.id }))
+      assert.deepInclude(marked.body, { error: 'PublishBlocked', reason: 'draft-marker' })
+      const fields = { id: draft.id, title: 'Terms', contentMd: '## Terms\n\nReviewed text.', changeSummary: null, effectiveAt: draft.effectiveAt }
+      const long = yield* call(post('saveLegalDraft', { ...fields, title: 'x'.repeat(161) }))
+      assert.deepInclude(long.body, { error: 'TextTooLong', field: 'title', max: 160 })
+      assert.strictEqual((yield* call(post('saveLegalDraft', { ...fields, contentMd: 'Write to {{controller.email}}.' }))).status, 200)
+      assert.deepInclude((yield* call(post('publishLegal', { id: draft.id }))).body, { error: 'PublishBlocked', reason: 'no-controller' })
+      assert.strictEqual((yield* call(post('saveLegalDraft', fields))).status, 200)
+      const preview = yield* call(post('previewLegal', { id: draft.id }))
+      assert.include((preview.body.data as { contentHtml: string }).contentHtml, 'Reviewed text.')
+      const published = yield* call(post('publishLegal', { id: draft.id }))
+      assert.strictEqual(published.status, 200)
+      assert.deepInclude(published.body.data as object, { path: '/legal/terms', version: 1 })
+      assert.deepStrictEqual(((r) => [r.status, r.body.error])(yield* call(post('saveLegalDraft', fields))), [409, 'LegalImmutable'])
+      assert.deepStrictEqual(((r) => [r.status, r.body.error])(yield* call(post('discardLegalDraft', { id: draft.id }))), [409, 'LegalImmutable'])
+      const list = (yield* call(post('listLegal', {}))).body.data as { docs: Array<{ kind: string; locale: string; versions: Array<{ version: number }> }>; controllerSet: boolean }
+      assert.deepStrictEqual(list.docs.find((d) => d.kind === 'terms' && d.locale === 'en')?.versions.map((v) => v.version), [1])
+      assert.isFalse(list.controllerSet)
+      assert.strictEqual((yield* call(post('listLegal', {}, { cookie: 'session=tok-user' }))).status, 403)
     })))
 })
