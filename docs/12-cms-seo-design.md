@@ -1292,7 +1292,7 @@ Kapsam: site metinleri kaydı, `resolveText`, dil başına taslak ve yayın, `pa
   - `sitemapXml` yorumu düzeltildi.
 - **JS.** İletişim ikonları `lucide-react` yerine düz SVG (`staticIcons.tsx`). En kötü sayfa iletişim: 121,5 KB brotli (önce 120,3; tavan 125). Artış, kaydın iletişim sayfasına da girmesinden geliyor. Landing, fiyatlandırma ve SSS 118,1–118,5 KB.
 - **Doğrulama.**
-  - `pnpm check` yeşil: 169 dosya. `pnpm build` yeşil.
+  - `pnpm check` yeşil: 168 dosya, 9788 test. `pnpm build` yeşil.
   - Yerelde `vite dev`: kapalı `/tr/contact` İngilizce çizildi, canonical `/contact`. `tr` canlı yapılınca Türkçe çizildi, canonical `/tr/contact`, hreflang basıldı ve `/sitemaps/tr.xml` sayfayı listeledi.
   - `/tr/contact/failed` `no-store` ve `noindex` ile Türkçe çizildi.
   - 390 px'te açık ve koyu temada yatay kaydırma yok.
