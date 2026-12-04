@@ -7,6 +7,7 @@ import { AssetsPage } from './AssetsPage'
 import { AuthorsPage } from './AuthorsPage'
 import { CachePage } from './CachePage'
 import { PageDetail, PagesPage } from './PagesPage'
+import { MessagesPage } from './MessagesPage'
 import { PostEditor } from './PostEditor'
 import { PostsPage } from './PostsPage'
 import { PreviewPage } from './PreviewPage'
@@ -46,6 +47,8 @@ export const AdminApp = () => {
         <TextsPage search={textsSearchOf(searchStr)} />
       ) : route.screen === 'settings' ? (
         <SettingsPage />
+      ) : route.screen === 'messages' ? (
+        <MessagesPage />
       ) : route.screen === 'missing' ? (
         <Missing />
       ) : null}

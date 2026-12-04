@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { noindexHead } from '#/auth/pages'
+import { noindexHead } from '#/shared/noindexHead'
 import { TrashPage } from '#/app/trash/TrashPage'
 
 export const Route = createFileRoute('/app/trash')({

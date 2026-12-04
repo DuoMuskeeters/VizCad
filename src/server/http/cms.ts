@@ -7,6 +7,7 @@ import { TEXT_DRAFTS_MAX } from '#/shared/cmsTypes'
 import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset } from '../programs/cms/assets'
 import { deleteAuthor, listAuthors, saveAuthor } from '../programs/cms/authors'
 import { clearPurges, drainPurges, listPurges, purgeSiteHost, purgeUrls, retryPurges } from '../programs/cms/cache'
+import { listContactMessages } from '../programs/contact'
 import { ASSET_LIMITS } from '../cms/imageInfo'
 import {
   archivePost,
@@ -211,6 +212,9 @@ const operations: Readonly<Record<string, Operation>> = {
   setPageLive: op(true, { pageKey: PageKey, locale: Locale, live: Schema.Boolean }, (input, caller) => setPageLive(input, caller)),
   getSettings: noInput(false, () => getSettings()),
   saveSettings: op(true, Settings, (input, caller) => saveSettings(input, caller)),
+  // Contact form messages (6d-2): read only.
+  listContactMessages: op(false, { page: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10_000 }))) }, (input) =>
+    listContactMessages({ page: input.page ?? 1 })),
 }
 
 export const cmsOperationNames = Object.keys(operations)

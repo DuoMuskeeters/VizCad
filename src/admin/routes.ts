@@ -12,6 +12,7 @@ export type AdminRoute =
   | { readonly screen: 'page'; readonly pageKey: SeoPage }
   | { readonly screen: 'texts' }
   | { readonly screen: 'settings' }
+  | { readonly screen: 'messages' }
   | { readonly screen: 'post'; readonly postId: string }
   | { readonly screen: 'preview'; readonly postId: string; readonly locale: Locale }
   | { readonly screen: 'home' }
@@ -34,7 +35,7 @@ export const parseAdminPath = (splat: string): AdminRoute => {
   if (parts[0] !== 'cms') return { screen: 'missing' }
   const [, section, ...rest] = parts
   if (section === 'posts' && rest.length === 0) return { screen: 'posts' }
-  if ((section === 'authors' || section === 'assets' || section === 'cache' || section === 'pages' || section === 'texts' || section === 'settings') && rest.length === 0)
+  if ((section === 'authors' || section === 'assets' || section === 'cache' || section === 'messages' || section === 'pages' || section === 'texts' || section === 'settings') && rest.length === 0)
     return { screen: section }
   if (section === 'pages' && rest.length === 1) {
     const pageKey = rest[0] ?? ''
@@ -67,6 +68,7 @@ export const adminPaths = {
     return `/admin/cms/texts${qs === '' ? '' : `?${qs}`}`
   },
   settings: () => '/admin/cms/settings',
+  messages: () => '/admin/cms/messages',
   post: (postId: string, locale?: Locale) => `/admin/cms/posts/${encodeURIComponent(postId)}${locale === undefined || locale === 'en' ? '' : `?locale=${locale}`}`,
   preview: (postId: string, locale: Locale) => `/admin/cms/preview/post/${encodeURIComponent(postId)}/${locale}`,
 }

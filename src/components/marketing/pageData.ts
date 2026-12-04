@@ -1,5 +1,4 @@
 import { notFound } from '@tanstack/react-router'
-import { createServerFn } from '@tanstack/react-start'
 import type { Locale } from '#/i18n/locales'
 import { faqItems, type MarketingKey } from '#/i18n/marketing'
 import type { SeoPage } from '#/shared/cmsTypes'
@@ -7,24 +6,16 @@ import { pagePaths } from '#/shared/marketingRoutes'
 import type { PublicPage } from '#/shared/pageTypes'
 import { buildHead, type HeadImage, sameAlternates } from '#/shared/seo/head'
 import { type JsonLd, organization, softwareApplication, website } from '#/shared/seo/jsonld'
-import { markStatus } from './blog/data'
 
 /**
- * Data and head of the CMS-driven marketing pages (landing, pricing, FAQ; docs/12 §3, §6). The server function loads
- * server-only modules inside its handler, so Effect, Drizzle and the programs never reach the client bundle. Input is
- * only typed here; the server decodes it with Schema (http/marketingPages.ts) and answers 404 when it is invalid.
+ * Loader and head helpers of the CMS-driven marketing pages (landing, pricing, FAQ; docs/12 §3, §6). Route `loader` and
+ * `head` stay in the client entry chunk, so this module imports no component and no server function: the loader loads
+ * the server function (pageServer.ts) with `import()` (docs/12 "Pazarlama JS bütçesi").
  */
-const pageInput = (input: { readonly pageKey: SeoPage; readonly locale: Locale }) => input
-
-export const loadMarketingPage = createServerFn({ method: 'GET' })
-  .validator(pageInput)
-  .handler(async ({ data }) => {
-    const [{ env }, entry] = await Promise.all([import('cloudflare:workers'), import('#/server/http/entry.cms')])
-    return markStatus(await entry.loadMarketingPage(env, data))
-  })
 
 /** A route loader: 404 becomes the router's not-found page; 500 stays a result the page renders (CmsPageFailed). */
 export const cmsPageLoader = async (pageKey: SeoPage, locale: Locale) => {
+  const { loadMarketingPage } = await import('./pageServer')
   const result = await loadMarketingPage({ data: { pageKey, locale } })
   if (!result.ok && result.status === 404) throw notFound()
   return result

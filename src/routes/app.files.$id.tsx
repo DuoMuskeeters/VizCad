@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { noindexHead } from '#/auth/pages'
-import { FileDetailPage, validateFileSearch } from '#/app/files/FileDetailPage'
+import { noindexHead } from '#/shared/noindexHead'
+import { FileDetailPage } from '#/app/files/FileDetailPage'
+import { validateFileSearch } from '#/app/files/fileSearch'
 
 export const Route = createFileRoute('/app/files/$id')({
   head: noindexHead('VizCad'),

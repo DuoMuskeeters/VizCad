@@ -1120,14 +1120,52 @@ Kapsam: yazarlar, görsel yükleme ve kitaplık (kapak, OG, avatar ve metin içi
 - **K6 ve tel kafes:** önceki notlardaki gibi açık.
 
 #### 6c-2 · İncelemeden açık kalanlar (PR #36 birleşti, 28 Kasım 2026)
-- **İç içe liste koruması atlatılabiliyor.** Başta BOM, yalnız `\r` satır sonu ya da `[^a]: ` dipnot önekiyle 3000 `- ` işareti ayrıştırıcıya ulaşıyor. Yerelde 1,1–1,4 sn CPU harcayıp `RangeError` veriyor; sonuç 422 ve bu yalnız admin için açık. Düzeltme: BOM'u sil, satırları `/\r\n?|\n/` ile böl, `[^etiket]:` önekini kap işareti say.
-- **Görsel silme ile kaydetme yarışıyor.** Kullanım kontrolü ve silme ayrı adımlar. Arada yapılan bir kayıt kırık görsele ya da boşalan bir FK'ye yol açabiliyor. Düzeltme: silme batch'ine kullanım koşullarının değilini `guard` olarak ekle.
+Hepsi `rewrite-6c-leftovers` PR'ında kapandı (aşağıda), yalnız `site_texts` 6d'ye kaldı.
+- ~~**İç içe liste koruması atlatılabiliyor.**~~ Kapandı.
+- ~~**Görsel silme ile kaydetme yarışıyor.**~~ Kapandı.
 - **Küçük notlar:**
-  - Yinelenen yüklemede `inUse` alanı `false` dönüyor.
-  - 1600 px ve altındaki JPEG'ler olduğu gibi yükleniyor. EXIF GPS verisi açığa çıkıyor ve EXIF dönüşü genişlik ile yüksekliği ters gösteriyor. Düzeltme: her JPEG'i istemcide yeniden kodla.
-  - `cms_assets` ekleme başka bir sebeple başarısız olursa R2'de sahipsiz nesne kalıyor.
-  - Kullanım araması büyük/küçük harfe duyarlı; `%2f` ile yazılmış bir URL'yi kaçırıyor.
-  - `site_texts` kullanım aramasına 6d'de eklenecek.
+  - ~~Yinelenen yüklemede `inUse` alanı `false` dönüyor.~~ Kapandı.
+  - ~~1600 px ve altındaki JPEG'lerde EXIF GPS açığa çıkıyor, EXIF dönüşü boyutu ters gösteriyor.~~ Kapandı (sunucuda, istemcide yeniden kodlamadan).
+  - ~~`cms_assets` ekleme başarısız olursa R2'de sahipsiz nesne kalıyor.~~ Kapandı.
+  - ~~Kullanım araması büyük/küçük harfe duyarlı; `%2f` ile yazılmış URL'yi kaçırıyor.~~ Kapandı.
+  - `site_texts` kullanım aramasına 6d'de eklenecek. **Açık.**
+
+#### 6c-2 artıkları (PR: `rewrite-6c-leftovers`, 4 Aralık 2026)
+Migration yok. 800 px varyant ve OG şablon kartı bu PR'ın dışında (büyük işler, açık).
+
+- **İşaret dizisi ön denetimi** (`cms/markdown.ts` `markerDepth`). Satırlar micromark gibi `\r\n`, `\r` ya da `\n` ile bölünür. Baştaki BOM atlanır. `[^etiket]:` dipnot öneki de kap işareti sayılır (etiket micromark'taki gibi: 1–999 karakter, boşluk ve `[` yok, `\` kaçış). Üç atlatma yolu da (BOM, yalnız `\r`, dipnot) ve karışımları artık ayrıştırmadan önce `render-limit` alıyor. Tek satırdaki `[^a] - …` (iki nokta yok) gibi dipnot olmayan metin sayılmaz.
+- **Silme yarışı.**
+  - `deleteAsset` batch'inin ilk ifadesi `guard`: kullanım koşullarının hepsinin değili (aynı `usageConditions` SQL'i). Denetimle silme arasına giren bir kayıt (taslakta görsel, kapak) silmeyi durdurur ve `AssetInUse` güncel yerlerle döner. `ON DELETE SET NULL` kapağı boşaltmaz.
+  - **Ters sıra** (silme önce, eski id'yle kayıt sonra): `saveDraft` (OG), `publishTranslation` (OG), `updatePostMeta` (kapak) ve `saveAuthor` (avatar) batch'lerine "görsel hâlâ var" guard'ı eklendi (`assetStillExists`). Önceden FK hatası 500 dönüyordu; şimdi `AssetUnavailable` (404) ve hiçbir şey yazılmaz. Guard düşünce görsel yeniden okunur: yoksa `AssetUnavailable`, varsa `ContentConflict`.
+  - **Kalan (bilerek):** markdown içindeki görsel URL'si için böyle bir denetim yok. Silinmiş görselin URL'siyle yayınlanan metin kırık görsel gösterir, bilinmeyen her URL gibi. Silme kullanımı metinde de aradığı için bu yalnız tam yarışta olur.
+  - Testler yarışı `testing/races.ts` `beforeGuardedBatch` ile kurar: diğer istek, programın guard'lı batch'inden hemen önce çalışır.
+- **Kullanım araması.** `instr(lower(sütun), lower(iğne))`. `blog/a/` altındaki anahtarlar için iğne dosya adıdır (`{ULID}.{ext}`, tekil ve kodlanacak karakteri yok): `%2f`, `%2F`, karışık kodlama ve büyük harf hepsi eşleşir. Legacy anahtarlar ham ve kodlanmış hâlleriyle, harf duyarsız aranır. Yanlış pozitif yalnız görseli tutar (temkinli yön).
+- **Sahipsiz nesne.** Ekleme `sha256` çakışması dışında bir nedenle düşerse satır id ile yeniden okunur. Satır yoksa nesne silinir. D1 hatası eklemenin olmadığını kanıtlamaz (yanıt kaybolmuş olabilir): satır varsa ya da okuma da düşerse nesne kalır. Kırık görsel hiç oluşmaz.
+- **Yinelenen yükleme** `inUse`'u liste sorgusundaki aynı alt sorgularla döner.
+- **Metadata temizliği** (`cms/imageMetadata.ts`, saf, bayt düzeyinde; görev metni sunucuda istedi, 6c-2 notundaki "istemcide yeniden kodla" yerine bu yapıldı: curl ile yüklenene de uygulanır, pikseller değişmez).
+  - **JPEG:** APP1 (EXIF, XMP), APP13 (IPTC), APP3–APP12, APP15, COM ve ICC dışı APP2 (MPF) atılır. APP0 (JFIF), APP2 `ICC_PROFILE`, APP14 (Adobe) ve bütün tablo, çerçeve ve tarama segmentleri kalır. Entropi verisi `indexOf(0xFF)` ile geçilir (FF00, RST ve dolgu atlanır). İlk EOI'den sonrası atılır: eklenmiş önizleme, Ultra HDR kazanç haritası (kendi EXIF'iyle) ve kuyruk veri. Bedeli: HDR kazanç haritası kaybolur, görsel SDR kalır.
+  - **PNG:** kritik parçalar ve görüntüye gereken yardımcı parçalar kalır (`tRNS`, `gAMA`, `cHRM`, `sRGB`, `iCCP`, `cICP`, `mDCV`, `cLLI`, `sBIT`, `bKGD`, `pHYs`, `hIST`, `sPLT`, APNG `acTL`/`fcTL`/`fdAT`). `tEXt`, `zTXt`, `iTXt`, `eXIf`, `tIME` ve bilinmeyen yardımcı parçalar (C2PA `caBX` gibi) atılır. IEND'den sonrası atılır. CRC'ler denetlenmez, yeni `eXIf` için hesaplanır.
+  - **WebP:** `VP8X`, `VP8 `, `VP8L`, `ALPH`, `ANIM`, `ANMF`, `ICCP` kalır. `EXIF`, `XMP ` ve bilinmeyen parçalar atılır. VP8X bayrakları ve RIFF boyu düzeltilir. RIFF boyundan sonrası atılır.
+  - **Yön.** EXIF yönü (1–8) okunur ve 1 değilse yalnız yönü taşıyan 26 baytlık bir TIFF olarak geri yazılır: JPEG'de APP0'dan sonra, PNG'de IHDR'den sonra, WebP'de (yalnız VP8X) sonda. 5–8 yönlerinde `cms_assets.width/height` gösterilen boyuttur (yer değiştirir), sayfadaki `width`/`height` doğru olur. Basit WebP EXIF taşıyamaz, yönü yazılmaz ve 1 sayılır.
+  - **Bozuk yapı** (sona taşan segment ya da parça, JPEG'de 0xFF ile başlamayan segment) `InvalidAsset` `structure` (422). Saklanan baytlar temizlenmiş hâldir; SHA da onların: aynı dosya yine tekilleşir. 6c-2'den önce yüklenen görsellerin SHA'sı ham bayttır, aynı dosya bir kez daha yüklenirse yeni bir kayıt olur (staging'de birkaç görsel; önemsiz).
+  - **Elle doğrulama:** Pillow ile EXIF (GPS, Make, yön 6), XMP, yorum ve ICC taşıyan progresif JPEG, PNG, kayıplı ve kayıpsız WebP üretildi. Temizlenen dosyalar Pillow ve macOS ImageIO (`sips`) ile açıldı: pikseller birebir aynı, yön 6 ve ICC duruyor, gizli metinlerin hiçbiri yok.
+- **CPU** (`node bench/cms/cpu-gate.ts`, aynı makine, ölçüm sırasında yük vardı: aynı koşuda eski 5 MB yükleme denetimi 1,68 yerine 3,40 ms çıktı). Yükleme işi (başlık + temizleme + SHA-256), parantez içinde yalnız temizleme, medyan / p95 ms:
+
+  | | 1 MB | 3 MB | 5 MB |
+  |---|---|---|---|
+  | JPEG (8 KB EXIF, FF00 ve RST'li entropi) | 1,11 / 2,17 (0,76 / 1,42) | 4,76 / 6,81 (3,67 / 8,83) | 5,59 / 8,03 (3,83 / 5,19) |
+  | PNG (64 KiB IDAT parçaları) | 0,58 / 1,10 (0,06 / 0,25) | 2,71 / 3,93 (0,33 / 2,39) | 4,72 / 6,45 (0,99 / 2,05) |
+
+  Yükün etkisi yarıya indirilirse 5 MB JPEG yaklaşık 3 ms, 10 ms sınırının altında. Yükleme yalnız admin'e açık ve seyrek. Staging adım 8'deki `cpuTime` ölçümü 5 MB'lık bir JPEG ile de tekrarlanmalı.
+- **Paket.** Yeni kod yalnız tembel `entry.cmsAdmin`'de: 590 / 134 kB gzip (6c-2: 578 / 130). Worker girişi ve istemci paketleri değişmedi (`ICC_PROFILE` yalnız o chunk'ta).
+- **Kontroller.** `pnpm check` (154 dosya, 9683 test) ve `pnpm build` yeşil.
+  - **Yeni testler:** `imageMetadata.test.ts` (10: üç biçim, yön, iki bayt sırası, CRC, bozuk yapı, idempotent, 5 MB süresi); `assets.test.ts` +4 (metadata'sız saklama ve gösterilen boyut, sahipsiz nesne ve kaybolan yanıt, harf duyarsız arama, silme yarışı) ve tekilleştirme testine `inUse`; `posts.test.ts` +1 ve `authors.test.ts` +1 (silinen görselle kayıt); `markdown.test.ts` (BOM, `\r`, dipnot ve karışımları).
+  - Markdown, görsel, yazı ve yazar testleri eski program dosyalarıyla da koşuldu: yenileri orada düşüyor, burada geçiyor (`imageMetadata` yeni modül).
+- **Staging adımları** (deploy yok bu PR'da; birleşince orkestratör):
+  1. Telefondan çekilmiş, GPS'li ve dikey bir JPEG (≤ 1600 px, istemci küçültmesin) yükle. `curl -s $S/api/blog/image/blog%2Fa%2F{id}.jpg | exiftool -` (yerelde): GPS ve Make yok, `Orientation` var. Görseller ekranında boyut dikey.
+  2. Görseli bir taslağa koy, sekmeyi kapatmadan başka sekmede silmeyi dene: `AssetInUse`.
+  3. Kapak seçili bir yazıda, başka sekmede kapağı kaldırıp görseli sil, ilk sekmede Ayrıntıları kaydet: "görsel artık yok" hatası (500 değil).
+
 ### 6a/6b staging kabulü · admin oturumlu adımlar (28 Kasım 2026, 83fde7b)
 Staging test hesabı (`staging-uploader@vizcad.test`) yalnız staging'de `role='admin'` yapıldı. Hesabın parolası yenilendi ve yalnız oturum scratchpad'inde tutuluyor.
 - **Gerçek URL temizleme:** `purgeUrls` (`/tr`) sonucu `done:1, queued:1, calls:1`. Ardından `/tr` miss döndü. 60 sn sonra `drainPurges` ile `done:1, queued:0`; kuyruk boş. Başka alan adına ait URL (`https://viz-cad.com/`) 400 `ValidationError` ile reddedildi.
@@ -1143,3 +1181,68 @@ Staging test hesabı (`staging-uploader@vizcad.test`) yalnız staging'de `role='
 - **Görsel yükleme** (admin oturumuyla, `content-type: image/png`): 800×500 PNG kabul edildi. Anahtarı `blog/a/{id}.png`, URL'si eski `/api/blog/image/...` biçiminde ve 200 `image/png` dönüyor. Aynı dosya ikinci kez yüklenince aynı kayıt geldi (SHA ile tekilleştirme çalışıyor). PNG gibi gösterilen bir SVG 415 ile reddedildi.
 - **Not:** `multipart/form-data` CSRF kontrolünde reddediliyor. Bu bilerek böyle: uç ham gövde bekliyor, admin istemcisi de dosyayı kendi türüyle gönderiyor.
 - **Bekleyen:** yazar ekranı, önbellek ekranı ve editörde görsel seçicinin tarayıcıda gözle kontrolü.
+
+### Pazarlama JS bütçesi (PR: `rewrite-marketing-js`, 4 Aralık 2026)
+
+**Karar (4 Aralık 2026): bütçe brotli ile ölçülür.** Cloudflare tarayıcıya brotli gönderir; 120 KB hedefi tel üzerindeki boyuttur. `pnpm size:marketing` brotli'ye göre karar verir: tavan 125 KB (6d sayfaları için pay), hedef 120 KB, 60 KB altı ölçüm hata sayılır (betik parçaları bulamıyor demektir). Her rotanın seçenekleri giriş parçasında durduğu için her yeni rota her sayfayı biraz büyütür; 6d-2 birleşince en kötü sayfa 135,8 KB gzip / 119,2 KB brotli oldu. Hidrasyonsuz pazarlama sayfaları (0 JS) gerekirse 6f'de yeniden değerlendirilir. Açık: pazarlama bileşenlerinin `useToast` kullanmadığını denetleyen test (kök sağlayıcısı pazarlamada yok); uygulama sayfalarında sağlayıcı parçası ön yüklemesi.
+Ölçüm `pnpm size:marketing` (`scripts/checkMarketingJs.ts`) ile yapıldı. Script, TanStack Start manifest'inden her pazarlama sayfasının giriş script'ini ve modulepreload listesini (kök, `{-$locale}` ve yaprak rota) okur. Bunlara statik import zincirini ekler; `import()` ile yüklenen chunk'lar sayılmaz. Boyutlar gzip -9 ve brotli 11 ile ölçülür.
+
+| Sayfa | Önce (gzip / brotli) | Sonra (gzip / brotli) |
+|---|---|---|
+| `/` (landing) | 275,4 / 239,0 KB | 126,2 / 110,8 KB |
+| `/blog`, `/blog/page/N` | 275,3 / 238,9 KB | 128,4 / 112,7 KB |
+| `/blog/{slug}` | 276,9 / 240,3 KB | 129,9 / 114,0 KB |
+| `/authors/{slug}` | 276,0 / 239,5 KB | 129,0 / 113,2 KB |
+
+**Sebep.** Rota seçeneklerinden `head`, `validateSearch`, `loader` ve `headers` bölünmez, istemci giriş chunk'ında kalır. Bunlar büyük modüllerden import ediliyordu:
+- `noindexHead` `#/auth/pages`'ten geliyordu ve giriş formlarını getiriyordu.
+- `validateFileSearch` `FileDetailPage`'ten geliyordu ve dosya sayfasının tamamını, Radix ile birlikte getiriyordu.
+- Kök rota tüm uygulama sözlüklerini (`I18nProvider`), Radix toast'ları ve Radix `Button`'ı statik yüklüyordu.
+
+**Yapılanlar.**
+- `noindexHead` `shared/noindexHead.ts`'e, `validateFileSearch` `app/files/fileSearch.ts`'e, `isNodePath` `viewer/tree/nodePath.ts`'e taşındı.
+- Uygulama sağlayıcıları `components/AppProviders.tsx`'te toplandı ve kökten `lazy()` ile yükleniyor. Pazarlama yolları sağlayıcısız çizilir; bu sayfalar uygulama metni ve toast kullanmaz. Kök 404 sayfası düz işaretlemedir.
+- Blog loader ve head'i `components/marketing/blog/list.ts`'e taşındı. `pageHeaders` kendi modülünde. Loader'lar sunucu fonksiyonlarını `import()` ile yükler.
+- Pazarlama ikonları ve kök 404 ikonu düz SVG (`components/staticIcons.tsx`), böylece `lucide-react` çalışma zamanı girişte yok.
+
+**Kural.** Rota dosyalarındaki bölünmeyen seçenekler yalnız küçük, bileşensiz modüllerden import eder. Kök rotaya statik import eklemek her sayfanın ilk JS'ine eklemektir.
+
+**Kalan ve karar.** Kalan ~115 KB gzip'in tamamı çerçeve: react-dom 63,6, router-core 20,6, seroval ve Start istemcisi ~11, React + store + scheduler ~6,5, router hook chunk'ları ~5. Bizim kodumuz ~13 KB. Hidrate eden bir TanStack Start 1.169 + React 19 sayfası 120 KB gzip'in altına inemez. Brotli'de (Cloudflare tarayıcıya brotli gönderir) bütün sayfalar 120 KB'ın altında.
+- `pnpm build` ve `pnpm deploy:staging` script'i koşturur. En kötü sayfa **132 KB gzip** tavanını aşarsa build düşer. Tavan bir mandaldır: sayfalar küçüldükçe düşürülür, gerekçesi buraya yazılmadan yükseltilmez. §7.5 hedefi (120 KB) raporda ayrıca gösterilir.
+- 120 KB gzip için tek yol pazarlama sayfalarını hiç hidrate etmemek (JS 0). Router-core `serverSsr.disableHydration()` içeriyor ama Start 1.169 her istekte `dehydrate()` çağırıyor; bu yüzden ya Start yükseltmesi (`hydrate: false` rota seçeneği) ya da kökte `<Scripts>` ve modulepreload'ları atlayan bir uyarlama gerekiyor. Bunun bedeli, landing three.js (6f) ve iletişim formu (6d) için ada (island) script'leri. Karar bekliyor.
+
+## 6d-2 iletişim notları (PR: `rewrite-6d-contact`)
+
+Kapsam: yalnız iletişim formu. Site metinleri kaydı, `page_seo`, SSS ve fiyatlandırma 6d'nin diğer PR'ında. Migration yok: `contact_messages` ve `site_settings` 0016'da zaten var.
+
+- **Program** (`programs/contact.ts`). `submitContactMessage(body, { ip })` sırası: `Schema` → hız sınırı → alıcı → Turnstile → kayıt → e-posta.
+  - `Schema` ad ve şirkette CR/LF ve kontrol karakterini, e-postada görünen adı ve boşluğu reddeder. Fazla alan da reddedilir. Boş şirket `null` yazılır.
+  - Hız sınırı yeni `contact` eylemi: IP başına saatte 5. Geçersiz gövde sayaç yakmaz.
+  - Turnstile `contact` eylemiyle doğrulanır. Token yoksa (tarayıcıda betik çalışmadıysa) siteverify'a gitmeden `CaptchaFailed('missing-token')` döner.
+  - Mesaj e-postadan önce kaydedilir. E-posta hatası ziyaretçiye hata olarak dönmez: mesaj saklı, `emailedAt` boş kalır, cron yeniden dener. Hata dönseydi ziyaretçi yeniden gönderir ve mesaj iki kez kaydedilirdi. §3.1'deki `EmailError` satırı bu anlamda uygulandı.
+  - IP ve tarayıcı bilgisi saklanmaz.
+- **Alıcı.** Önce `site_settings['contact.recipient']`, sonra yeni ortam değişkeni `CONTACT_RECIPIENT`. İkisi de yoksa form `ConfigError` ile kapalıdır (500, form yolunda `reason=unavailable`). Geçersiz ayar değeri yok sayılır. Ayarlar ekranı (6d metinler PR'ı) aynı anahtarı ve e-posta biçimini kullanmalı.
+- **E-posta** (`emails/contact.ts`). Yalnız düz metin, HTML yok. `Reply-To` gönderendir. Mesajın her satırı `> ` ile alıntılanır, kontrol karakterleri atılır. Konu: `VizCad contact form: {ad}`.
+- **Cron.**
+  - Saatlik `retryContactEmails`: çalışma başına en çok 5 mesaj, en eskiden başlar. Mesaj başına toplam 5 deneme (gönderim anındaki deneme dahil). 5 dakikadan genç satırlara dokunmaz, böylece gönderim isteğiyle yarışmaz. Alıcı yoksa atlar ve deneme saymaz.
+  - Günlük `pruneContactMessages`: 365 günden eski mesajları siler.
+  - Cron girişine `Email` katmanı eklendi.
+- **Uç** (`POST /api/contact`, `http/contact.ts`, kendi chunk'ı `entry.contact.ts`).
+  - CSRF: POST, güvenilir `Origin`, `Sec-Fetch-Site: same-origin`. İçerik türü JSON ya da `application/x-www-form-urlencoded`. Form türü CORS'ta serbesttir ama başka sitenin formu `Origin` denetiminde 403 alır; CSRF reddi hiçbir zaman yönlendirme yapmaz. Gövde sınırı 64 KiB.
+  - JSON (sayfa betiği): `{ ok: true }` ya da `respond.ts` hata gövdesi döner. Durumlar: 400, 403, 413, 429 (`retry-after` ile), 500.
+  - Düz form (JS yok): 303 ile `/{locale}/contact/sent` ya da `/{locale}/contact/failed?reason=invalid|captcha|rate|unavailable` sayfasına gider. 5xx ve captcha günlük satırları JSON yoluyla aynıdır (yalnız etiket ve sabit sebep kodu).
+- **Sayfa** (`/{-$locale}/contact`).
+  - Pazarlama rotası: SSR + edge cache, HTML ziyaretçiye göre değişmez.
+  - `en` dışında sayfa koddaki çeviriyle çizilir; canonical `en`'i gösterir, hreflang yoktur. Sebep: `page_seo` ve `setPageLive` henüz yok, §6.2 kuralı uygulanır. Metinler `components/marketing/contact/texts.ts`'te (5 dil, İngilizce varsayılan). Metin kaydı gelince `contact` sayfası anahtarları olarak oraya taşınmalı.
+  - Form gerçek bir `<form method="post">`. Hidrasyondan önce ya da betik olmadan tarayıcının kendi denetimleriyle (`required`, `maxLength`, `type=email`) gönderilir. Hidrasyondan sonra alanları kendisi denetler (hata alanın altında), JSON gönderir, sonucu yerinde gösterir. Başarıda "Mesajın ulaştı. 2 iş günü içinde dönüyoruz." çıkar.
+  - Turnstile, Cloudflare'in örtük widget'ıdır (`data-response-field-name="turnstileToken"`), iki yolda da aynı. Kapsayıcıya React dokunmaz (`dangerouslySetInnerHTML` + `suppressHydrationWarning`). Başarısız gönderimden sonra `reset`, başarıdan sonra `remove` çağrılır.
+  - Sonuç sayfaları pazarlama yolu değildir: önbelleğe girmez, `noindex` meta ve `X-Robots-Tag` taşır.
+  - JS yoksa Turnstile token üretemez; form gönderilir ama `captcha` sonucu alır. Sayfa `<noscript>` ile bunu söyler.
+- **Admin** (`/admin/cms/messages`, `listContactMessages`, salt okunur). En yeni mesaj üstte, sayfa başına 50. Toplam, iletilemeyen (5 deneme bitti) ve bekleyen sayıları gösterilir. "N mesaj iletilemedi" uyarısı bu ekranda. Yanıt bağlantısı `mailto:` ile açılır; adres kodlanır, içindeki `?` başlık ekleyemez. Metinler `admin/messagesText.ts`'te, `admin/text.ts`'e dokunulmadı.
+- **Doğrulama.**
+  - `pnpm check` yeşil: 158 dosya, 9697 test. `pnpm build` yeşil.
+  - İstemci chunk'ı `ContactPage` 2,3 KiB gzip, içinde Effect yok.
+  - 390 ve 320 px'te açık ve koyu temada kontrol edildi: yatay kaydırma yok, dokunma hedefleri 44 px.
+  - Lighthouse 13.6.0, mobil, yerelde build + `wrangler dev`, `APP_ENV=production`: `/contact` ve `/tr/contact` 100/100/100/100, LCP 0,8 s, TBT 0, CLS 0.
+- **Yerel not.** Cloudflare'in test secret'ı (`1x0000…AA`) siteverify'da `contact` eylemini geri döndürmüyor (`action-mismatch`). Bu yüzden yerelde gerçek gönderim captcha hatası alır. Başarı yolu testlerle ve staging'de doğrulanır.
+- **Staging kabulü için.** `CONTACT_RECIPIENT` (ya da ayar) staging `EMAIL_ALLOWLIST`'teki bir adres olmalı. Kontroller: formdan gönderim → e-posta ulaşıyor, `Reply-To` gönderen; JS kapalıyken 303 ve sonuç sayfası; e-posta hatasında satırın cron'la iletilmesi.

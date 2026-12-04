@@ -22,6 +22,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as Char123LocaleChar125RouteRouteImport } from './routes/{-$locale}/route'
 import { Route as AdminSplatRouteImport } from './routes/admin.$'
+import { Route as ApiContactRouteImport } from './routes/api/contact'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppActivityRouteImport } from './routes/app.activity'
@@ -55,6 +56,9 @@ import { Route as Char123LocaleChar125AuthorsSlugRouteImport } from './routes/{-
 import { Route as Char123LocaleChar125BlogIndexRouteImport } from './routes/{-$locale}/blog/index'
 import { Route as Char123LocaleChar125BlogSlugRouteImport } from './routes/{-$locale}/blog/$slug'
 import { Route as Char123LocaleChar125BlogRssDotxmlRouteImport } from './routes/{-$locale}/blog/rss[.]xml'
+import { Route as Char123LocaleChar125ContactIndexRouteImport } from './routes/{-$locale}/contact/index'
+import { Route as Char123LocaleChar125ContactFailedRouteImport } from './routes/{-$locale}/contact/failed'
+import { Route as Char123LocaleChar125ContactSentRouteImport } from './routes/{-$locale}/contact/sent'
 import { Route as ApiBlogImageKeyRouteImport } from './routes/api/blog/image/$key'
 import { Route as ApiFilesFileIdContentRouteImport } from './routes/api/files/$fileId/content'
 import { Route as ApiFilesFileIdModelRouteImport } from './routes/api/files/$fileId/model'
@@ -127,6 +131,11 @@ const Char123LocaleChar125RouteRoute =
 const AdminSplatRoute = AdminSplatRouteImport.update({
   id: '/admin/$',
   path: '/admin/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiContactRoute = ApiContactRouteImport.update({
+  id: '/api/contact',
+  path: '/api/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -301,6 +310,24 @@ const Char123LocaleChar125BlogRssDotxmlRoute =
     path: '/blog/rss.xml',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
+const Char123LocaleChar125ContactIndexRoute =
+  Char123LocaleChar125ContactIndexRouteImport.update({
+    id: '/contact/',
+    path: '/contact/',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125ContactFailedRoute =
+  Char123LocaleChar125ContactFailedRouteImport.update({
+    id: '/contact/failed',
+    path: '/contact/failed',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125ContactSentRoute =
+  Char123LocaleChar125ContactSentRouteImport.update({
+    id: '/contact/sent',
+    path: '/contact/sent',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 const ApiBlogImageKeyRoute = ApiBlogImageKeyRouteImport.update({
   id: '/api/blog/image/$key',
   path: '/api/blog/image/$key',
@@ -353,6 +380,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/verify-email': typeof VerifyEmailRoute
   '/admin/$': typeof AdminSplatRoute
+  '/api/contact': typeof ApiContactRoute
   '/api/health': typeof ApiHealthRoute
   '/app/activity': typeof AppActivityRoute
   '/app/settings': typeof AppSettingsRoute
@@ -382,10 +410,13 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/authors/$slug': typeof Char123LocaleChar125AuthorsSlugRoute
   '/{-$locale}/blog/$slug': typeof Char123LocaleChar125BlogSlugRoute
   '/{-$locale}/blog/rss.xml': typeof Char123LocaleChar125BlogRssDotxmlRoute
+  '/{-$locale}/contact/failed': typeof Char123LocaleChar125ContactFailedRoute
+  '/{-$locale}/contact/sent': typeof Char123LocaleChar125ContactSentRoute
   '/app/projects/': typeof AppProjectsIndexRoute
   '/dev/ui/': typeof DevUiIndexRoute
   '/s/$token/': typeof STokenIndexRoute
   '/{-$locale}/blog/': typeof Char123LocaleChar125BlogIndexRoute
+  '/{-$locale}/contact/': typeof Char123LocaleChar125ContactIndexRoute
   '/api/blog/image/$key': typeof ApiBlogImageKeyRoute
   '/api/files/$fileId/content': typeof ApiFilesFileIdContentRoute
   '/api/files/$fileId/model': typeof ApiFilesFileIdModelRoute
@@ -406,6 +437,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/verify-email': typeof VerifyEmailRoute
   '/admin/$': typeof AdminSplatRoute
+  '/api/contact': typeof ApiContactRoute
   '/api/health': typeof ApiHealthRoute
   '/app/activity': typeof AppActivityRoute
   '/app/settings': typeof AppSettingsRoute
@@ -435,10 +467,13 @@ export interface FileRoutesByTo {
   '/{-$locale}/authors/$slug': typeof Char123LocaleChar125AuthorsSlugRoute
   '/{-$locale}/blog/$slug': typeof Char123LocaleChar125BlogSlugRoute
   '/{-$locale}/blog/rss.xml': typeof Char123LocaleChar125BlogRssDotxmlRoute
+  '/{-$locale}/contact/failed': typeof Char123LocaleChar125ContactFailedRoute
+  '/{-$locale}/contact/sent': typeof Char123LocaleChar125ContactSentRoute
   '/app/projects': typeof AppProjectsIndexRoute
   '/dev/ui': typeof DevUiIndexRoute
   '/s/$token': typeof STokenIndexRoute
   '/{-$locale}/blog': typeof Char123LocaleChar125BlogIndexRoute
+  '/{-$locale}/contact': typeof Char123LocaleChar125ContactIndexRoute
   '/api/blog/image/$key': typeof ApiBlogImageKeyRoute
   '/api/files/$fileId/content': typeof ApiFilesFileIdContentRoute
   '/api/files/$fileId/model': typeof ApiFilesFileIdModelRoute
@@ -462,6 +497,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/verify-email': typeof VerifyEmailRoute
   '/admin/$': typeof AdminSplatRoute
+  '/api/contact': typeof ApiContactRoute
   '/api/health': typeof ApiHealthRoute
   '/app/activity': typeof AppActivityRoute
   '/app/settings': typeof AppSettingsRoute
@@ -491,10 +527,13 @@ export interface FileRoutesById {
   '/{-$locale}/authors/$slug': typeof Char123LocaleChar125AuthorsSlugRoute
   '/{-$locale}/blog/$slug': typeof Char123LocaleChar125BlogSlugRoute
   '/{-$locale}/blog/rss.xml': typeof Char123LocaleChar125BlogRssDotxmlRoute
+  '/{-$locale}/contact/failed': typeof Char123LocaleChar125ContactFailedRoute
+  '/{-$locale}/contact/sent': typeof Char123LocaleChar125ContactSentRoute
   '/app/projects/': typeof AppProjectsIndexRoute
   '/dev/ui/': typeof DevUiIndexRoute
   '/s/$token/': typeof STokenIndexRoute
   '/{-$locale}/blog/': typeof Char123LocaleChar125BlogIndexRoute
+  '/{-$locale}/contact/': typeof Char123LocaleChar125ContactIndexRoute
   '/api/blog/image/$key': typeof ApiBlogImageKeyRoute
   '/api/files/$fileId/content': typeof ApiFilesFileIdContentRoute
   '/api/files/$fileId/model': typeof ApiFilesFileIdModelRoute
@@ -519,6 +558,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/verify-email'
     | '/admin/$'
+    | '/api/contact'
     | '/api/health'
     | '/app/activity'
     | '/app/settings'
@@ -548,10 +588,13 @@ export interface FileRouteTypes {
     | '/{-$locale}/authors/$slug'
     | '/{-$locale}/blog/$slug'
     | '/{-$locale}/blog/rss.xml'
+    | '/{-$locale}/contact/failed'
+    | '/{-$locale}/contact/sent'
     | '/app/projects/'
     | '/dev/ui/'
     | '/s/$token/'
     | '/{-$locale}/blog/'
+    | '/{-$locale}/contact/'
     | '/api/blog/image/$key'
     | '/api/files/$fileId/content'
     | '/api/files/$fileId/model'
@@ -572,6 +615,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/verify-email'
     | '/admin/$'
+    | '/api/contact'
     | '/api/health'
     | '/app/activity'
     | '/app/settings'
@@ -601,10 +645,13 @@ export interface FileRouteTypes {
     | '/{-$locale}/authors/$slug'
     | '/{-$locale}/blog/$slug'
     | '/{-$locale}/blog/rss.xml'
+    | '/{-$locale}/contact/failed'
+    | '/{-$locale}/contact/sent'
     | '/app/projects'
     | '/dev/ui'
     | '/s/$token'
     | '/{-$locale}/blog'
+    | '/{-$locale}/contact'
     | '/api/blog/image/$key'
     | '/api/files/$fileId/content'
     | '/api/files/$fileId/model'
@@ -627,6 +674,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/verify-email'
     | '/admin/$'
+    | '/api/contact'
     | '/api/health'
     | '/app/activity'
     | '/app/settings'
@@ -656,10 +704,13 @@ export interface FileRouteTypes {
     | '/{-$locale}/authors/$slug'
     | '/{-$locale}/blog/$slug'
     | '/{-$locale}/blog/rss.xml'
+    | '/{-$locale}/contact/failed'
+    | '/{-$locale}/contact/sent'
     | '/app/projects/'
     | '/dev/ui/'
     | '/s/$token/'
     | '/{-$locale}/blog/'
+    | '/{-$locale}/contact/'
     | '/api/blog/image/$key'
     | '/api/files/$fileId/content'
     | '/api/files/$fileId/model'
@@ -683,6 +734,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   AdminSplatRoute: typeof AdminSplatRoute
+  ApiContactRoute: typeof ApiContactRoute
   ApiHealthRoute: typeof ApiHealthRoute
   AuthorUserIdRoute: typeof AuthorUserIdRoute
   GuestInviteTokenRoute: typeof GuestInviteTokenRoute
@@ -799,6 +851,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/$'
       fullPath: '/admin/$'
       preLoaderRoute: typeof AdminSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/contact': {
+      id: '/api/contact'
+      path: '/api/contact'
+      fullPath: '/api/contact'
+      preLoaderRoute: typeof ApiContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -1032,6 +1091,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125BlogRssDotxmlRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
+    '/{-$locale}/contact/': {
+      id: '/{-$locale}/contact/'
+      path: '/contact'
+      fullPath: '/{-$locale}/contact/'
+      preLoaderRoute: typeof Char123LocaleChar125ContactIndexRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/contact/failed': {
+      id: '/{-$locale}/contact/failed'
+      path: '/contact/failed'
+      fullPath: '/{-$locale}/contact/failed'
+      preLoaderRoute: typeof Char123LocaleChar125ContactFailedRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/contact/sent': {
+      id: '/{-$locale}/contact/sent'
+      path: '/contact/sent'
+      fullPath: '/{-$locale}/contact/sent'
+      preLoaderRoute: typeof Char123LocaleChar125ContactSentRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
     '/api/blog/image/$key': {
       id: '/api/blog/image/$key'
       path: '/api/blog/image/$key'
@@ -1091,7 +1171,10 @@ interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125AuthorsSlugRoute: typeof Char123LocaleChar125AuthorsSlugRoute
   Char123LocaleChar125BlogSlugRoute: typeof Char123LocaleChar125BlogSlugRoute
   Char123LocaleChar125BlogRssDotxmlRoute: typeof Char123LocaleChar125BlogRssDotxmlRoute
+  Char123LocaleChar125ContactFailedRoute: typeof Char123LocaleChar125ContactFailedRoute
+  Char123LocaleChar125ContactSentRoute: typeof Char123LocaleChar125ContactSentRoute
   Char123LocaleChar125BlogIndexRoute: typeof Char123LocaleChar125BlogIndexRoute
+  Char123LocaleChar125ContactIndexRoute: typeof Char123LocaleChar125ContactIndexRoute
   Char123LocaleChar125BlogPagePageRoute: typeof Char123LocaleChar125BlogPagePageRoute
 }
 
@@ -1104,7 +1187,12 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
     Char123LocaleChar125BlogSlugRoute: Char123LocaleChar125BlogSlugRoute,
     Char123LocaleChar125BlogRssDotxmlRoute:
       Char123LocaleChar125BlogRssDotxmlRoute,
+    Char123LocaleChar125ContactFailedRoute:
+      Char123LocaleChar125ContactFailedRoute,
+    Char123LocaleChar125ContactSentRoute: Char123LocaleChar125ContactSentRoute,
     Char123LocaleChar125BlogIndexRoute: Char123LocaleChar125BlogIndexRoute,
+    Char123LocaleChar125ContactIndexRoute:
+      Char123LocaleChar125ContactIndexRoute,
     Char123LocaleChar125BlogPagePageRoute:
       Char123LocaleChar125BlogPagePageRoute,
   }
@@ -1154,6 +1242,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   AdminSplatRoute: AdminSplatRoute,
+  ApiContactRoute: ApiContactRoute,
   ApiHealthRoute: ApiHealthRoute,
   AuthorUserIdRoute: AuthorUserIdRoute,
   GuestInviteTokenRoute: GuestInviteTokenRoute,

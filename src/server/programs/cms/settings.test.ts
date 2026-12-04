@@ -10,6 +10,7 @@ import * as DbMemory from '../../services/Db.memory'
 import * as Storage from '../../services/Storage'
 import { pngBytes } from '../../testing/cmsImages'
 import { caller, seedUser, T0 } from '../../testing/fixtures'
+import { contactRecipient } from '../contact'
 import { deleteAsset, uploadAsset } from './assets'
 import { decodeSettings, getSettings, saveSettings } from './settings'
 
@@ -47,6 +48,8 @@ describe('saveSettings / getSettings', () => {
       })
       const calls = yield* Ref.get(yield* CachePurges)
       assert.deepStrictEqual(calls, [{ kind: 'host', hostname: 'vizcad.test' }])
+      // The contact form reads the same setting (programs/contact.ts).
+      assert.strictEqual(yield* contactRecipient, 'hello@vizcad.test')
       const read = yield* getSettings()
       assert.strictEqual(read.settings.defaultOg.en, asset.id)
       assert.strictEqual(read.settings.defaultOg.tr, null)

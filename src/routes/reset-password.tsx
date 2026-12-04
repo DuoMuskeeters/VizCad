@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AuthSkeleton } from '#/auth/AuthSkeleton'
-import { ResetPasswordPage, noindexHead } from '#/auth/pages'
+import { ResetPasswordPage } from '#/auth/pages'
+import { noindexHead } from '#/shared/noindexHead'
 import { optionalString } from '#/auth/search'
 
 export const Route = createFileRoute('/reset-password')({

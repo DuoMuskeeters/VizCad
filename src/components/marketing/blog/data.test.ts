@@ -4,7 +4,8 @@ const setResponseStatus = vi.fn<(status: number) => void>()
 vi.mock('@tanstack/react-start/server', () => ({ setResponseStatus }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
-const { markStatus, pageHeaders } = await import('./data')
+const { markStatus } = await import('./data')
+const { pageHeaders } = await import('../pageHeaders')
 
 describe('blog page status on the SSR response', () => {
   beforeEach(() => setResponseStatus.mockClear())

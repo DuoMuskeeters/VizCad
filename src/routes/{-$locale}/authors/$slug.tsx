@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { MarketingShell } from '#/components/marketing/MarketingShell'
 import { AuthorAvatar, BlogMessage, PostCardView } from '#/components/marketing/blog/BlogParts'
-import { loadAuthor, pageHeaders } from '#/components/marketing/blog/data'
+import { pageHeaders } from '#/components/marketing/pageHeaders'
 import { absoluteUrl, blogHead, blogTitle, organizationNode } from '#/components/marketing/blog/head'
 import { BLOG_SLUG_MAX, blogLocales, paths } from '#/shared/marketingRoutes'
 import { sameAlternates } from '#/shared/seo/head'
@@ -13,6 +13,7 @@ export const Route = createFileRoute('/{-$locale}/authors/$slug')({
   loader: async ({ params }) => {
     // Same limit as the server's Schema: a longer slug is 404 without a call.
     if (params.slug.length > BLOG_SLUG_MAX) throw notFound()
+    const { loadAuthor } = await import('#/components/marketing/blog/data')
     const result = await loadAuthor({ data: { locale: params.locale ?? 'en', slug: params.slug } })
     if (!result.ok && result.status === 404) throw notFound()
     return result

@@ -12,6 +12,23 @@ export const pngBytes = (width: number, height: number, salt = 0) =>
 export const jpegBytes = (width: number, height: number) =>
   new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 17, 8, ...u16be(height), ...u16be(width), 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9])
 
+/**
+ * A phone-style JPEG: APP0, an EXIF APP1 with the orientation and a GPS-like string, a comment, then the frame stored
+ * `width` × `height` (before rotation).
+ */
+export const jpegWithExifBytes = (width: number, height: number, orientation: number) => {
+  const gps = [...'GPS 41.0082 N'].map((c) => c.charCodeAt(0))
+  const tiff = [0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0, ...gps]
+  const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff]
+  const comment = [...'my comment'].map((c) => c.charCodeAt(0))
+  return new Uint8Array([
+    0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0,
+    0xff, 0xe1, ...u16be(exif.length + 2), ...exif,
+    0xff, 0xfe, ...u16be(comment.length + 2), ...comment,
+    0xff, 0xc0, 0, 17, 8, ...u16be(height), ...u16be(width), 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9,
+  ])
+}
+
 const riff = (chunk: string, payload: ReadonlyArray<number>) => {
   const body = [...'WEBP'].map((c) => c.charCodeAt(0)).concat([...chunk].map((c) => c.charCodeAt(0)), u32le(payload.length), payload)
   return new Uint8Array([...'RIFF'].map((c) => c.charCodeAt(0)).concat(u32le(body.length), body))

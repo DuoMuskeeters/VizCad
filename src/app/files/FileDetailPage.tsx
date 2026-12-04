@@ -19,7 +19,8 @@ import { useI18n } from '#/i18n'
 import { canMakeThumbnail, deferOpen, isPhone, readDeviceHints } from '#/viewer/device'
 import type { StudioView } from '#/viewer/scene/studio'
 import type { ViewerStart } from '#/viewer/state'
-import { chainOf, findNode, isNodePath, isUnder, levelOf, namePaths, outlineShape, type OutlineNode } from '#/viewer/tree/outline'
+import type { FileSearch } from './fileSearch'
+import { chainOf, findNode, isUnder, levelOf, namePaths, outlineShape, type OutlineNode } from '#/viewer/tree/outline'
 import type { PinMark } from '#/viewer/tools/types'
 import type { CommentView, PendingPin } from '#/shared/fileViews'
 import { editNode, hiddenOf, looksOf, matchPrevious, namesOf, type SceneEdit } from '#/viewer/tree/scene'
@@ -92,15 +93,6 @@ const noModelText = (t: ReturnType<typeof useI18n>['t'], file: AnyFileView) => {
 }
 
 type State = { readonly status: 'loading' } | { readonly status: 'missing' } | { readonly status: 'error' } | { readonly status: 'ready'; readonly file: AnyFileView }
-
-/** `?node=` (docs/11 §1.3) and `?view=parts` (the folder view). */
-export type FileSearch = { share?: boolean; node?: string; view?: 'parts' }
-
-export const validateFileSearch = (search: Record<string, unknown>): FileSearch => ({
-  ...(search['share'] === true || search['share'] === 'true' ? { share: true } : {}),
-  ...(isNodePath(search['node']) ? { node: search['node'] } : {}),
-  ...(search['view'] === 'parts' ? { view: 'parts' as const } : {}),
-})
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <>

@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from '@tanstack/react-router'
-import { ArrowLeft, DatabaseZap, FileText, Image, Languages, LayoutTemplate, Settings, UserRound } from 'lucide-react'
+import { ArrowLeft, DatabaseZap, FileText, Image, Inbox, Languages, LayoutTemplate, Settings, UserRound } from 'lucide-react'
 import { AppShell, SidebarNav, SidebarNavItem, SidebarSection } from '#/components/ui/AppShell'
 import { Button } from '#/components/ui/Button'
 import { Logo } from '#/components/ui/Logo'
@@ -8,6 +8,7 @@ import { InlineAlert } from '#/components/ui/Notice'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { AdminLink } from './AdminLink'
 import { cmsCall } from './api'
+import { messagesText } from './messagesText'
 import { adminPaths } from './routes'
 import { useAdminText } from './text'
 
@@ -27,7 +28,7 @@ export const useAdminInfo = () => {
  * as the gate: 401 asks to sign in, 403 says the area is for platform admins (`canManageContent`, server side).
  */
 export const AdminLayout = ({ children }: { children: ReactNode }) => {
-  const { text } = useAdminText()
+  const { text, locale } = useAdminText()
   const { pathname } = useLocation()
   const [gate, setGate] = useState<Gate>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -89,6 +90,9 @@ export const AdminLayout = ({ children }: { children: ReactNode }) => {
         </SidebarNavItem>
         <SidebarNavItem asChild icon={<DatabaseZap />} current={pathname.startsWith('/admin/cms/cache')}>
           <AdminLink href={adminPaths.cache()}>{text.nav.cache}</AdminLink>
+        </SidebarNavItem>
+        <SidebarNavItem asChild icon={<Inbox />} current={pathname.startsWith('/admin/cms/messages')}>
+          <AdminLink href={adminPaths.messages()}>{messagesText(locale).nav}</AdminLink>
         </SidebarNavItem>
         <SidebarNavItem asChild icon={<Settings />} current={pathname.startsWith('/admin/cms/settings')}>
           <AdminLink href={adminPaths.settings()}>{text.nav.settings}</AdminLink>

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { CmsPage, CmsPageFailed } from '#/components/marketing/CmsPage'
-import { pageHeaders } from '#/components/marketing/blog/data'
+import { pageHeaders } from '#/components/marketing/pageHeaders'
 import { cmsPageLoader, failedHead, marketingHead } from '#/components/marketing/pageData'
 import { textLookup } from '#/i18n/marketing'
 

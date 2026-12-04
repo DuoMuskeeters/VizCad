@@ -1,7 +1,8 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
-import { pageHeaders } from '#/components/marketing/blog/data'
+import { pageHeaders } from '#/components/marketing/pageHeaders'
 import { BLOG_PAGE_MAX, paths } from '#/shared/marketingRoutes'
-import { BlogList, BlogNotFound, listHead, listLoader } from './-list'
+import { listHead, listLoader } from '#/components/marketing/blog/list'
+import { BlogList, BlogNotFound } from './-list'
 
 /**
  * `/blog/page/$page`. Only `[1-9][0-9]*` matches (the marketing cache space, marketingRoutes.ts); `/blog/page/1` is a

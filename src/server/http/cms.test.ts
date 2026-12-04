@@ -67,9 +67,9 @@ describe('POST /api/cms/<operation>', () => {
   it('has exactly the operations of 6a (cache), 6c-1 (posts), 6c-2 (authors, images, failed purges) and 6d (texts, pages, settings)', () => {
     assert.deepStrictEqual([...cmsOperationNames].sort(), [
       'archivePost', 'assetUsage', 'clearPurges', 'createPost', 'deleteAsset', 'deleteAuthor', 'deletePost', 'discardTextDrafts', 'drainPurges',
-      'getPostAdmin', 'getSettings', 'listAssets', 'listAuthors', 'listPages', 'listPostsAdmin', 'listPurges', 'listSiteTexts', 'previewDraft',
-      'publishPageSeo', 'publishTexts', 'publishTranslation', 'purgeHost', 'purgeUrls', 'restorePost', 'retryPurges', 'saveAuthor', 'saveDraft',
-      'savePageSeoDraft', 'saveSettings', 'saveTextDrafts', 'setPageLive', 'unpublishTranslation', 'updateAssetAlt', 'updatePostMeta',
+      'getPostAdmin', 'getSettings', 'listAssets', 'listAuthors', 'listContactMessages', 'listPages', 'listPostsAdmin', 'listPurges', 'listSiteTexts',
+      'previewDraft', 'publishPageSeo', 'publishTexts', 'publishTranslation', 'purgeHost', 'purgeUrls', 'restorePost', 'retryPurges', 'saveAuthor',
+      'saveDraft', 'savePageSeoDraft', 'saveSettings', 'saveTextDrafts', 'setPageLive', 'unpublishTranslation', 'updateAssetAlt', 'updatePostMeta',
     ])
   })
 
