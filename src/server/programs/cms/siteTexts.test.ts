@@ -61,6 +61,22 @@ describe('saveTextDrafts', () => {
 })
 
 describe('publishTexts', () => {
+  it.effect('refuses to empty a required key without a code translation in a live locale (TranslationIncomplete)', () =>
+    run(Effect.gen(function* () {
+      const db = yield* Db
+      yield* saveTextDrafts({ drafts: [{ key: 'shared.nav.signIn', locale: 'de', value: 'Anmelden' }] }, admin)
+      yield* publishTexts({ group: 'shared', locale: 'de' }, admin)
+      yield* db.use((d) => d.insert(schema.pageSeo).values({ pageKey: 'pricing', locale: 'de', live: true, updatedAt: new Date(T0 * 1000) }))
+      yield* saveTextDrafts({ drafts: [{ key: 'shared.nav.signIn', locale: 'de', value: '' }] }, admin)
+      assert.strictEqual(yield* tagOf(publishTexts({ group: 'shared', locale: 'de' }, admin)), 'TranslationIncomplete')
+      assert.strictEqual((yield* textRow('shared.nav.signIn', 'de'))?.value, 'Anmelden')
+      // Closed again, the reset is allowed (the page shows English with canonical en anyway).
+      yield* db.use((d) => d.update(schema.pageSeo).set({ live: false }).where(and(eq(schema.pageSeo.pageKey, 'pricing'), eq(schema.pageSeo.locale, 'de'))))
+      yield* publishTexts({ group: 'shared', locale: 'de' }, admin)
+      assert.strictEqual(yield* textRow('shared.nav.signIn', 'de'), undefined)
+    })),
+  )
+
   it.effect('publishes a tr text: /tr/pricing changes once tr is live, en does not; purges /tr/pricing only', () =>
     run(Effect.gen(function* () {
       yield* Db.use((db) => db.use((d) => d.insert(schema.pageSeo).values({ pageKey: 'pricing', locale: 'tr', live: true, updatedAt: new Date(T0 * 1000) })))

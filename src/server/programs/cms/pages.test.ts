@@ -45,7 +45,7 @@ const deTexts = (value: string) =>
   )
 
 describe('setPageLive (docs/12 §6.2)', () => {
-  it.effect('opens tr (complete in code): own canonical locale, live map, sitemap; purges the page in every locale and every sitemap', () =>
+  it.effect('opens tr (complete in code): own canonical locale, live map, sitemap; purges the host and every sitemap', () =>
     run(Effect.gen(function* () {
       const before = yield* getPublicPage('pricing', 'tr')
       assert.strictEqual(before.contentLocale, 'en')
@@ -61,7 +61,9 @@ describe('setPageLive (docs/12 §6.2)', () => {
       assert.deepStrictEqual(after.livePages.pricing, ['en', 'tr'])
       assert.deepStrictEqual(after.livePages.faq, ['en'])
       const targets = yield* queued
-      for (const path of ['/pricing', '/tr/pricing', '/de/pricing', '/sitemaps/en.xml', '/sitemaps/tr.xml', '/sitemap.xml']) assert.include(targets, `url:https://vizcad.test${path}`)
+      // Every marketing page's footer links change in that locale: a host purge, plus the sitemaps.
+      assert.include(targets, 'host:vizcad.test')
+      for (const path of ['/sitemaps/en.xml', '/sitemaps/tr.xml', '/sitemap.xml']) assert.include(targets, `url:https://vizcad.test${path}`)
 
       const sitemap = yield* sitemapPages
       assert.deepStrictEqual(sitemap.find((p) => p.pageKey === 'pricing')?.live, ['en', 'tr'])

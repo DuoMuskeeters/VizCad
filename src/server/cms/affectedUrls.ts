@@ -124,6 +124,9 @@ const changePaths = (change: ContentChange): { readonly paths: Array<string>; re
     case 'pageTexts': {
       // `blog` and `legal` texts are page shells shown on many URLs (every post, every legal page): one host purge.
       if (change.pageKey === 'blog' || change.pageKey === 'legal') return { paths: [], host: true }
+      // A live flip also changes every marketing page's footer links in that locale (MarketingShell links live pages
+      // only): purge the host, plus the sitemaps for clarity. Flips are rare.
+      if (change.liveChanged) return { paths: [...LOCALES.map((locale) => paths.sitemap(locale)), paths.sitemapIndex()], host: true }
       const key = change.pageKey
       const locales = change.liveChanged ? LOCALES : [change.locale]
       const out = locales.map((locale) => paths.page(locale, key))

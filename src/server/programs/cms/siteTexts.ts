@@ -18,6 +18,7 @@ import { Effect } from 'effect'
 import {
   codeText,
   isMarketingKey,
+  isRequired,
   keysOfGroup,
   marketingKeys,
   type MarketingKey,
@@ -31,7 +32,7 @@ import { type AdminTextList, type AdminTextRow, SEO_PAGES, type TextsPublished }
 import { LOCALES, type Locale } from '#/shared/marketingRoutes'
 import { affectedUrls, type ContentChange } from '../../cms/affectedUrls'
 import * as schema from '../../db/schema'
-import { PlaceholderMismatch, TextTooLong, UnknownTextKey, ValidationError } from '../../errors'
+import { PlaceholderMismatch, TextTooLong, TranslationIncomplete, UnknownTextKey, ValidationError } from '../../errors'
 import { AppConfig } from '../../services/AppConfig'
 import { Db } from '../../services/Db'
 import { fromUnixSeconds, toUnixSeconds } from '../../time'
@@ -156,6 +157,30 @@ export const publishTexts = Effect.fn('publishTexts')(function* (input: { readon
   )
   const known = drafts.map((row) => row.key).filter((key) => (keys as ReadonlyArray<string>).includes(key))
   if (known.length === 0) return { published: 0, purgeTargets: 0, host: false, purge: null } satisfies TextsPublished
+  // An empty draft deletes the row; in a live locale a required key without a code translation would then show English
+  // on an indexable page (§6.2). Refuse it like setPageLive refuses an incomplete page.
+  if (input.locale !== 'en') {
+    const emptied = yield* db.use((d) =>
+      d.select({ key: st.key }).from(st).where(and(eq(st.locale, input.locale), eq(st.draftValue, ''), groupsWhere([input.group]))),
+    )
+    const missing = emptied
+      .map((row) => row.key)
+      .filter((key): key is MarketingKey => isMarketingKey(key) && textDef(key).hideable !== true && isRequired(key) && !codeText(key, input.locale))
+    if (missing.length > 0) {
+      const pages = input.group === 'shared' ? SEO_PAGES : SEO_PAGES.filter((page) => page === input.group)
+      const live =
+        pages.length === 0
+          ? []
+          : yield* db.use((d) =>
+              d
+                .select({ pageKey: schema.pageSeo.pageKey })
+                .from(schema.pageSeo)
+                .where(and(eq(schema.pageSeo.locale, input.locale), eq(schema.pageSeo.live, true), inArray(schema.pageSeo.pageKey, [...pages])))
+                .limit(1),
+            )
+      if (live.length > 0) return yield* new TranslationIncomplete({ missing })
+    }
+  }
   yield* requireConfigured
   const { siteUrl } = yield* AppConfig
   const targets = affectedUrls(siteUrl, textChanges(input.group, input.locale))
