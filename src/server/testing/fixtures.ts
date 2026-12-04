@@ -141,6 +141,8 @@ const tables = {
   authorProfiles: schema.authorProfiles,
   authorTranslations: schema.authorTranslations,
   cmsAssets: schema.cmsAssets,
+  legalDocuments: schema.legalDocuments,
+  legalAcceptances: schema.legalAcceptances,
 } as const
 
 

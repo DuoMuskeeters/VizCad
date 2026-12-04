@@ -7,6 +7,7 @@
  * English and Turkish are written; the other locales start from the English text, to be translated in the editor.
  */
 import type { Locale } from '#/i18n/locales'
+import { LEGAL_TITLES } from '#/shared/legalTitles'
 import type { LegalKind } from '#/shared/legalTypes'
 import cookiesEn from './cookies.en.md?raw'
 import cookiesTr from './cookies.tr.md?raw'
@@ -18,14 +19,7 @@ import subprocessorsTr from './subprocessors.tr.md?raw'
 import termsEn from './terms.en.md?raw'
 import termsTr from './terms.tr.md?raw'
 
-/** Document titles per locale (the editor can change a version's title). */
-export const LEGAL_TITLES: Readonly<Record<LegalKind, Readonly<Record<Locale, string>>>> = {
-  terms: { en: 'Terms of Service', tr: 'Kullanım Şartları', de: 'Nutzungsbedingungen', es: 'Términos del servicio', fr: "Conditions d'utilisation" },
-  privacy: { en: 'Privacy Policy', tr: 'Gizlilik Politikası', de: 'Datenschutzerklärung', es: 'Política de privacidad', fr: 'Politique de confidentialité' },
-  cookies: { en: 'Cookie Policy', tr: 'Çerez Politikası', de: 'Cookie-Richtlinie', es: 'Política de cookies', fr: 'Politique relative aux cookies' },
-  subprocessors: { en: 'Subprocessors', tr: 'Alt İşleyenler', de: 'Unterauftragsverarbeiter', es: 'Subencargados', fr: 'Sous-traitants ultérieurs' },
-  kvkk: { en: 'KVKK Notice', tr: 'KVKK Aydınlatma Metni', de: 'KVKK-Hinweis', es: 'Aviso KVKK', fr: 'Avis KVKK' },
-}
+export { LEGAL_TITLES }
 
 const SEEDS: Readonly<Record<LegalKind, Partial<Record<Locale, string>>>> = {
   terms: { en: termsEn, tr: termsTr },

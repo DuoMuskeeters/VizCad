@@ -7,7 +7,6 @@
  * - One `db.batch`, two queries: every published version's summary (small rows), and the text of the candidate rows.
  */
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/sqlite-core'
 import { Effect } from 'effect'
 import type { Locale } from '#/i18n/locales'
 import { type LegalDocumentView, type LegalKind, legalKinds, legalLocalesOf, type LegalVersionSummary } from '#/shared/legalTypes'
@@ -19,10 +18,8 @@ import { Db } from '../../services/Db'
 import { toUnixSeconds } from '../../time'
 
 const ld = schema.legalDocuments
-const later = alias(ld, 'later')
-
 /** No later published version of the same document exists: the row is the current one. */
-const isCurrent = sql`NOT EXISTS (SELECT 1 FROM ${later} WHERE ${later.kind} = ${ld.kind} AND ${later.locale} = ${ld.locale} AND ${later.publishedAt} IS NOT NULL AND ${later.version} > ${ld.version})`
+const isCurrent = sql`NOT EXISTS (SELECT 1 FROM "legal_documents" AS "later" WHERE "later"."kind" = "legal_documents"."kind" AND "later"."locale" = "legal_documents"."locale" AND "later"."publishedAt" IS NOT NULL AND "later"."version" > "legal_documents"."version")`
 
 export const getLegalDocument = Effect.fn('getLegalDocument')(function* (input: { readonly kind: LegalKind; readonly locale: Locale; readonly version?: number }) {
   const { kind, locale, version } = input
