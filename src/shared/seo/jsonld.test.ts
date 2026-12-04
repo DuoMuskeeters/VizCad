@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blog, blogPosting, breadcrumbList, organization, person, profilePage, serializeJsonLd, website } from './jsonld'
+import { blog, blogPosting, breadcrumbList, faqPage, organization, person, profilePage, serializeJsonLd, softwareApplication, website } from './jsonld'
 
 const siteUrl = new URL('https://viz-cad.com')
 const attack = '</script><script>alert(1)</script>'
@@ -114,5 +114,22 @@ describe('blog types (6b)', () => {
       { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://viz-cad.com/' },
       { '@type': 'ListItem', position: 2, name: 'Blog', item: 'https://viz-cad.com/blog' },
     ])
+  })
+})
+
+describe('SoftwareApplication and FAQPage (6d)', () => {
+  it('SoftwareApplication has no offers and no rating (Faz 8 brings prices)', () => {
+    const app = softwareApplication({ siteUrl, name: 'VizCad', description: 'CAD in the browser', locale: 'tr' })
+    expect(Object.keys(app).sort()).toEqual(['@context', '@type', 'applicationCategory', 'description', 'inLanguage', 'name', 'operatingSystem', 'publisher', 'url'])
+    expect(app['applicationCategory']).toBe('BusinessApplication')
+    expect(app['publisher']).toEqual({ '@id': 'https://viz-cad.com/#organization' })
+  })
+
+  it('FAQPage lists each question with its answer; a hostile answer stays inert once serialized', () => {
+    const faq = faqPage({ url: 'https://viz-cad.com/faq', locale: 'en', items: [{ question: 'Q1?', answer: attack }] })
+    expect(faq['mainEntity']).toEqual([{ '@type': 'Question', name: 'Q1?', acceptedAnswer: { '@type': 'Answer', text: attack } }])
+    const out = serializeJsonLd(faq)
+    expect(out).not.toContain('</script')
+    expect(JSON.parse(out)).toEqual(faq)
   })
 })

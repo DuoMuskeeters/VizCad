@@ -1,10 +1,12 @@
 import { Effect, Layer } from 'effect'
 import type { AuthorPage, PostList, PostResult } from '#/shared/blogTypes'
+import type { PublicPageResult } from '#/shared/pageTypes'
 import { AppConfig } from '../services/AppConfig'
 import { liveLayers } from '../services/live'
 import { blogImageResponse } from './blogImage'
 import { authorPage, blogListPage, type PageResult, postPage } from './blogPages'
 import { legacyAuthorResponse } from './legacyAuthor'
+import { marketingPage } from './marketingPages'
 import { requestMeta } from './respond'
 import { type SeoFile, seoFileResponse } from './seoFiles'
 
@@ -55,6 +57,10 @@ export const loadPost = (env: Cloudflare.Env, input: unknown): Promise<PageResul
 
 export const loadAuthor = (env: Cloudflare.Env, input: unknown): Promise<PageResult<AuthorPage>> =>
   Effect.runPromise(authorPage(input, publicLayer(env)))
+
+/** A CMS-driven marketing page `{ pageKey, locale }` (landing, pricing, FAQ): texts, SEO, live locales. */
+export const loadMarketingPage = (env: Cloudflare.Env, input: unknown): Promise<PublicPageResult> =>
+  Effect.runPromise(marketingPage(input, publicLayer(env)))
 
 /** `/api/blog/image/*` (http/blogImage.ts): R2 only. */
 export const handleBlogImage = (request: Request, env: Cloudflare.Env): Promise<Response> =>
