@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Layer, Ref } from 'effect'
 import { TestClock } from 'effect/testing'
-import type { SiteSettings } from '#/shared/cmsTypes'
+import { SETTINGS_LIMITS, type SiteSettings } from '#/shared/cmsTypes'
 import * as schema from '../../db/schema'
 import * as AppConfig from '../../services/AppConfig'
 import { type Cache, CachePurges, memoryWith, type MemoryOptions } from '../../services/Cache'
@@ -69,7 +69,17 @@ describe('saveSettings / getSettings', () => {
       assert.strictEqual(yield* tagOf(saveSettings({ ...empty, legalName: 'x'.repeat(201) }, admin)), 'TextTooLong')
       assert.strictEqual(yield* tagOf(saveSettings({ ...empty, logoAssetId: 'missing' }, admin)), 'AssetUnavailable')
       assert.strictEqual(yield* tagOf(saveSettings({ ...empty, legalController: { name: 'A', address: '', email: 'a@b.test' } }, admin)), 'ValidationError')
+      // The address may span lines, but no other control character (it goes into the privacy texts, 6e).
+      assert.strictEqual(yield* tagOf(saveSettings({ ...empty, legalController: { name: 'A', address: 'Street 1\u0000City', email: 'a@b.test' } }, admin)), 'ValidationError')
+      assert.strictEqual(yield* tagOf(saveSettings({ ...empty, legalController: { name: 'A', address: 'Street 1\tCity', email: 'a@b.test' } }, admin)), 'ValidationError')
+      assert.strictEqual(yield* tagOf(saveSettings({ ...empty, legalController: { name: 'A', address: 'x'.repeat(SETTINGS_LIMITS.controllerAddress + 1), email: 'a@b.test' } }, admin)), 'TextTooLong')
       assert.deepStrictEqual(yield* stored, {})
+    })))
+
+  it.effect('a multi-line address keeps its lines; CRLF is stored as LF', () =>
+    run(Effect.gen(function* () {
+      yield* saveSettings({ ...empty, legalController: { name: 'VizCad Ltd.', address: ' Street 1\r\nCity\rCountry ', email: 'privacy@vizcad.test' } }, admin)
+      assert.deepStrictEqual((yield* getSettings()).settings.legalController, { name: 'VizCad Ltd.', address: 'Street 1\nCity\nCountry', email: 'privacy@vizcad.test' })
     })))
 
   it.effect('without purge config nothing is written', () =>

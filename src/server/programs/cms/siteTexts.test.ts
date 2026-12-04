@@ -108,6 +108,21 @@ describe('publishTexts', () => {
       assert.strictEqual((yield* getPublicPage('faq', 'de')).texts['shared.nav.signIn'], 'Log in')
     })))
 
+  it.effect('publishes only the drafted keys of a large group (contact); other rows of the group stay as they are', () =>
+    run(Effect.gen(function* () {
+      yield* saveTextDrafts({ drafts: [{ key: 'contact.title', locale: 'tr', value: 'Yaz bize' }] }, admin)
+      yield* publishTexts({ group: 'contact', locale: 'tr' }, admin)
+      yield* saveTextDrafts({ drafts: [{ key: 'contact.lead', locale: 'tr', value: 'Sorular için yaz.' }, { key: 'contact.error.nameTooLong', locale: 'tr', value: 'Ad en çok {max} karakter.' }] }, admin)
+      const result = yield* publishTexts({ group: 'contact', locale: 'tr' }, admin)
+      assert.strictEqual(result.published, 2)
+      assert.strictEqual((yield* textRow('contact.title', 'tr'))?.value, 'Yaz bize')
+      assert.strictEqual((yield* textRow('contact.title', 'tr'))?.publishedAt?.getTime(), T0 * 1000)
+      assert.strictEqual((yield* textRow('contact.lead', 'tr'))?.value, 'Sorular için yaz.')
+      assert.strictEqual((yield* textRow('contact.error.nameTooLong', 'tr'))?.draftValue, null)
+      // A closed locale: only its own URL is purged.
+      assert.include(yield* queued, 'url:https://vizcad.test/tr/contact')
+    })))
+
   it.effect('an empty draft resets a plain key to its default and hides a FAQ item', () =>
     run(Effect.gen(function* () {
       yield* saveTextDrafts({ drafts: [{ key: 'faq.title', locale: 'en', value: 'Questions' }] }, admin)

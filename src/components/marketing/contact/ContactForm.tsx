@@ -63,9 +63,10 @@ const waitForToken = async (form: HTMLFormElement) => {
  * without our script it posts to `/api/contact`, which answers with a 303 to the result page, and the browser's own
  * checks (`required`, `maxLength`, `type=email`) apply. Once hydrated it checks the fields itself (errors under each
  * field), sends JSON and shows the result in place. Turnstile is the implicit widget in both cases; its container is
- * left to Cloudflare's script (`dangerouslySetInnerHTML` keeps React from touching the iframe it inserts).
+ * left to Cloudflare's script (`dangerouslySetInnerHTML` keeps React from touching the iframe it inserts). `locale` is
+ * the URL's (the result page to land on); `language` is the language the page is shown in (English in a closed locale).
  */
-export function ContactForm({ locale, texts }: { readonly locale: Locale; readonly texts: ContactTexts }) {
+export function ContactForm({ locale, language = locale, texts }: { readonly locale: Locale; readonly language?: Locale; readonly texts: ContactTexts }) {
   const [hydrated, setHydrated] = useState(false)
   const [problems, setProblems] = useState<Problems>({})
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
@@ -150,7 +151,7 @@ export function ContactForm({ locale, texts }: { readonly locale: Locale; readon
             data-action={CONTACT_TURNSTILE_ACTION}
             data-appearance="interaction-only"
             data-size="flexible"
-            data-language={locale}
+            data-language={language}
             data-response-field-name="turnstileToken"
             // Turnstile may fill the container before hydration: its iframe is not a mismatch to report or patch.
             suppressHydrationWarning

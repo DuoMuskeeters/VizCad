@@ -40,8 +40,7 @@ describe('robots.txt and sitemaps', () => {
   it('sitemap locales: en, the blog locales and every locale with a live listed page', () => {
     assert.deepStrictEqual([...sitemapLocalesOf([])], ['en'])
     assert.deepStrictEqual([...sitemapLocalesOf([{ pageKey: 'faq', live: ['en', 'fr'], lastmod: {} }])], ['en', 'fr'])
-    // `contact` is not listed until its route exists.
-    assert.deepStrictEqual([...sitemapLocalesOf([{ pageKey: 'contact', live: ['en', 'de'], lastmod: {} }])], ['en'])
+    assert.deepStrictEqual([...sitemapLocalesOf([{ pageKey: 'contact', live: ['en', 'de'], lastmod: {} }])], ['en', 'de'])
   })
 
   it.effect('a live page adds its locale: index, own sitemap with lastmod, hreflang alternates on both sides; closed pages stay out', () =>
@@ -55,7 +54,7 @@ describe('robots.txt and sitemaps', () => {
         ]),
       )
       const index = yield* fetchFile({ kind: 'sitemapIndex' })
-      assert.deepStrictEqual(locs(index.body), ['https://viz-cad.com/sitemaps/en.xml', 'https://viz-cad.com/sitemaps/tr.xml'])
+      assert.deepStrictEqual(locs(index.body), ['https://viz-cad.com/sitemaps/en.xml', 'https://viz-cad.com/sitemaps/tr.xml', 'https://viz-cad.com/sitemaps/de.xml'])
       const tr = yield* fetchFile({ kind: 'sitemap', locale: 'tr' })
       assert.strictEqual(tr.status, 200)
       assert.deepStrictEqual(locs(tr.body), ['https://viz-cad.com/tr/pricing'])
@@ -63,11 +62,14 @@ describe('robots.txt and sitemaps', () => {
       assert.include(tr.body, '<xhtml:link rel="alternate" hreflang="en" href="https://viz-cad.com/pricing"/>')
       assert.include(tr.body, '<xhtml:link rel="alternate" hreflang="tr" href="https://viz-cad.com/tr/pricing"/>')
       const en = yield* fetchFile({ kind: 'sitemap', locale: 'en' })
-      assert.deepStrictEqual(locs(en.body), ['https://viz-cad.com/', 'https://viz-cad.com/pricing', 'https://viz-cad.com/faq', 'https://viz-cad.com/blog'])
+      assert.deepStrictEqual(locs(en.body), ['https://viz-cad.com/', 'https://viz-cad.com/pricing', 'https://viz-cad.com/faq', 'https://viz-cad.com/contact', 'https://viz-cad.com/blog'])
       assert.include(en.body, '<xhtml:link rel="alternate" hreflang="tr" href="https://viz-cad.com/tr/pricing"/>')
       assert.notInclude(en.body, '/tr/faq')
-      assert.notInclude(en.body, '/contact')
-      assert.strictEqual((yield* fetchFile({ kind: 'sitemap', locale: 'de' })).status, 404)
+      // A live contact page: its own sitemap entry with hreflang both ways.
+      assert.include(en.body, '<xhtml:link rel="alternate" hreflang="de" href="https://viz-cad.com/de/contact"/>')
+      const de = yield* fetchFile({ kind: 'sitemap', locale: 'de' })
+      assert.deepStrictEqual(locs(de.body), ['https://viz-cad.com/de/contact'])
+      assert.strictEqual((yield* fetchFile({ kind: 'sitemap', locale: 'es' })).status, 404)
     }).pipe(Effect.provide(layer())))
 
   it.effect('/sitemap.xml is the index and lists one sitemap per sitemap locale', () =>
@@ -82,7 +84,7 @@ describe('robots.txt and sitemaps', () => {
     Effect.gen(function* () {
       const en = yield* get({ kind: 'sitemap', locale: 'en' })
       assert.strictEqual(en.status, 200)
-      assert.deepStrictEqual(locs(en.body), ['https://viz-cad.com/', 'https://viz-cad.com/pricing', 'https://viz-cad.com/faq', 'https://viz-cad.com/blog'])
+      assert.deepStrictEqual(locs(en.body), ['https://viz-cad.com/', 'https://viz-cad.com/pricing', 'https://viz-cad.com/faq', 'https://viz-cad.com/contact', 'https://viz-cad.com/blog'])
       assert.include(en.body, '<xhtml:link rel="alternate" hreflang="en" href="https://viz-cad.com/"/>')
       assert.include(en.body, '<xhtml:link rel="alternate" hreflang="x-default" href="https://viz-cad.com/"/>')
       for (const locale of ['tr', 'de', 'es', 'fr'] as const) {
@@ -104,6 +106,7 @@ describe('robots.txt and sitemaps', () => {
         'https://viz-cad.com/',
         'https://viz-cad.com/pricing',
         'https://viz-cad.com/faq',
+        'https://viz-cad.com/contact',
         'https://viz-cad.com/blog',
         'https://viz-cad.com/blog/second',
         'https://viz-cad.com/blog/first',
