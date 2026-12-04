@@ -59,15 +59,12 @@ describe('affectedUrls', () => {
     expect(urls).not.toContain('https://viz-cad.com/blog/release-notes')
   })
 
-  it('page texts: the page in that locale; a live change adds every locale (hreflang) and every sitemap; landing adds llms.txt', () => {
+  it('page texts: the page in that locale; a live change is a host purge plus every sitemap; landing adds llms.txt', () => {
     expect(affectedUrls(site, { kind: 'pageTexts', pageKey: 'pricing', locale: 'tr', liveChanged: false })).toEqual({ urls: abs('/tr/pricing'), host: false })
     expect(affectedUrls(site, { kind: 'pageTexts', pageKey: 'landing', locale: 'en', liveChanged: false }).urls).toEqual(abs('/', '/llms.txt'))
+    // A live flip changes the footer links of every marketing page in that locale: host purge, plus the sitemaps.
     const live = affectedUrls(site, { kind: 'pageTexts', pageKey: 'landing', locale: 'de', liveChanged: true })
-    expect(live.urls).toEqual(abs(
-      '/', '/tr', '/de', '/es', '/fr',
-      '/sitemaps/en.xml', '/sitemaps/tr.xml', '/sitemaps/de.xml', '/sitemaps/es.xml', '/sitemaps/fr.xml', '/sitemap.xml', '/llms.txt',
-    ))
-    expect(affectedUrls(site, { kind: 'pageTexts', pageKey: 'faq', locale: 'fr', liveChanged: true }).urls).not.toContain('https://viz-cad.com/llms.txt')
+    expect(live).toEqual({ urls: abs('/sitemaps/en.xml', '/sitemaps/tr.xml', '/sitemaps/de.xml', '/sitemaps/es.xml', '/sitemaps/fr.xml', '/sitemap.xml'), host: true })
   })
 
   it('shared texts, settings and page shells (blog, legal) are one host purge, not a URL list', () => {

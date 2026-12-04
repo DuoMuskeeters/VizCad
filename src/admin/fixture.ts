@@ -4,6 +4,7 @@
  * production builds. It imitates the answers the editor needs, not the server's rules (programs/cms/posts.ts has those).
  */
 import { LOCALES, type Locale } from '#/i18n/locales'
+import { siteFixture } from './fixtureSite'
 import type { AdminAsset, AdminAuthor, AdminPost, AdminPostRow, LocaleState, PreviewResult, TranslationFields } from '#/shared/cmsTypes'
 
 export type AdminScenario = 'admin' | 'admin-empty' | 'admin-denied' | 'admin-anon' | 'admin-nopurge'
@@ -121,6 +122,7 @@ export const fixtureCmsFetch = (scenario: AdminScenario): typeof fetch => {
   const assets = scenario === 'admin-empty' ? [] : seedAssets()
   const authors = scenario === 'admin-empty' ? [] : seedAuthors()
   let purges = scenario === 'admin-empty' ? [] : seedPurges()
+  const site = siteFixture(scenario !== 'admin-empty', scenario !== 'admin-nopurge')
   return async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const operation = url.split('/api/cms/')[1] ?? ''
@@ -136,6 +138,8 @@ export const fixtureCmsFetch = (scenario: AdminScenario): typeof fetch => {
     const body = (init?.body ? JSON.parse(String(init.body)) : {}) as Record<string, unknown>
     const post = typeof body['postId'] === 'string' ? posts.get(body['postId']) : undefined
     const locale = body['locale'] as Locale
+    const siteAnswer = site(operation, body, ok, fail)
+    if (siteAnswer !== null) return siteAnswer
     switch (operation) {
       case 'listPurges':
         return ok({ configured: scenario !== 'admin-nopurge', total: queued + purges.length, failed: purges.filter((p) => p.failed).length, rows: body['limit'] === 1 ? purges.slice(0, 1) : purges })

@@ -3,8 +3,9 @@ import { Effect, Layer } from 'effect'
 import * as AppConfig from '../services/AppConfig'
 import type { Db } from '../services/Db'
 import * as DbMemory from '../services/Db.memory'
-import { blogLocales } from '#/shared/marketingRoutes'
-import { sitemapLocales } from '../programs/cms/public'
+import * as schema from '../db/schema'
+import { Db as DbService } from '../services/Db'
+import { sitemapLocalesOf } from '../programs/cms/public'
 import { seedAuthor, seedPost } from '../testing/blog'
 import { type SeoFile, seoFileResponse } from './seoFiles'
 
@@ -36,24 +37,52 @@ describe('robots.txt and sitemaps', () => {
       }
     }))
 
-  it('sitemap locales come from blogLocales (D9/K14): today only en', () => {
-    assert.deepStrictEqual([...sitemapLocales], [...blogLocales])
-    assert.deepStrictEqual([...sitemapLocales], ['en'])
+  it('sitemap locales: en, the blog locales and every locale with a live listed page', () => {
+    assert.deepStrictEqual([...sitemapLocalesOf([])], ['en'])
+    assert.deepStrictEqual([...sitemapLocalesOf([{ pageKey: 'faq', live: ['en', 'fr'], lastmod: {} }])], ['en', 'fr'])
+    // `contact` is not listed until its route exists.
+    assert.deepStrictEqual([...sitemapLocalesOf([{ pageKey: 'contact', live: ['en', 'de'], lastmod: {} }])], ['en'])
   })
+
+  it.effect('a live page adds its locale: index, own sitemap with lastmod, hreflang alternates on both sides; closed pages stay out', () =>
+    Effect.gen(function* () {
+      const db = yield* DbService
+      yield* db.use((d) =>
+        d.insert(schema.pageSeo).values([
+          { pageKey: 'pricing', locale: 'tr', live: true, publishedAt: new Date(1_800_000_000_000), updatedAt: new Date(1_800_000_000_000) },
+          { pageKey: 'faq', locale: 'tr', live: false, updatedAt: new Date(1_800_000_000_000) },
+          { pageKey: 'contact', locale: 'de', live: true, updatedAt: new Date(1_800_000_000_000) },
+        ]),
+      )
+      const index = yield* fetchFile({ kind: 'sitemapIndex' })
+      assert.deepStrictEqual(locs(index.body), ['https://viz-cad.com/sitemaps/en.xml', 'https://viz-cad.com/sitemaps/tr.xml'])
+      const tr = yield* fetchFile({ kind: 'sitemap', locale: 'tr' })
+      assert.strictEqual(tr.status, 200)
+      assert.deepStrictEqual(locs(tr.body), ['https://viz-cad.com/tr/pricing'])
+      assert.include(tr.body, '<lastmod>2027-01-15T08:00:00.000Z</lastmod>')
+      assert.include(tr.body, '<xhtml:link rel="alternate" hreflang="en" href="https://viz-cad.com/pricing"/>')
+      assert.include(tr.body, '<xhtml:link rel="alternate" hreflang="tr" href="https://viz-cad.com/tr/pricing"/>')
+      const en = yield* fetchFile({ kind: 'sitemap', locale: 'en' })
+      assert.deepStrictEqual(locs(en.body), ['https://viz-cad.com/', 'https://viz-cad.com/pricing', 'https://viz-cad.com/faq', 'https://viz-cad.com/blog'])
+      assert.include(en.body, '<xhtml:link rel="alternate" hreflang="tr" href="https://viz-cad.com/tr/pricing"/>')
+      assert.notInclude(en.body, '/tr/faq')
+      assert.notInclude(en.body, '/contact')
+      assert.strictEqual((yield* fetchFile({ kind: 'sitemap', locale: 'de' })).status, 404)
+    }).pipe(Effect.provide(layer())))
 
   it.effect('/sitemap.xml is the index and lists one sitemap per sitemap locale', () =>
     Effect.gen(function* () {
       const index = yield* get({ kind: 'sitemapIndex' })
       assert.strictEqual(index.status, 200)
       assert.strictEqual(index.type, 'application/xml; charset=utf-8')
-      assert.deepStrictEqual([...index.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), ['https://viz-cad.com/sitemaps/en.xml'])
+      assert.deepStrictEqual(locs(index.body), ['https://viz-cad.com/sitemaps/en.xml'])
     }))
 
-  it.effect('the en sitemap lists the en landing (and the empty blog) with alternates; a locale without a sitemap is 404', () =>
+  it.effect('the en sitemap lists the en pages (and the empty blog) with alternates; a locale without a sitemap is 404', () =>
     Effect.gen(function* () {
       const en = yield* get({ kind: 'sitemap', locale: 'en' })
       assert.strictEqual(en.status, 200)
-      assert.deepStrictEqual(locs(en.body), ['https://viz-cad.com/', 'https://viz-cad.com/blog'])
+      assert.deepStrictEqual(locs(en.body), ['https://viz-cad.com/', 'https://viz-cad.com/pricing', 'https://viz-cad.com/faq', 'https://viz-cad.com/blog'])
       assert.include(en.body, '<xhtml:link rel="alternate" hreflang="en" href="https://viz-cad.com/"/>')
       assert.include(en.body, '<xhtml:link rel="alternate" hreflang="x-default" href="https://viz-cad.com/"/>')
       for (const locale of ['tr', 'de', 'es', 'fr'] as const) {
@@ -73,6 +102,8 @@ describe('robots.txt and sitemaps', () => {
       const en = yield* fetchFile({ kind: 'sitemap', locale: 'en' })
       assert.deepStrictEqual(locs(en.body), [
         'https://viz-cad.com/',
+        'https://viz-cad.com/pricing',
+        'https://viz-cad.com/faq',
         'https://viz-cad.com/blog',
         'https://viz-cad.com/blog/second',
         'https://viz-cad.com/blog/first',
@@ -104,8 +135,11 @@ describe('robots.txt and sitemaps', () => {
       assert.strictEqual(llms.type, 'text/plain; charset=utf-8')
       assert.isTrue(llms.body.startsWith('# VizCad\n\n> '))
       assert.include(llms.body, '- [Title first](https://viz-cad.com/blog/first): Excerpt first')
-      assert.include(llms.body, '- [Türkçe](https://viz-cad.com/tr)')
-      // Pages that do not exist yet are not promised (03 §6).
-      assert.notInclude(llms.body, '/pricing')
+      assert.include(llms.body, '- [Pricing](https://viz-cad.com/pricing): ')
+      assert.include(llms.body, '- [FAQ](https://viz-cad.com/faq): ')
+      // Pages that do not exist yet are not promised (03 §6); closed locale homes are copies of `en`.
+      assert.notInclude(llms.body, '/contact')
+      assert.include(llms.body, '- [English](https://viz-cad.com/)')
+      assert.notInclude(llms.body, '/tr)')
     }).pipe(Effect.provide(layer())))
 })

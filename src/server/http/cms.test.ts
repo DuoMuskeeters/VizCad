@@ -64,11 +64,12 @@ const run = <A, E, R>(body: Effect.Effect<A, E, R>, cache: MemoryOptions = {}, c
 const purgeCalls = CachePurges.use(Ref.get)
 
 describe('POST /api/cms/<operation>', () => {
-  it('has exactly the operations of 6a (cache), 6c-1 (posts) and 6c-2 (authors, images, failed purges)', () => {
+  it('has exactly the operations of 6a (cache), 6c-1 (posts), 6c-2 (authors, images, failed purges) and 6d (texts, pages, settings)', () => {
     assert.deepStrictEqual([...cmsOperationNames].sort(), [
-      'archivePost', 'assetUsage', 'clearPurges', 'createPost', 'deleteAsset', 'deleteAuthor', 'deletePost', 'drainPurges', 'getPostAdmin',
-      'listAssets', 'listAuthors', 'listContactMessages', 'listPostsAdmin', 'listPurges', 'previewDraft', 'publishTranslation', 'purgeHost', 'purgeUrls',
-      'restorePost', 'retryPurges', 'saveAuthor', 'saveDraft', 'unpublishTranslation', 'updateAssetAlt', 'updatePostMeta',
+      'archivePost', 'assetUsage', 'clearPurges', 'createPost', 'deleteAsset', 'deleteAuthor', 'deletePost', 'discardTextDrafts', 'drainPurges',
+      'getPostAdmin', 'getSettings', 'listAssets', 'listAuthors', 'listContactMessages', 'listPages', 'listPostsAdmin', 'listPurges', 'listSiteTexts',
+      'previewDraft', 'publishPageSeo', 'publishTexts', 'publishTranslation', 'purgeHost', 'purgeUrls', 'restorePost', 'retryPurges', 'saveAuthor',
+      'saveDraft', 'savePageSeoDraft', 'saveSettings', 'saveTextDrafts', 'setPageLive', 'unpublishTranslation', 'updateAssetAlt', 'updatePostMeta',
     ])
   })
 
@@ -361,5 +362,33 @@ describe('POST /api/cms/<operation>', () => {
       const cleared = yield* call(post('clearPurges', { ids }))
       assert.strictEqual((cleared.body.data as { cleared: number }).cleared, 150)
       assert.strictEqual((yield* rows('cachePurges')).length, 0)
+    })))
+
+  it.effect('site texts and pages over HTTP: field codes in refusals, missing keys listed, unknown group 400', () =>
+    run(Effect.gen(function* () {
+      yield* seedUser('admin')
+      const mismatch = yield* call(post('saveTextDrafts', { drafts: [{ key: 'pricing.free.storage', locale: 'de', value: 'Speicher' }] }))
+      assert.deepStrictEqual([mismatch.status, mismatch.body.error, mismatch.body.field], [422, 'PlaceholderMismatch', 'pricing.free.storage'])
+      const unknown = yield* call(post('saveTextDrafts', { drafts: [{ key: 'nope.key', locale: 'de', value: 'x' }] }))
+      assert.deepStrictEqual([unknown.status, unknown.body.error, unknown.body.field], [422, 'UnknownTextKey', 'nope.key'])
+      assert.strictEqual((yield* call(post('publishTexts', { group: 'nope', locale: 'de' }))).status, 400)
+      const saved = yield* call(post('saveTextDrafts', { drafts: [{ key: 'pricing.title', locale: 'de', value: 'Preise' }] }))
+      assert.strictEqual(saved.status, 200)
+      const published = yield* call(post('publishTexts', { group: 'pricing', locale: 'de' }))
+      assert.strictEqual((published.body.data as { published: number }).published, 1)
+      const incomplete = yield* call(post('setPageLive', { pageKey: 'pricing', locale: 'de', live: true }))
+      assert.deepStrictEqual([incomplete.status, incomplete.body.error], [422, 'TranslationIncomplete'])
+      assert.include(incomplete.body.fields ?? [], 'pricing.lead')
+      assert.notInclude(incomplete.body.fields ?? [], 'pricing.title')
+      assert.strictEqual((yield* call(post('setPageLive', { pageKey: 'pricing', locale: 'tr', live: true }))).status, 200)
+      assert.strictEqual((yield* call(post('setPageLive', { pageKey: 'nope', locale: 'tr', live: true }))).status, 404)
+      const pages = (yield* call(post('listPages', {}))).body.data as { pages: Array<{ pageKey: string; locales: Record<string, { live: boolean }> }> }
+      assert.strictEqual(pages.pages.find((p) => p.pageKey === 'pricing')?.locales['tr']?.live, true)
+      const texts = (yield* call(post('listSiteTexts', { locale: 'de', group: 'pricing' }))).body.data as { rows: Array<{ key: string; live: string | null }> }
+      assert.strictEqual(texts.rows.find((r) => r.key === 'pricing.title')?.live, 'Preise')
+      const settings = yield* call(post('saveSettings', { legalName: 'VizCad', sameAs: [], logoAssetId: null, contactRecipient: null, defaultOg: {}, legalController: null }))
+      assert.strictEqual(settings.status, 200)
+      assert.strictEqual(((yield* call(post('getSettings', {}))).body.data as { settings: { legalName: string } }).settings.legalName, 'VizCad')
+      assert.strictEqual((yield* call(post('listSiteTexts', { locale: 'de' }, { cookie: 'session=tok-user' }))).status, 403)
     })))
 })

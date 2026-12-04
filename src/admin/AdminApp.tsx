@@ -6,11 +6,14 @@ import { AdminLayout } from './AdminLayout'
 import { AssetsPage } from './AssetsPage'
 import { AuthorsPage } from './AuthorsPage'
 import { CachePage } from './CachePage'
+import { PageDetail, PagesPage } from './PagesPage'
 import { MessagesPage } from './MessagesPage'
 import { PostEditor } from './PostEditor'
 import { PostsPage } from './PostsPage'
 import { PreviewPage } from './PreviewPage'
-import { adminPaths, localeOfSearch, parseAdminPath } from './routes'
+import { adminPaths, localeOfSearch, parseAdminPath, textsSearchOf } from './routes'
+import { SettingsPage } from './SettingsPage'
+import { TextsPage } from './TextsPage'
 import { useAdminText } from './text'
 
 /** The admin's screens behind the `/admin/$` splat (admin/routes.ts). The preview sits outside the shell (docs/12 §7.2). */
@@ -36,6 +39,14 @@ export const AdminApp = () => {
         <AssetsPage />
       ) : route.screen === 'cache' ? (
         <CachePage />
+      ) : route.screen === 'pages' ? (
+        <PagesPage />
+      ) : route.screen === 'page' ? (
+        <PageDetail key={route.pageKey} pageKey={route.pageKey} locale={localeOfSearch(searchStr)} />
+      ) : route.screen === 'texts' ? (
+        <TextsPage search={textsSearchOf(searchStr)} />
+      ) : route.screen === 'settings' ? (
+        <SettingsPage />
       ) : route.screen === 'messages' ? (
         <MessagesPage />
       ) : route.screen === 'missing' ? (

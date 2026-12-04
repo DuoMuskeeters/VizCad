@@ -32,6 +32,13 @@ export const failureText = (text: AdminText, failure: CmsFailure): string => {
       return text.errors.unsupportedType
     case 'InvalidAsset':
       return text.errors.invalidAsset
+    case 'PlaceholderMismatch':
+      return text.texts.placeholderMismatch
+    case 'UnknownTextKey':
+    case 'UnknownPage':
+      return text.texts.unknownKey
+    case 'TranslationIncomplete':
+      return `${text.pages.missingList} ${(failure.fields ?? []).join(', ')}`
     case 'PayloadTooLarge':
       return text.errors.tooLarge
     default:

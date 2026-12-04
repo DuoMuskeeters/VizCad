@@ -258,6 +258,24 @@ export class InvalidAsset extends Data.TaggedError('InvalidAsset')<{
 /** The author still has posts: hand them to another author first (docs/12 §1.4). */
 export class AuthorHasPosts extends Data.TaggedError('AuthorHasPosts')<{}> {}
 
+/** A site text key that is not in the code registry (src/i18n/marketing.ts), docs/12 §5.1. `key` is the given name. */
+export class UnknownTextKey extends Data.TaggedError('UnknownTextKey')<{
+  readonly key: string
+}> {}
+
+/** A site text uses other `{parameters}` than its English default (docs/12 §5.2). */
+export class PlaceholderMismatch extends Data.TaggedError('PlaceholderMismatch')<{
+  readonly key: string
+}> {}
+
+/** A page key without page SEO (`page_seo.pageKey` must be in the code list, docs/12 §1.3). */
+export class UnknownPage extends Data.TaggedError('UnknownPage')<{}> {}
+
+/** The page cannot go live in this locale: required keys have no value there (docs/12 §6.2). Fixed key names only. */
+export class TranslationIncomplete extends Data.TaggedError('TranslationIncomplete')<{
+  readonly missing: ReadonlyArray<string>
+}> {}
+
 /** Every error a route handler may have to map to a response. */
 export type AppError =
   | ValidationError
@@ -326,3 +344,7 @@ export type AppError =
   | AssetInUse
   | InvalidAsset
   | AuthorHasPosts
+  | UnknownTextKey
+  | PlaceholderMismatch
+  | UnknownPage
+  | TranslationIncomplete

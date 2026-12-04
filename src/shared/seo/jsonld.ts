@@ -160,3 +160,29 @@ export const breadcrumbList = (items: ReadonlyArray<{ readonly name: string; rea
   '@type': 'BreadcrumbList',
   itemListElement: items.map((item, index) => ({ '@type': 'ListItem', position: index + 1, name: item.name, item: item.url })),
 })
+
+/**
+ * `SoftwareApplication` (docs/12 §6.3): landing and pricing. `offers` only when real prices exist (Faz 8); never an
+ * invented `aggregateRating`.
+ */
+export const softwareApplication = (input: { readonly siteUrl: URL; readonly name: string; readonly description: string; readonly locale: Locale }): JsonLd => ({
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: input.name,
+  description: input.description,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web',
+  url: `${base(input.siteUrl)}/`,
+  inLanguage: languageTag[input.locale],
+  publisher: { '@id': organizationId(input.siteUrl) },
+})
+
+/** `FAQPage` (docs/12 §6.3): the questions and answers shown on the page, plain text. */
+export const faqPage = (input: { readonly url: string; readonly locale: Locale; readonly items: ReadonlyArray<{ readonly question: string; readonly answer: string }> }): JsonLd => ({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  '@id': input.url,
+  url: input.url,
+  inLanguage: languageTag[input.locale],
+  mainEntity: input.items.map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })),
+})
