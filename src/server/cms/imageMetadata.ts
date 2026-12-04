@@ -72,11 +72,22 @@ const orientationTiff = (orientation: number) => new Uint8Array([0x4d, 0x4d, 0, 
 
 const ICC_PROFILE = [...ascii('ICC_PROFILE'), 0]
 
-/** APP0 (JFIF), APP2 only for the ICC profile, APP14 (Adobe colour transform); other APPn and COM are dropped. */
+const JFIF = [...ascii('JFIF'), 0]
+const ADOBE = [...ascii('Adobe')]
+
+/** Frame and table markers a decoder needs: SOFn and DHT/DAC (C0–CF, not the reserved C8), SOS, DQT, DNL, DRI. */
+const JPEG_STRUCTURAL = (marker: number) => (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc8) || marker === 0xda || marker === 0xdb || marker === 0xdc || marker === 0xdd
+
+/**
+ * A whitelist: APP0 only as JFIF (a JFXX extension can carry a thumbnail JPEG with its own EXIF), APP2 only for the ICC
+ * profile, APP14 only as Adobe (colour transform), and the structural markers. Every other APPn, COM, and reserved or
+ * unknown marker (JPGn, F0–FD, DHP/EXP) is dropped, so no payload can ride along in a segment we don't understand.
+ */
 const keepJpegSegment = (b: Uint8Array, marker: number, payload: number) => {
-  if (marker === 0xe0 || marker === 0xee) return true
+  if (marker === 0xe0) return startsAt(b, payload, JFIF)
   if (marker === 0xe2) return startsAt(b, payload, ICC_PROFILE)
-  return !((marker >= 0xe0 && marker <= 0xef) || marker === 0xfe)
+  if (marker === 0xee) return startsAt(b, payload, ADOBE)
+  return JPEG_STRUCTURAL(marker)
 }
 
 /** End of the entropy-coded data starting at `i`: the next 0xFF that is not stuffing (FF00), a restart or fill. */
@@ -164,6 +175,8 @@ const pngChunk = (type: string, data: Uint8Array) => {
   return new Uint8Array([...be32(data.length), ...typed, ...be32(crc32(typed))])
 }
 
+const PNG_CRITICAL = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND'])
+
 const png = (b: Uint8Array): Stripped | null => {
   const parts: Array<Uint8Array> = [b.subarray(0, 8)]
   let orientation = 1
@@ -177,6 +190,8 @@ const png = (b: Uint8Array): Stripped | null => {
     const type = fourcc(b, i + 4)
     if (type === 'eXIf' && orientation === 1) orientation = orientationOf(b, i + 8, i + 8 + length)
     const critical = ((b[i + 4] ?? 0) & 0x20) === 0
+    // An unknown critical chunk makes decoders refuse the file: reject it instead of storing a broken image.
+    if (critical && !PNG_CRITICAL.has(type)) return null
     if (critical || PNG_ANCILLARY_KEPT.has(type)) parts.push(b.subarray(i, end))
     // eXIf must come before the image data: right after IHDR.
     if (type === 'IHDR') exifAt = parts.length

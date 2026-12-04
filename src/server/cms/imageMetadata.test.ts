@@ -61,6 +61,29 @@ describe('stripMetadata: JPEG', () => {
     expect(readImageInfo(out?.bytes ?? new Uint8Array())).toEqual({ ok: true, mime: 'image/jpeg', width: 640, height: 480 })
   })
 
+  it('drops a JFXX thumbnail (with its own EXIF), non-Adobe APP14 and reserved or unknown markers; keeps Adobe APP14', () => {
+    const ADOBE = segment(0xee, [...ascii('Adobe'), 0, 100, 0, 0, 0, 0, 1])
+    const source = new Uint8Array([
+      0xff, 0xd8,
+      ...APP0,
+      ...segment(0xe0, [...ascii('JFXX'), 0, 0x10, 0xff, 0xd8, ...segment(0xe1, [...ascii('Exif'), 0, 0, ...tiffLE(1)]), 0xff, 0xd9]),
+      ...ADOBE,
+      ...segment(0xee, ascii('GPS 41.0082 N')),
+      ...segment(0xf5, ascii('my comment')),
+      ...segment(0xc8, ascii('trailer')),
+      ...DQT,
+      ...SOF0,
+      ...DHT,
+      ...SOS,
+      ...SCAN,
+      0xff, 0xd9,
+    ])
+    const out = stripMetadata(source, 'image/jpeg')
+    expect(out?.bytes).toEqual(new Uint8Array([0xff, 0xd8, ...APP0, ...ADOBE, ...DQT, ...SOF0, ...DHT, ...SOS, ...SCAN, 0xff, 0xd9]))
+    expect(leaks(out?.bytes ?? new Uint8Array())).toEqual([])
+    expect(text(out?.bytes ?? new Uint8Array()).includes('Exif')).toBe(false)
+  })
+
   it('writes the orientation back as a minimal EXIF after APP0, read from either byte order', () => {
     for (const tiff of [tiffLE(6), tiffBE(6)]) {
       const source = new Uint8Array([0xff, 0xd8, ...APP0, ...segment(0xe1, [...ascii('Exif'), 0, 0, ...tiff]), ...SOF0, ...SOS, ...SCAN, 0xff, 0xd9])
@@ -125,6 +148,11 @@ describe('stripMetadata: PNG', () => {
     expect(bytes.slice(at, at + 4)).toEqual(new Uint8Array(be32(26)))
     // CRC-32 of "eXIf" + the 26-byte TIFF, computed independently (zlib).
     expect(Array.from(bytes.slice(at + 8 + 26, at + 12 + 26))).toEqual(be32(0x86583034))
+  })
+
+  it('refuses an unknown critical chunk (decoders would reject the file)', () => {
+    const source = new Uint8Array([...SIGNATURE, ...IHDR, ...chunk('ABCD', ascii('GPS 41.0082 N')), ...chunk('IDAT', [1]), ...chunk('IEND', [])])
+    expect(stripMetadata(source, 'image/png')).toBeNull()
   })
 
   it('refuses a chunk that runs past the end', () => {
