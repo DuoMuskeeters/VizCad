@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { noindexHead } from '#/auth/pages'
+import { noindexHead } from '#/shared/noindexHead'
 import { AppLayout } from '#/app/AppLayout'
 
 export const Route = createFileRoute('/app')({

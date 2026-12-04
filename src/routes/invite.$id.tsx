@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { noindexHead } from '#/auth/pages'
+import { noindexHead } from '#/shared/noindexHead'
 import { InvitePage } from '#/app/invite/InvitePage'
 
 export const Route = createFileRoute('/invite/$id')({

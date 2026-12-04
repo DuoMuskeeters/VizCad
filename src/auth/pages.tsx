@@ -8,10 +8,6 @@ import { readPendingEmail } from './api'
 import { AuthHeading, AuthLayout } from './AuthLayout'
 import { CheckEmail, ExpiredResetLink, ForgotPasswordForm, InvalidLinkNotice, ResetPasswordForm, SignInForm, SignUpForm } from './forms'
 
-export const noindexHead = (title: string) => () => ({
-  meta: [{ title: `${title} · VizCad` }, { name: 'robots', content: 'noindex, nofollow' }],
-})
-
 export const SignInPage = ({ next }: { next?: string | undefined }) => {
   const navigate = useNavigate()
   // Return to the invitation (or other page) that sent the visitor here; a stored path covers a verification in another tab.

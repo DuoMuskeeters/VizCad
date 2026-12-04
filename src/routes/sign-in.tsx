@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AuthSkeleton } from '#/auth/AuthSkeleton'
-import { SignInPage, noindexHead } from '#/auth/pages'
+import { SignInPage } from '#/auth/pages'
+import { noindexHead } from '#/shared/noindexHead'
 import { safeNext } from '#/app/nav'
 
 export const Route = createFileRoute('/sign-in')({
