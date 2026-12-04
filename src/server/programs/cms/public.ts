@@ -1,5 +1,6 @@
 import { Effect } from 'effect'
 import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
+import type { SeoPage } from '#/shared/cmsTypes'
 import { blogLocales, pagePaths, paths } from '#/shared/marketingRoutes'
 import { liveLocales, sameAlternates, type Alternates } from '#/shared/seo/head'
 import { buildLlmsTxt } from '../../cms/llms'
@@ -10,24 +11,28 @@ import { ResourceUnavailable } from '../../errors'
 import { AppConfig } from '../../services/AppConfig'
 import { fromUnixSeconds } from '../../time'
 import { latestPosts, RSS_ITEMS, type SitemapPost, sitemapPosts } from './blog'
+import { llmsSummary, type SitemapPage, sitemapPages } from './pagesPublic'
 
 /**
  * Public SEO files (docs/12 §3.1, §6.4–§6.7), served from the edge cache like marketing pages.
  *
- * Sitemap locales follow `blogLocales` (D9/K14, today `['en']`); 6d adds every locale with a live page. Indexable
- * URLs (§6.4): the landing, the blog list (page 1 only; `/blog/page/2` is never listed), public posts and authors
- * with a public post. Each URL lists its live locales plus `x-default`.
+ * Sitemap locales: `en`, the blog locales (D9/K14, today `['en']`) and every locale with a live page (6d,
+ * `page_seo.live`). Indexable URLs (§6.4): the live pages (`SITEMAP_PAGES`), the blog list (page 1 only; `/blog/page/2`
+ * is never listed), public posts and authors with a public post. Each URL lists its live locales plus `x-default`.
  */
-export const sitemapLocales: ReadonlyArray<Locale> = LOCALES.filter((locale) => blogLocales.includes(locale))
 
-/** Single-URL pages that are indexable per locale: only the landing, only in `en` until 6d makes pages live. */
-const livePages: ReadonlyArray<{ readonly path: string; readonly live: ReadonlyArray<Locale> }> = [{ path: pagePaths.landing, live: ['en'] }]
+/**
+ * Pages listed in the sitemaps. `contact` joins when its route exists (the contact form PR): a sitemap must never list
+ * a 404.
+ */
+export const SITEMAP_PAGES: ReadonlyArray<SeoPage> = ['landing', 'pricing', 'faq']
+
+/** Locales with a sitemap, in LOCALES order. */
+export const sitemapLocalesOf = (pages: ReadonlyArray<SitemapPage>): ReadonlyArray<Locale> =>
+  LOCALES.filter((locale) => locale === 'en' || blogLocales.includes(locale) || pages.some((page) => SITEMAP_PAGES.includes(page.pageKey) && page.live.includes(locale)))
 
 export const BLOG_NAME = 'VizCad Blog'
 export const BLOG_DESCRIPTION = 'Guides and notes on viewing, sharing and reviewing 3D CAD files.'
-/** `llms.summary` site text default (6d makes it editable). Only what the product does today (03 §6). */
-export const LLMS_SUMMARY =
-  'VizCad is a web app for teams to upload, view, share and comment on 3D CAD files (STEP, IGES, STL and more) in the browser, with workspaces, roles and share links.'
 
 export const robotsTxt = Effect.gen(function* () {
   const { appEnv, siteUrl } = yield* AppConfig
@@ -36,7 +41,8 @@ export const robotsTxt = Effect.gen(function* () {
 
 export const sitemapIndexXml = Effect.gen(function* () {
   const { siteUrl } = yield* AppConfig
-  return buildSitemapIndex(sitemapLocales.map((locale) => ({ loc: `${siteUrl.origin}${paths.sitemap(locale)}` })))
+  const pages = yield* sitemapPages
+  return buildSitemapIndex(sitemapLocalesOf(pages).map((locale) => ({ loc: `${siteUrl.origin}${paths.sitemap(locale)}` })))
 })
 
 const entryFor = (origin: string, locale: Locale, alternates: Alternates, lastmod?: Date): SitemapEntry => {
@@ -52,10 +58,15 @@ const newest = (posts: ReadonlyArray<SitemapPost>) => (posts.length === 0 ? unde
 
 /** One locale's sitemap; 404 for a locale without one (not in the index, never cached). One D1 query. */
 export const sitemapXml = Effect.fn('sitemapXml')(function* (locale: Locale) {
-  if (!sitemapLocales.includes(locale)) return yield* new ResourceUnavailable()
   const { siteUrl } = yield* AppConfig
+  const listed = (yield* sitemapPages).filter((page) => SITEMAP_PAGES.includes(page.pageKey))
+  if (!sitemapLocalesOf(listed).includes(locale)) return yield* new ResourceUnavailable()
   const origin = siteUrl.origin
-  const pages = livePages.flatMap((page) => (page.live.includes(locale) ? [entryFor(origin, locale, sameAlternates(page.path, page.live))] : []))
+  const pages = listed.flatMap((page) => {
+    if (!page.live.includes(locale)) return []
+    const lastmod = page.lastmod[locale]
+    return [entryFor(origin, locale, sameAlternates(pagePaths[page.pageKey], page.live), lastmod === undefined ? undefined : fromUnixSeconds(lastmod))]
+  })
   if (!blogLocales.includes(locale)) return buildSitemap(pages)
 
   const rows = yield* sitemapPosts(blogLocales)
@@ -101,18 +112,26 @@ export const rssXml = Effect.fn('rssXml')(function* (locale: Locale) {
 
 export const LLMS_BLOG_POSTS = 30
 
-/** `/llms.txt` (§6.6): English, the pages that exist, the 30 newest `en` posts, the locale home pages. */
+/**
+ * `/llms.txt` (§6.6): English. The summary is the `landing.llms.summary` site text; the pages that exist (landing,
+ * pricing, FAQ, blog), the 30 newest `en` posts, and the home page of every locale the landing is live in.
+ */
 export const llmsTxt = Effect.gen(function* () {
   const { siteUrl } = yield* AppConfig
   const origin = siteUrl.origin
   const posts = yield* latestPosts('en', LLMS_BLOG_POSTS)
+  const summary = yield* llmsSummary
+  const pages = yield* sitemapPages
+  const landing = pages.find((page) => page.pageKey === 'landing')?.live ?? ['en']
   return buildLlmsTxt({
-    summary: LLMS_SUMMARY,
+    summary,
     product: [
       { title: 'VizCad', url: `${origin}/`, description: 'What VizCad is and who it is for' },
+      { title: 'Pricing', url: `${origin}${paths.page('en', 'pricing')}`, description: 'The free plan and its limits' },
+      { title: 'FAQ', url: `${origin}${paths.page('en', 'faq')}`, description: 'File formats, sharing, guests and downloads' },
       { title: BLOG_NAME, url: `${origin}${paths.blogList('en')}`, description: BLOG_DESCRIPTION },
     ],
     blog: posts.map((post) => ({ title: post.title, url: `${origin}${paths.post('en', post.slug)}`, description: post.excerpt })),
-    languages: LOCALES.map((locale) => ({ title: LOCALE_NAMES[locale], url: `${origin}${paths.page(locale, 'landing')}` })),
+    languages: landing.map((locale) => ({ title: LOCALE_NAMES[locale], url: `${origin}${paths.page(locale, 'landing')}` })),
   })
 })
