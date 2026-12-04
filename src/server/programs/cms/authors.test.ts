@@ -11,6 +11,7 @@ import * as Storage from '../../services/Storage'
 import { seedAuthor, seedPost } from '../../testing/blog'
 import { pngBytes } from '../../testing/cmsImages'
 import { rows, seedUser, T0 } from '../../testing/fixtures'
+import { beforeGuardedBatch } from '../../testing/races'
 import { uploadAsset } from './assets'
 import { type AuthorInput, deleteAuthor, listAuthors, saveAuthor } from './authors'
 
@@ -148,6 +149,18 @@ describe('saveAuthor', () => {
       assert.strictEqual(row.avatar?.assetId, asset.id)
       yield* saveAuthor(input({ authorId: row.id, revision: saved.revision, avatarAssetId: null }))
       assert.strictEqual((yield* rows('authorProfiles'))[0]?.avatarUrl, null)
+    })))
+
+  it.effect('an avatar deleted between the check and the write is AssetUnavailable and the profile is unchanged', () =>
+    run(Effect.gen(function* () {
+      const row = yield* ada
+      const { asset } = yield* uploadAsset({ bytes: pngBytes(256, 256) }, { userId: 'ada' })
+      const dropAsset = exec((d) => d.delete(schema.cmsAssets).where(eq(schema.cmsAssets.id, asset.id)))
+      const error = yield* Effect.flatMap(beforeGuardedBatch(dropAsset), (db) =>
+        saveAuthor(input({ authorId: row.id, revision: row.revision, avatarAssetId: asset.id, name: 'Renamed' })).pipe(Effect.provideService(Db, db), Effect.flip),
+      )
+      assert.strictEqual(error._tag, 'AssetUnavailable')
+      assert.deepInclude((yield* rows('authorProfiles'))[0], { name: row.name, avatarAssetId: null })
     })))
 
   it.effect('an author with public posts: the author pages (old and new slug) and the posts are queued and purged', () =>

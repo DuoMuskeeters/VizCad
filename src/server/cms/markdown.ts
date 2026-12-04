@@ -255,20 +255,40 @@ const treeDepth = (root: Nodes) => {
 }
 
 /**
- * The most container markers (`>`, `-`, `*`, `+`, `1.`, `1)`) one line opens before its text. micromark's nesting cost
- * grows with the square of this run (`- - - … x`: 2000 levels ≈ 0.7 s, 5000 overflow the stack), so an input over
- * the cap is refused before it is parsed. Nesting by indentation needs two spaces per level and stays small.
+ * Index of the `]` closing a footnote label that starts at `start`, or -1. Mirrors micromark-extension-gfm-footnote:
+ * 1 to 999 characters, no whitespace or `[`, `\\` escapes the next character.
+ */
+const footnoteLabelEnd = (line: string, start: number) => {
+  for (let j = start; j < line.length && j - start < 1000; j++) {
+    const c = line[j]
+    if (c === ']') return j === start ? -1 : j
+    if (c === '[' || c === ' ' || c === '\t') return -1
+    if (c === '\\') j++
+  }
+  return -1
+}
+
+/**
+ * The most container markers (`>`, `-`, `*`, `+`, `1.`, `1)`, footnote `[^label]:`) one line opens before its text.
+ * micromark's nesting cost grows with the square of this run (`- - - … x`: 2000 levels ≈ 0.7 s, 5000 overflow the
+ * stack), so an input over the cap is refused before it is parsed. Nesting by indentation needs two spaces per level
+ * and stays small. Lines are split the way micromark splits them (`\r\n`, `\r` or `\n`) and a leading BOM is
+ * skipped as micromark skips it: otherwise `\r` line endings, a BOM or a footnote prefix hide the run from the count.
  */
 const markerDepth = (markdown: string) => {
   let max = 0
-  for (const line of markdown.split('\n')) {
+  for (const line of (markdown.charCodeAt(0) === 0xfeff ? markdown.slice(1) : markdown).split(/\r\n?|\n/)) {
     let depth = 0
     let i = 0
     for (;;) {
       while (line[i] === ' ' || line[i] === '\t') i++
       const c = line[i]
       if (c === '>') i++
-      else if ((c === '-' || c === '*' || c === '+') && (i + 1 >= line.length || line[i + 1] === ' ' || line[i + 1] === '\t')) i++
+      else if (c === '[' && line[i + 1] === '^') {
+        const end = footnoteLabelEnd(line, i + 2)
+        if (end === -1 || line[end + 1] !== ':') break
+        i = end + 2
+      } else if ((c === '-' || c === '*' || c === '+') && (i + 1 >= line.length || line[i + 1] === ' ' || line[i + 1] === '\t')) i++
       else {
         let j = i
         while (j < line.length && j - i < 9 && line[j]! >= '0' && line[j]! <= '9') j++

@@ -16,6 +16,8 @@ describe('admin splat routing', () => {
     expect(parseAdminPath('cms/assets')).toEqual({ screen: 'assets' })
     expect(parseAdminPath('cms/cache')).toEqual({ screen: 'cache' })
     expect(parseAdminPath('cms/cache/x')).toEqual({ screen: 'missing' })
+    expect(parseAdminPath('cms/messages')).toEqual({ screen: 'messages' })
+    expect(parseAdminPath('cms/messages/x')).toEqual({ screen: 'missing' })
   })
 
   it('builds the paths it parses', () => {

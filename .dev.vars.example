@@ -36,3 +36,6 @@ BETTER_AUTH_SECRET=local-dev-only-secret-change-me-0123456789
 # Faz 4c (not read yet by Faz 4a code), staging secrets: SHARE_PROOF_KEY (>= 32 bytes) and SHARE_TOKEN_KEYS (JSON {"1":"<base64 of 32 bytes>"}).
 # Cron triggers do not run under `pnpm dev`; test one with `wrangler dev --test-scheduled` and
 # curl "http://localhost:8787/__scheduled?cron=0+*+*+*+*".
+
+# Contact form (Faz 6d): recipient when the admin's `contact.recipient` setting is unset. Neither set: the form is closed.
+# CONTACT_RECIPIENT=you@example.com

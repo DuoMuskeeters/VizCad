@@ -23,6 +23,7 @@
  *
  * Faz 4c adds staging secrets SHARE_TOKEN_KEYS (JSON {"1": "<base64 of 32 bytes>"}; the highest version is active) and SHARE_PROOF_KEY (base64, >= 32 bytes); set
  * both before the cutover (docs/09 Uygulama notları · Faz 4c). Never commit them.
+ * Faz 6d adds optional CONTACT_RECIPIENT (contact form recipient when the admin setting `contact.recipient` is unset).
  *
  * Durable Objects: RATE_LIMITER (class RateLimiter, SQLite-backed) holds the shared rate-limit counters.
  * Bindings and migrations are not inherited by `env.production`, so both blocks declare them. The migration tag

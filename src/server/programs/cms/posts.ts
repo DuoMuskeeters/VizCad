@@ -41,6 +41,7 @@ import { Db } from '../../services/Db'
 import { fromUnixSeconds, toUnixSeconds } from '../../time'
 import { drainCachePurges, enqueuePurges, PUBLISH_MAX_CALLS } from '../cachePurges'
 import { guard, newId, nowSeconds, runBatch } from '../shared'
+import { assetStillExists, conflictOrAssetGone } from './assets'
 import { blogImagePath, httpsLinks, named, neutraliseRenderMarkers, POSTS_PER_PAGE, safeImageUrl, visible } from './blog'
 import { requireConfigured } from './cache'
 
@@ -462,8 +463,9 @@ export const saveDraft = Effect.fn('saveDraft')(function* (input: { readonly pos
   }
   yield* runBatch((d) => [
     guard(d, sql`${revisionSql(input.postId, input.locale)} = ${input.revision}`),
+    ...assetStillExists(d, fields.ogAssetId),
     d.insert(dr).values({ postId: input.postId, locale: input.locale, ...values }).onConflictDoUpdate({ target: [dr.postId, dr.locale], set: values }),
-  ]).pipe(Effect.catchTag('WriteConflict', () => Effect.fail(new ContentConflict())))
+  ]).pipe(Effect.catchTag('WriteConflict', () => conflictOrAssetGone(fields.ogAssetId)))
   const slugInvalid = !slugAllowed(state, input.locale, fields.slug)
   return {
     revision,
@@ -537,6 +539,7 @@ export const updatePostMeta = Effect.fn('updatePostMeta')(function* (input: Meta
   const revision = input.revision + 1
   yield* runBatch((d) => [
     guard(d, sql`${postRevisionSql(input.postId)} = ${input.revision}`),
+    ...assetStillExists(d, input.coverAssetId),
     d
       .update(p)
       .set({
@@ -553,7 +556,7 @@ export const updatePostMeta = Effect.fn('updatePostMeta')(function* (input: Meta
       })
       .where(eq(p.id, input.postId)),
     ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'post-meta', now: nowS }),
-  ]).pipe(Effect.catchTag('WriteConflict', () => Effect.fail(new ContentConflict())))
+  ]).pipe(Effect.catchTag('WriteConflict', () => conflictOrAssetGone(input.coverAssetId)))
   return { revision, urls: publicUrls(slugs), purgeTargets: targets.urls.length, purge: yield* purgeAfter(targets.urls.length) }
 })
 
@@ -707,6 +710,7 @@ export const publishTranslation = Effect.fn('publishTranslation')(function* (inp
   yield* runBatch(
     (d) => [
       guard(d, sql`(SELECT x."revision" FROM ${dr} AS x WHERE x."postId" = ${postId} AND x."locale" = ${locale}) = ${input.revision}`),
+      ...assetStillExists(d, fields.ogAssetId),
       // Another post's old slug: the new owner takes it (its redirect would shadow nothing, but would confuse later).
       d.delete(schema.postSlugRedirects).where(and(eq(schema.postSlugRedirects.locale, locale), eq(schema.postSlugRedirects.slug, fields.slug))),
       d.insert(t).values({ postId, locale, ...row, publishedAt }).onConflictDoUpdate({ target: [t.postId, t.locale], set: { ...row, publishedAt } }),
@@ -747,7 +751,7 @@ export const publishTranslation = Effect.fn('publishTranslation')(function* (inp
       ['post_translations.locale, post_translations.slug', () => new SlugConflict()],
       ['posts.slug', () => new SlugConflict()],
     ],
-  ).pipe(Effect.catchTag('WriteConflict', () => Effect.fail(new ContentConflict())))
+  ).pipe(Effect.catchTag('WriteConflict', () => conflictOrAssetGone(fields.ogAssetId)))
   return { urls: publicUrls(after), purgeTargets: targets.urls.length, purge: yield* purgeAfter(targets.urls.length), warnings: rendered.warnings } satisfies PublishResult
 })
 

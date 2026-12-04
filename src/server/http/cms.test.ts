@@ -67,7 +67,7 @@ describe('POST /api/cms/<operation>', () => {
   it('has exactly the operations of 6a (cache), 6c-1 (posts) and 6c-2 (authors, images, failed purges)', () => {
     assert.deepStrictEqual([...cmsOperationNames].sort(), [
       'archivePost', 'assetUsage', 'clearPurges', 'createPost', 'deleteAsset', 'deleteAuthor', 'deletePost', 'drainPurges', 'getPostAdmin',
-      'listAssets', 'listAuthors', 'listPostsAdmin', 'listPurges', 'previewDraft', 'publishTranslation', 'purgeHost', 'purgeUrls',
+      'listAssets', 'listAuthors', 'listContactMessages', 'listPostsAdmin', 'listPurges', 'previewDraft', 'publishTranslation', 'purgeHost', 'purgeUrls',
       'restorePost', 'retryPurges', 'saveAuthor', 'saveDraft', 'unpublishTranslation', 'updateAssetAlt', 'updatePostMeta',
     ])
   })
