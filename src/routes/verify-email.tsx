@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AuthSkeleton } from '#/auth/AuthSkeleton'
-import { VerifyEmailPage, noindexHead } from '#/auth/pages'
+import { VerifyEmailPage } from '#/auth/pages'
+import { noindexHead } from '#/shared/noindexHead'
 import { optionalString } from '#/auth/search'
 
 export const Route = createFileRoute('/verify-email')({

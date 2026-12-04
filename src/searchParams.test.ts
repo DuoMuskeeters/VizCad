@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
-import { validateFileSearch } from '#/app/files/FileDetailPage'
+import { validateFileSearch } from '#/app/files/fileSearch'
 import { parseSearch, stringifySearch } from './searchParams'
 
 /** A real router with the app's search options and the file route's validation, on a memory history. */

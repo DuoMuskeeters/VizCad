@@ -1,13 +1,14 @@
-import type { ReactNode } from 'react'
+import { Suspense, lazy, type ReactNode } from 'react'
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from '@tanstack/react-router'
-import { FileQuestion } from 'lucide-react'
 import appCss from '../styles.css?url'
-import { UiProvider } from '#/components/ui/UiProvider'
-import { I18nProvider } from '#/i18n'
-import { Button } from '#/components/ui/Button'
 import type { Locale } from '#/i18n/locales'
 import { isMarketingPath, localeOfPath } from '#/shared/marketingRoutes'
 import { EmptyState } from '#/components/ui/EmptyState'
+import { FileQuestionIcon } from '#/components/staticIcons'
+
+// App-only providers (text dictionaries, Radix toasts) load lazily: everything this file imports statically is in the
+// client entry chunk of every page, and marketing pages must stay ≤ 120 KB gzip JS (docs/12 §7.5, pnpm size:marketing).
+const AppProviders = lazy(() => import('#/components/AppProviders'))
 
 export const Route = createRootRoute({
   head: () => ({
@@ -33,42 +34,47 @@ export const Route = createRootRoute({
   shellComponent: RootDocument,
 })
 
+const usePathname = () => useRouterState({ select: (state) => state.location.pathname })
+
 /**
  * The locale a marketing URL names (`/tr/...`), or undefined elsewhere. On marketing pages the URL decides the language
  * (K2): the app's stored preference must not switch the page or `<html lang>` after hydration.
  */
 const useUrlLocale = (): Locale | undefined => {
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const pathname = usePathname()
   return isMarketingPath(pathname) ? localeOfPath(pathname) : undefined
 }
 
+/**
+ * Marketing pages render without the app's providers: they use no app texts (their texts come from the CMS) and no
+ * toasts. Their links are full page loads, so a visitor never moves between the two trees inside one document.
+ */
 function RootComponent() {
-  const urlLocale = useUrlLocale()
+  if (isMarketingPath(usePathname())) return <Outlet />
   return (
-    <I18nProvider {...(urlLocale === undefined ? {} : { initialLocale: urlLocale })}>
-      <UiProvider>
+    <Suspense fallback={null}>
+      <AppProviders>
         <Outlet />
-      </UiProvider>
-    </I18nProvider>
+      </AppProviders>
+    </Suspense>
   )
 }
 
+/** Plain markup on purpose (no Radix button, no providers): it may render on any path, marketing ones included. */
 function RootNotFound() {
   return (
-    <UiProvider>
-      <main className="mx-auto flex min-h-[60vh] max-w-lg items-center justify-center px-4 py-16">
-        <EmptyState
-          icon={<FileQuestion aria-hidden />}
-          title="Bu sayfa yok"
-          description="Aradığın sayfa kaldırılmış, adı değiştirilmiş ya da geçici olarak kullanılamıyor olabilir."
-          actions={
-            <Button variant="primary" asChild>
-              <a href="/">Ana sayfaya dön</a>
-            </Button>
-          }
-        />
-      </main>
-    </UiProvider>
+    <main className="mx-auto flex min-h-[60vh] max-w-lg items-center justify-center px-4 py-16">
+      <EmptyState
+        icon={<FileQuestionIcon aria-hidden />}
+        title="Bu sayfa yok"
+        description="Aradığın sayfa kaldırılmış, adı değiştirilmiş ya da geçici olarak kullanılamıyor olabilir."
+        actions={
+          <a href="/" className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
+            Ana sayfaya dön
+          </a>
+        }
+      />
+    </main>
   )
 }
 

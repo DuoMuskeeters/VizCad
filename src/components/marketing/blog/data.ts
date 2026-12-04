@@ -1,12 +1,12 @@
 import { createServerFn } from '@tanstack/react-start'
 import type { Locale } from '#/i18n/locales'
-import { NO_STORE_HEADER } from '#/shared/marketingRoutes'
 
 /**
  * Server functions of the public blog pages. Server-only modules load inside the handlers (dynamic `import()`), so
  * Effect, Drizzle and the programs never reach the client bundle. Results are plain values (entry.cms `PageResult`):
  * the route turns 404 into `notFound()`, 410 into a "gone" page with status 410, and 500 into an error page with
  * status 500 (`markStatus`) that is never cached (`x-vizcad-no-store`, and the edge cache stores 200/301 only).
+ * Routes load this module with `import()` inside their loader, never statically (pageHeaders.ts, docs/12 §7.5).
  */
 
 /**
@@ -54,7 +54,3 @@ export const loadAuthor = createServerFn({ method: 'GET' })
     const [{ env }, entry] = await Promise.all([import('cloudflare:workers'), import('#/server/http/entry.cms')])
     return markStatus(await entry.loadAuthor(env, data))
   })
-
-/** Only a 200 page may be stored at the edge for a day. A 404 is never stored anyway (isCacheable); 410 and 500 opt out. */
-export const pageHeaders = (result: { readonly ok: boolean } | undefined): Record<string, string> =>
-  result?.ok === true ? {} : { [NO_STORE_HEADER]: '1', 'cache-control': 'no-store' }
