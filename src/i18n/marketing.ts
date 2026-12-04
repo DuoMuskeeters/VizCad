@@ -52,6 +52,9 @@ export const marketingTexts = {
   'shared.footer.contact': { group: 'shared', max: 30, en: 'Contact', tr: 'İletişim' },
   'shared.footer.privacy': { group: 'shared', max: 30, en: 'Privacy', tr: 'Gizlilik' },
   'shared.footer.terms': { group: 'shared', max: 30, en: 'Terms', tr: 'Koşullar' },
+  // A page whose data failed to load (500): only code texts are available then.
+  'shared.error.title': { group: 'shared', max: 60, en: 'Something broke', tr: 'Bir şeyler bozuldu' },
+  'shared.error.body': { group: 'shared', max: 200, en: 'We could not load this page. Try again in a moment.', tr: 'Bu sayfayı yükleyemedik. Birazdan tekrar dene.' },
 
   // Landing placeholder (6f builds the real landing; only what the product does today, 03 §6).
   'landing.meta.title': { group: 'landing', max: 70, en: 'VizCad · CAD file viewer and sharing for teams', tr: 'VizCad · Ekipler için CAD dosyası görüntüleme ve paylaşma' },

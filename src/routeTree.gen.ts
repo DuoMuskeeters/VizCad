@@ -35,6 +35,8 @@ import { Route as InviteIdRouteImport } from './routes/invite.$id'
 import { Route as SharedTokenRouteImport } from './routes/shared/$token'
 import { Route as SitemapsChar123localeChar125DotxmlRouteImport } from './routes/sitemaps/{$locale}[.]xml'
 import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}/index'
+import { Route as Char123LocaleChar125FaqRouteImport } from './routes/{-$locale}/faq'
+import { Route as Char123LocaleChar125PricingRouteImport } from './routes/{-$locale}/pricing'
 import { Route as ApiAppSplatRouteImport } from './routes/api/app/$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCmsSplatRouteImport } from './routes/api/cms/$'
@@ -194,6 +196,17 @@ const Char123LocaleChar125IndexRoute =
     path: '/',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
+const Char123LocaleChar125FaqRoute = Char123LocaleChar125FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => Char123LocaleChar125RouteRoute,
+} as any)
+const Char123LocaleChar125PricingRoute =
+  Char123LocaleChar125PricingRouteImport.update({
+    id: '/pricing',
+    path: '/pricing',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 const ApiAppSplatRoute = ApiAppSplatRouteImport.update({
   id: '/api/app/$',
   path: '/api/app/$',
@@ -351,6 +364,8 @@ export interface FileRoutesByFullPath {
   '/invite/$id': typeof InviteIdRoute
   '/shared/$token': typeof SharedTokenRoute
   '/sitemaps/{$locale}.xml': typeof SitemapsChar123localeChar125DotxmlRoute
+  '/{-$locale}/faq': typeof Char123LocaleChar125FaqRoute
+  '/{-$locale}/pricing': typeof Char123LocaleChar125PricingRoute
   '/app/': typeof AppIndexRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/api/app/$': typeof ApiAppSplatRoute
@@ -402,6 +417,8 @@ export interface FileRoutesByTo {
   '/invite/$id': typeof InviteIdRoute
   '/shared/$token': typeof SharedTokenRoute
   '/sitemaps/{$locale}.xml': typeof SitemapsChar123localeChar125DotxmlRoute
+  '/{-$locale}/faq': typeof Char123LocaleChar125FaqRoute
+  '/{-$locale}/pricing': typeof Char123LocaleChar125PricingRoute
   '/app': typeof AppIndexRoute
   '/{-$locale}': typeof Char123LocaleChar125IndexRoute
   '/api/app/$': typeof ApiAppSplatRoute
@@ -456,6 +473,8 @@ export interface FileRoutesById {
   '/invite/$id': typeof InviteIdRoute
   '/shared/$token': typeof SharedTokenRoute
   '/sitemaps/{$locale}.xml': typeof SitemapsChar123localeChar125DotxmlRoute
+  '/{-$locale}/faq': typeof Char123LocaleChar125FaqRoute
+  '/{-$locale}/pricing': typeof Char123LocaleChar125PricingRoute
   '/app/': typeof AppIndexRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/api/app/$': typeof ApiAppSplatRoute
@@ -511,6 +530,8 @@ export interface FileRouteTypes {
     | '/invite/$id'
     | '/shared/$token'
     | '/sitemaps/{$locale}.xml'
+    | '/{-$locale}/faq'
+    | '/{-$locale}/pricing'
     | '/app/'
     | '/{-$locale}/'
     | '/api/app/$'
@@ -562,6 +583,8 @@ export interface FileRouteTypes {
     | '/invite/$id'
     | '/shared/$token'
     | '/sitemaps/{$locale}.xml'
+    | '/{-$locale}/faq'
+    | '/{-$locale}/pricing'
     | '/app'
     | '/{-$locale}'
     | '/api/app/$'
@@ -615,6 +638,8 @@ export interface FileRouteTypes {
     | '/invite/$id'
     | '/shared/$token'
     | '/sitemaps/{$locale}.xml'
+    | '/{-$locale}/faq'
+    | '/{-$locale}/pricing'
     | '/app/'
     | '/{-$locale}/'
     | '/api/app/$'
@@ -867,6 +892,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125IndexRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
+    '/{-$locale}/faq': {
+      id: '/{-$locale}/faq'
+      path: '/faq'
+      fullPath: '/{-$locale}/faq'
+      preLoaderRoute: typeof Char123LocaleChar125FaqRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/pricing': {
+      id: '/{-$locale}/pricing'
+      path: '/pricing'
+      fullPath: '/{-$locale}/pricing'
+      preLoaderRoute: typeof Char123LocaleChar125PricingRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
     '/api/app/$': {
       id: '/api/app/$'
       path: '/api/app/$'
@@ -1046,6 +1085,8 @@ declare module '@tanstack/react-router' {
 }
 
 interface Char123LocaleChar125RouteRouteChildren {
+  Char123LocaleChar125FaqRoute: typeof Char123LocaleChar125FaqRoute
+  Char123LocaleChar125PricingRoute: typeof Char123LocaleChar125PricingRoute
   Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
   Char123LocaleChar125AuthorsSlugRoute: typeof Char123LocaleChar125AuthorsSlugRoute
   Char123LocaleChar125BlogSlugRoute: typeof Char123LocaleChar125BlogSlugRoute
@@ -1056,6 +1097,8 @@ interface Char123LocaleChar125RouteRouteChildren {
 
 const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChildren =
   {
+    Char123LocaleChar125FaqRoute: Char123LocaleChar125FaqRoute,
+    Char123LocaleChar125PricingRoute: Char123LocaleChar125PricingRoute,
     Char123LocaleChar125IndexRoute: Char123LocaleChar125IndexRoute,
     Char123LocaleChar125AuthorsSlugRoute: Char123LocaleChar125AuthorsSlugRoute,
     Char123LocaleChar125BlogSlugRoute: Char123LocaleChar125BlogSlugRoute,
