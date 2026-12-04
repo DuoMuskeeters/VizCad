@@ -1,11 +1,13 @@
 /**
- * Initial JS of each marketing page after `pnpm build` (docs/12 §7.5: marketing first-load JS ≤ 120 KB gzip).
+ * Initial JS of each marketing page after `pnpm build` (docs/12 §7.5: marketing first-load JS ≤ 120 KB, measured
+ * brotli since 2026-12-04: Cloudflare serves brotli to browsers, so that is the size on the wire).
  * Usage: `pnpm size:marketing` (node scripts/checkMarketingJs.ts [--verbose] [--dist=dist]). `pnpm build` and
  * `pnpm deploy:staging` run it after `vite build`.
  *
- * Exit code 1 when a page is over CEILING_KB. The §7.5 target (TARGET_KB) is below what a hydrating TanStack Start +
- * React 19 page can reach (the framework alone is ~115 KB gzip, docs/12 "Pazarlama JS bütçesi"), so the ceiling is a
- * ratchet at today's size: lower it whenever a change makes the pages smaller, never raise it without a reason in docs/12.
+ * Exit code 1 when a page is over CEILING_KB brotli, or measures under FLOOR_KB (the build format changed and the
+ * script no longer finds the chunks: a false pass). Every route's options live in the entry chunk, so each new route
+ * grows every page a little; the ceiling leaves room for 6d over the TARGET_KB goal. Lower it whenever pages shrink,
+ * never raise it without a reason in docs/12 ("Pazarlama JS bütçesi").
  *
  * A page's initial JS is what the SSR HTML loads before any interaction: the entry script and modulepreload links
  * of the root route and every route on the matched branch (TanStack Start manifest), closed over the static
@@ -17,7 +19,9 @@ import { pathToFileURL } from 'node:url'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 
 export const TARGET_KB = 120
-export const CEILING_KB = 132
+export const CEILING_KB = 125
+/** The framework alone is ~100 KB brotli; less means the script missed chunks. */
+export const FLOOR_KB = 60
 const MARKETING_LAYOUT = '/{-$locale}'
 
 type ManifestRoute = {
@@ -118,20 +122,25 @@ const main = async () => {
     return
   }
   let worst = 0
+  let least = Number.POSITIVE_INFINITY
   for (const { route, chunks, total } of result.pages) {
-    worst = Math.max(worst, total.gzip)
-    const status = kb(total.gzip) > CEILING_KB ? 'OVER' : kb(total.gzip) > TARGET_KB ? 'high' : 'ok'
+    worst = Math.max(worst, total.brotli)
+    least = Math.min(least, total.brotli)
+    const status = kb(total.brotli) > CEILING_KB ? 'OVER' : kb(total.brotli) > TARGET_KB ? 'high' : 'ok'
     console.log(
       `${status.padEnd(4)} ${route.padEnd(32)} ${String(chunks.length).padStart(3)} chunks  ${kb(total.raw)} KB raw / ${kb(total.gzip)} KB gzip / ${kb(total.brotli)} KB brotli`,
     )
-    if (verbose) for (const chunk of chunks) console.log(`       ${chunk.name.padEnd(48)} ${kb(chunk.raw)} KB raw / ${kb(chunk.gzip)} KB gzip`)
+    if (verbose) for (const chunk of chunks) console.log(`       ${chunk.name.padEnd(48)} ${kb(chunk.raw)} KB raw / ${kb(chunk.gzip)} KB gzip / ${kb(chunk.brotli)} KB brotli`)
   }
-  if (kb(worst) > CEILING_KB) {
-    console.log(`FAIL: marketing initial JS ${kb(worst)} KB gzip is over the ${CEILING_KB} KB ceiling (docs/12 §7.5, "Pazarlama JS bütçesi")`)
+  if (result.pages.length === 0 || kb(least) < FLOOR_KB) {
+    console.log(`FAIL: a marketing page measures ${kb(least)} KB brotli, under the ${FLOOR_KB} KB floor: the script no longer finds the page's chunks`)
+    process.exitCode = 1
+  } else if (worst / 1000 > CEILING_KB) {
+    console.log(`FAIL: marketing initial JS ${kb(worst)} KB brotli is over the ${CEILING_KB} KB ceiling (docs/12 §7.5, "Pazarlama JS bütçesi")`)
     process.exitCode = 1
   } else if (kb(worst) > TARGET_KB) {
-    console.log(`ok: worst ${kb(worst)} KB gzip, under the ${CEILING_KB} KB ceiling; the §7.5 target is ${TARGET_KB} KB (docs/12 "Pazarlama JS bütçesi")`)
-  } else console.log(`ok: worst ${kb(worst)} KB gzip, within the ${TARGET_KB} KB target (docs/12 §7.5)`)
+    console.log(`ok: worst ${kb(worst)} KB brotli, under the ${CEILING_KB} KB ceiling; the §7.5 target is ${TARGET_KB} KB (docs/12 "Pazarlama JS bütçesi")`)
+  } else console.log(`ok: worst ${kb(worst)} KB brotli, within the ${TARGET_KB} KB target (docs/12 §7.5)`)
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main()

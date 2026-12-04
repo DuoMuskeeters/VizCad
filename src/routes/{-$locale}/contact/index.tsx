@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ContactPage } from '#/components/marketing/contact/ContactPage'
 import { contactTexts } from '#/components/marketing/contact/texts'
-import { loadSite, siteHeaders } from '#/components/marketing/siteInfo'
+import { pageHeaders } from '#/components/marketing/pageHeaders'
 import { buildHead, sameAlternates } from '#/shared/seo/head'
 
 /**
@@ -10,9 +10,9 @@ import { buildHead, sameAlternates } from '#/shared/seo/head'
  * translation with canonical `en` and no hreflang (§6.2).
  */
 export const Route = createFileRoute('/{-$locale}/contact/')({
-  loader: () => loadSite(),
+  loader: async () => (await import('#/components/marketing/siteInfo')).loadSite(),
   staleTime: Infinity,
-  headers: ({ loaderData }) => siteHeaders(loaderData),
+  headers: ({ loaderData }) => pageHeaders(loaderData),
   head: ({ loaderData: site, params }) => {
     const locale = params.locale ?? 'en'
     const texts = contactTexts(locale)

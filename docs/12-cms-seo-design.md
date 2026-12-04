@@ -1183,6 +1183,8 @@ Staging test hesabı (`staging-uploader@vizcad.test`) yalnız staging'de `role='
 - **Bekleyen:** yazar ekranı, önbellek ekranı ve editörde görsel seçicinin tarayıcıda gözle kontrolü.
 
 ### Pazarlama JS bütçesi (PR: `rewrite-marketing-js`, 4 Aralık 2026)
+
+**Karar (4 Aralık 2026): bütçe brotli ile ölçülür.** Cloudflare tarayıcıya brotli gönderir; 120 KB hedefi tel üzerindeki boyuttur. `pnpm size:marketing` brotli'ye göre karar verir: tavan 125 KB (6d sayfaları için pay), hedef 120 KB, 60 KB altı ölçüm hata sayılır (betik parçaları bulamıyor demektir). Her rotanın seçenekleri giriş parçasında durduğu için her yeni rota her sayfayı biraz büyütür; 6d-2 birleşince en kötü sayfa 135,8 KB gzip / 119,2 KB brotli oldu. Hidrasyonsuz pazarlama sayfaları (0 JS) gerekirse 6f'de yeniden değerlendirilir. Açık: pazarlama bileşenlerinin `useToast` kullanmadığını denetleyen test (kök sağlayıcısı pazarlamada yok); uygulama sayfalarında sağlayıcı parçası ön yüklemesi.
 Ölçüm `pnpm size:marketing` (`scripts/checkMarketingJs.ts`) ile yapıldı. Script, TanStack Start manifest'inden her pazarlama sayfasının giriş script'ini ve modulepreload listesini (kök, `{-$locale}` ve yaprak rota) okur. Bunlara statik import zincirini ekler; `import()` ile yüklenen chunk'lar sayılmaz. Boyutlar gzip -9 ve brotli 11 ile ölçülür.
 
 | Sayfa | Önce (gzip / brotli) | Sonra (gzip / brotli) |
