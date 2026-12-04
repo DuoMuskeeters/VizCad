@@ -39,6 +39,17 @@ describe('marketingHead (docs/12 §6)', () => {
     expect(linkOf(head, 'alternate')).toEqual([])
   })
 
+  it('contact: canonical and hreflang from its live map; a closed locale points at the English page', () => {
+    const contact = (over: Partial<PublicPage>) => page({ pageKey: 'contact', texts: resolveTexts(['contact', 'shared'], 'en', []), ...over })
+    const live = marketingHead(ORIGIN, contact({ locale: 'tr', contentLocale: 'tr', livePages: { landing: ['en'], pricing: ['en'], faq: ['en'], contact: ['en', 'tr'] } }))
+    expect(linkOf(live, 'canonical')).toEqual([{ rel: 'canonical', href: `${ORIGIN}/tr/contact` }])
+    expect(linkOf(live, 'alternate').map((link) => link.href)).toEqual([`${ORIGIN}/contact`, `${ORIGIN}/tr/contact`, `${ORIGIN}/contact`])
+    const closed = marketingHead(ORIGIN, contact({ locale: 'fr', contentLocale: 'en' }))
+    expect(linkOf(closed, 'canonical')).toEqual([{ rel: 'canonical', href: `${ORIGIN}/contact` }])
+    expect(linkOf(closed, 'alternate')).toEqual([])
+    expect(jsonLdTypes(closed)).toEqual(['Organization'])
+  })
+
   it('JSON-LD per page: Organization everywhere (settings), WebSite on landing, SoftwareApplication on landing and pricing', () => {
     const faq = marketingHead(ORIGIN, page())
     expect(jsonLdTypes(faq)).toEqual(['Organization'])

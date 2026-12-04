@@ -147,7 +147,7 @@ const purgeAfter = (count: number, host: boolean) =>
 
 /**
  * `publishTexts(group, locale)`: every draft of the group in the locale goes live in one batch. Values are copied in
- * SQL from the row's current draft, so a draft saved after the read is the one published (never a lost update).
+ * SQL from the row's current draft, so a draft changed after the read is the one published (never a lost update).
  */
 export const publishTexts = Effect.fn('publishTexts')(function* (input: { readonly group: TextGroup; readonly locale: Locale }, caller: Caller) {
   const db = yield* Db
@@ -186,8 +186,11 @@ export const publishTexts = Effect.fn('publishTexts')(function* (input: { readon
   const targets = affectedUrls(siteUrl, textChanges(input.group, input.locale))
   const nowS = yield* nowSeconds
   const at = fromUnixSeconds(nowS)
-  const hideable = keys.filter((key) => textDef(key).hideable === true)
-  const plain = keys.filter((key) => textDef(key).hideable !== true)
+  // Only the drafted keys go into `IN (...)`: binding the whole group would pass D1's 100-parameter limit once a group
+  // grows. A draft saved after the read above waits for the next publish.
+  const drafted = known.filter(isMarketingKey)
+  const hideable = drafted.filter((key) => textDef(key).hideable === true)
+  const plain = drafted.filter((key) => textDef(key).hideable !== true)
   const here = and(eq(st.locale, input.locale), isNotNull(st.draftValue))
   const set = { value: sql`${st.draftValue}`, draftValue: null, publishedAt: at, updatedAt: at, updatedByUserId: caller.userId }
   yield* runBatch((d) => [
