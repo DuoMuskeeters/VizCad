@@ -18,7 +18,7 @@ export interface CachePurge {
 export type AppEnv = 'production' | 'staging' | 'development'
 
 /** Operations the shared RateLimit service protects (docs/08 §1). Each has a per-target and a per-IP counter. */
-export const rateLimitActions = ['signIn', 'signUp', 'passwordReset', 'verificationEmail', 'invite', 'inviteAccept', 'inviteLookup', 'createWorkspace', 'upload', 'linkOpen', 'linkScene', 'linkPassword', 'linkPasswordLink', 'thumbnailPut', 'comment', 'derivativeStart', 'cmsWrite', 'cmsAsset'] as const
+export const rateLimitActions = ['signIn', 'signUp', 'passwordReset', 'verificationEmail', 'invite', 'inviteAccept', 'inviteLookup', 'createWorkspace', 'upload', 'linkOpen', 'linkScene', 'linkPassword', 'linkPasswordLink', 'thumbnailPut', 'comment', 'derivativeStart', 'cmsWrite', 'cmsAsset', 'contact'] as const
 export type RateLimitAction = (typeof rateLimitActions)[number]
 
 export type { RateLimitRule }
@@ -81,6 +81,8 @@ export const defaultRateLimits: Record<RateLimitAction, RateLimitRules> = {
   cmsWrite: { target: { limit: 600, windowSeconds: 60 * 60 }, ip: { limit: 600, windowSeconds: 60 * 60 } },
   // CMS image uploads (`POST /api/cms/assets`, up to 5 MB each): per platform admin and per IP.
   cmsAsset: { target: { limit: 120, windowSeconds: 60 * 60 }, ip: { limit: 120, windowSeconds: 60 * 60 } },
+  // Contact form (docs/12 §3.2, `POST /api/contact`): 5 per IP per hour, counted before Turnstile and D1. No target counter.
+  contact: { target: { limit: 5, windowSeconds: 60 * 60 }, ip: { limit: 5, windowSeconds: 60 * 60 } },
 }
 
 /**
@@ -142,6 +144,11 @@ export class AppConfig extends Context.Service<
      * Production: set to the cutover time.
      */
     readonly trashRetentionFloor: number
+    /**
+     * `CONTACT_RECIPIENT`: where contact form messages go when the `contact.recipient` site setting is unset (docs/12 §3.3).
+     * None with no setting either: the form is closed (ConfigError).
+     */
+    readonly contactRecipient: Option.Option<string>
   }
 >()('vizcad/AppConfig') {}
 
@@ -175,6 +182,7 @@ export const testConfig: AppConfig['Service'] = {
   shareProofKey: Option.some(Redacted.make(new Uint8Array(32).fill(7))),
   securityLogRetentionDays: 90,
   trashRetentionFloor: 0,
+  contactRecipient: Option.some('hello@vizcad.test'),
 }
 
 export const test = (overrides: Partial<AppConfig['Service']> = {}) =>

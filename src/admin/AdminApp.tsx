@@ -6,6 +6,7 @@ import { AdminLayout } from './AdminLayout'
 import { AssetsPage } from './AssetsPage'
 import { AuthorsPage } from './AuthorsPage'
 import { CachePage } from './CachePage'
+import { MessagesPage } from './MessagesPage'
 import { PostEditor } from './PostEditor'
 import { PostsPage } from './PostsPage'
 import { PreviewPage } from './PreviewPage'
@@ -35,6 +36,8 @@ export const AdminApp = () => {
         <AssetsPage />
       ) : route.screen === 'cache' ? (
         <CachePage />
+      ) : route.screen === 'messages' ? (
+        <MessagesPage />
       ) : route.screen === 'missing' ? (
         <Missing />
       ) : null}

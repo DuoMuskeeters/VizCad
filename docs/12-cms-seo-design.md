@@ -1143,3 +1143,39 @@ Staging test hesabı (`staging-uploader@vizcad.test`) yalnız staging'de `role='
 - **Görsel yükleme** (admin oturumuyla, `content-type: image/png`): 800×500 PNG kabul edildi. Anahtarı `blog/a/{id}.png`, URL'si eski `/api/blog/image/...` biçiminde ve 200 `image/png` dönüyor. Aynı dosya ikinci kez yüklenince aynı kayıt geldi (SHA ile tekilleştirme çalışıyor). PNG gibi gösterilen bir SVG 415 ile reddedildi.
 - **Not:** `multipart/form-data` CSRF kontrolünde reddediliyor. Bu bilerek böyle: uç ham gövde bekliyor, admin istemcisi de dosyayı kendi türüyle gönderiyor.
 - **Bekleyen:** yazar ekranı, önbellek ekranı ve editörde görsel seçicinin tarayıcıda gözle kontrolü.
+
+## 6d-2 iletişim notları (PR: `rewrite-6d-contact`)
+
+Kapsam: yalnız iletişim formu. Site metinleri kaydı, `page_seo`, SSS ve fiyatlandırma 6d'nin diğer PR'ında. Migration yok: `contact_messages` ve `site_settings` 0016'da zaten var.
+
+- **Program** (`programs/contact.ts`). `submitContactMessage(body, { ip })` sırası: `Schema` → hız sınırı → alıcı → Turnstile → kayıt → e-posta.
+  - `Schema` ad ve şirkette CR/LF ve kontrol karakterini, e-postada görünen adı ve boşluğu reddeder. Fazla alan da reddedilir. Boş şirket `null` yazılır.
+  - Hız sınırı yeni `contact` eylemi: IP başına saatte 5. Geçersiz gövde sayaç yakmaz.
+  - Turnstile `contact` eylemiyle doğrulanır. Token yoksa (tarayıcıda betik çalışmadıysa) siteverify'a gitmeden `CaptchaFailed('missing-token')` döner.
+  - Mesaj e-postadan önce kaydedilir. E-posta hatası ziyaretçiye hata olarak dönmez: mesaj saklı, `emailedAt` boş kalır, cron yeniden dener. Hata dönseydi ziyaretçi yeniden gönderir ve mesaj iki kez kaydedilirdi. §3.1'deki `EmailError` satırı bu anlamda uygulandı.
+  - IP ve tarayıcı bilgisi saklanmaz.
+- **Alıcı.** Önce `site_settings['contact.recipient']`, sonra yeni ortam değişkeni `CONTACT_RECIPIENT`. İkisi de yoksa form `ConfigError` ile kapalıdır (500, form yolunda `reason=unavailable`). Geçersiz ayar değeri yok sayılır. Ayarlar ekranı (6d metinler PR'ı) aynı anahtarı ve e-posta biçimini kullanmalı.
+- **E-posta** (`emails/contact.ts`). Yalnız düz metin, HTML yok. `Reply-To` gönderendir. Mesajın her satırı `> ` ile alıntılanır, kontrol karakterleri atılır. Konu: `VizCad contact form: {ad}`.
+- **Cron.**
+  - Saatlik `retryContactEmails`: çalışma başına en çok 5 mesaj, en eskiden başlar. Mesaj başına toplam 5 deneme (gönderim anındaki deneme dahil). 5 dakikadan genç satırlara dokunmaz, böylece gönderim isteğiyle yarışmaz. Alıcı yoksa atlar ve deneme saymaz.
+  - Günlük `pruneContactMessages`: 365 günden eski mesajları siler.
+  - Cron girişine `Email` katmanı eklendi.
+- **Uç** (`POST /api/contact`, `http/contact.ts`, kendi chunk'ı `entry.contact.ts`).
+  - CSRF: POST, güvenilir `Origin`, `Sec-Fetch-Site: same-origin`. İçerik türü JSON ya da `application/x-www-form-urlencoded`. Form türü CORS'ta serbesttir ama başka sitenin formu `Origin` denetiminde 403 alır; CSRF reddi hiçbir zaman yönlendirme yapmaz. Gövde sınırı 64 KiB.
+  - JSON (sayfa betiği): `{ ok: true }` ya da `respond.ts` hata gövdesi döner. Durumlar: 400, 403, 413, 429 (`retry-after` ile), 500.
+  - Düz form (JS yok): 303 ile `/{locale}/contact/sent` ya da `/{locale}/contact/failed?reason=invalid|captcha|rate|unavailable` sayfasına gider. 5xx ve captcha günlük satırları JSON yoluyla aynıdır (yalnız etiket ve sabit sebep kodu).
+- **Sayfa** (`/{-$locale}/contact`).
+  - Pazarlama rotası: SSR + edge cache, HTML ziyaretçiye göre değişmez.
+  - `en` dışında sayfa koddaki çeviriyle çizilir; canonical `en`'i gösterir, hreflang yoktur. Sebep: `page_seo` ve `setPageLive` henüz yok, §6.2 kuralı uygulanır. Metinler `components/marketing/contact/texts.ts`'te (5 dil, İngilizce varsayılan). Metin kaydı gelince `contact` sayfası anahtarları olarak oraya taşınmalı.
+  - Form gerçek bir `<form method="post">`. Hidrasyondan önce ya da betik olmadan tarayıcının kendi denetimleriyle (`required`, `maxLength`, `type=email`) gönderilir. Hidrasyondan sonra alanları kendisi denetler (hata alanın altında), JSON gönderir, sonucu yerinde gösterir. Başarıda "Mesajın ulaştı. 2 iş günü içinde dönüyoruz." çıkar.
+  - Turnstile, Cloudflare'in örtük widget'ıdır (`data-response-field-name="turnstileToken"`), iki yolda da aynı. Kapsayıcıya React dokunmaz (`dangerouslySetInnerHTML` + `suppressHydrationWarning`). Başarısız gönderimden sonra `reset`, başarıdan sonra `remove` çağrılır.
+  - Sonuç sayfaları pazarlama yolu değildir: önbelleğe girmez, `noindex` meta ve `X-Robots-Tag` taşır.
+  - JS yoksa Turnstile token üretemez; form gönderilir ama `captcha` sonucu alır. Sayfa `<noscript>` ile bunu söyler.
+- **Admin** (`/admin/cms/messages`, `listContactMessages`, salt okunur). En yeni mesaj üstte, sayfa başına 50. Toplam, iletilemeyen (5 deneme bitti) ve bekleyen sayıları gösterilir. "N mesaj iletilemedi" uyarısı bu ekranda. Yanıt bağlantısı `mailto:` ile açılır; adres kodlanır, içindeki `?` başlık ekleyemez. Metinler `admin/messagesText.ts`'te, `admin/text.ts`'e dokunulmadı.
+- **Doğrulama.**
+  - `pnpm check` yeşil: 158 dosya, 9697 test. `pnpm build` yeşil.
+  - İstemci chunk'ı `ContactPage` 2,3 KiB gzip, içinde Effect yok.
+  - 390 ve 320 px'te açık ve koyu temada kontrol edildi: yatay kaydırma yok, dokunma hedefleri 44 px.
+  - Lighthouse 13.6.0, mobil, yerelde build + `wrangler dev`, `APP_ENV=production`: `/contact` ve `/tr/contact` 100/100/100/100, LCP 0,8 s, TBT 0, CLS 0.
+- **Yerel not.** Cloudflare'in test secret'ı (`1x0000…AA`) siteverify'da `contact` eylemini geri döndürmüyor (`action-mismatch`). Bu yüzden yerelde gerçek gönderim captcha hatası alır. Başarı yolu testlerle ve staging'de doğrulanır.
+- **Staging kabulü için.** `CONTACT_RECIPIENT` (ya da ayar) staging `EMAIL_ALLOWLIST`'teki bir adres olmalı. Kontroller: formdan gönderim → e-posta ulaşıyor, `Reply-To` gönderen; JS kapalıyken 303 ve sonuç sayfası; e-posta hatasında satırın cron'la iletilmesi.
