@@ -2,6 +2,8 @@ import { Effect, type Layer, Schema } from 'effect'
 import { type AppError, PermissionDenied, ResourceUnavailable, ValidationError } from '../errors'
 import { decideContent } from '../permissions'
 import { LOCALES } from '#/i18n/locales'
+import { textGroups } from '#/i18n/marketing'
+import { TEXT_DRAFTS_MAX } from '#/shared/cmsTypes'
 import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset } from '../programs/cms/assets'
 import { deleteAuthor, listAuthors, saveAuthor } from '../programs/cms/authors'
 import { clearPurges, drainPurges, listPurges, purgeSiteHost, purgeUrls, retryPurges } from '../programs/cms/cache'
@@ -19,6 +21,9 @@ import {
   unpublishTranslation,
   updatePostMeta,
 } from '../programs/cms/posts'
+import { listPages, publishPageSeo, savePageSeoDraft, setPageLive } from '../programs/cms/pages'
+import { getSettings, saveSettings } from '../programs/cms/settings'
+import { discardTextDrafts, listSiteTexts, publishTexts, saveTextDrafts } from '../programs/cms/siteTexts'
 import type { Caller } from '../programs/shared'
 import { AppConfig } from '../services/AppConfig'
 import type { Auth } from '../services/Auth'
@@ -93,11 +98,29 @@ const DraftFields = Schema.Struct({
 const DRAFT_BODY_BYTES = 192 * 1024
 const PostId = { postId: Id }
 const AuthorTr = Schema.optionalKey(Schema.Struct({ bio: OptionalText(6000), jobTitle: OptionalText(1000) }))
+const Group = Schema.Literals(textGroups)
+const PageKey = Text(64)
+const TextDraft = Schema.Struct({ key: Text(200), locale: Locale, value: Schema.NullOr(Text(10_000)) })
+const GroupLocale = { group: Group, locale: Locale }
+const Settings = {
+  legalName: OptionalText(2000),
+  sameAs: Schema.Array(Text(2048)).check(Schema.isMaxLength(50)),
+  logoAssetId: Schema.NullOr(Id),
+  contactRecipient: OptionalText(2000),
+  defaultOg: Schema.Struct({
+    en: Schema.optionalKey(Schema.NullOr(Id)),
+    tr: Schema.optionalKey(Schema.NullOr(Id)),
+    de: Schema.optionalKey(Schema.NullOr(Id)),
+    es: Schema.optionalKey(Schema.NullOr(Id)),
+    fr: Schema.optionalKey(Schema.NullOr(Id)),
+  }),
+  legalController: Schema.NullOr(Schema.Struct({ name: Text(2000), address: Text(5000), email: Text(2000) })),
+}
 const PurgeIds = Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }))).check(Schema.isMinLength(1), Schema.isMaxLength(200))
 
 /**
  * The cache screen's queue and purges (6a: docs/12 §3.2 `listPurges`, `drainPurges`, `purgeUrls`, plus a site hostname
- * purge) and the posts (6c). Authors, images, texts, SEO and legal join in 6c-2–6e.
+ * purge), the posts (6c), authors and images (6c-2), site texts, page SEO and settings (6d). Legal joins in 6e.
  */
 const operations: Readonly<Record<string, Operation>> = {
   listPurges: op(false, { limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 }))) }, (input) =>
@@ -172,6 +195,22 @@ const operations: Readonly<Record<string, Operation>> = {
   assetUsage: op(false, { assetId: Id }, (input) => assetUsage(input)),
   updateAssetAlt: op(true, { assetId: Id, alt: OptionalText(2000) }, (input) => updateAssetAlt(input)),
   deleteAsset: op(true, { assetId: Id }, (input) => deleteAsset(input)),
+
+  // Site texts, pages and settings (6d).
+  listSiteTexts: op(false, { locale: Locale, group: Schema.optional(Group) }, (input) => listSiteTexts(input)),
+  saveTextDrafts: op(true, { drafts: Schema.Array(TextDraft).check(Schema.isMaxLength(TEXT_DRAFTS_MAX)) }, (input, caller) => saveTextDrafts(input, caller), 192 * 1024),
+  publishTexts: op(true, GroupLocale, (input, caller) => publishTexts(input, caller)),
+  discardTextDrafts: op(true, GroupLocale, (input) => discardTextDrafts(input)),
+  listPages: noInput(false, () => listPages()),
+  savePageSeoDraft: op(
+    true,
+    { pageKey: PageKey, locale: Locale, title: OptionalText(2000), description: OptionalText(3000), ogAssetId: Schema.NullOr(Id) },
+    (input, caller) => savePageSeoDraft(input, caller),
+  ),
+  publishPageSeo: op(true, { pageKey: PageKey, locale: Locale }, (input, caller) => publishPageSeo(input, caller)),
+  setPageLive: op(true, { pageKey: PageKey, locale: Locale, live: Schema.Boolean }, (input, caller) => setPageLive(input, caller)),
+  getSettings: noInput(false, () => getSettings()),
+  saveSettings: op(true, Settings, (input, caller) => saveSettings(input, caller)),
 }
 
 export const cmsOperationNames = Object.keys(operations)
