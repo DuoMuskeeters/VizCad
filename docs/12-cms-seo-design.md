@@ -1120,14 +1120,52 @@ Kapsam: yazarlar, görsel yükleme ve kitaplık (kapak, OG, avatar ve metin içi
 - **K6 ve tel kafes:** önceki notlardaki gibi açık.
 
 #### 6c-2 · İncelemeden açık kalanlar (PR #36 birleşti, 28 Kasım 2026)
-- **İç içe liste koruması atlatılabiliyor.** Başta BOM, yalnız `\r` satır sonu ya da `[^a]: ` dipnot önekiyle 3000 `- ` işareti ayrıştırıcıya ulaşıyor. Yerelde 1,1–1,4 sn CPU harcayıp `RangeError` veriyor; sonuç 422 ve bu yalnız admin için açık. Düzeltme: BOM'u sil, satırları `/\r\n?|\n/` ile böl, `[^etiket]:` önekini kap işareti say.
-- **Görsel silme ile kaydetme yarışıyor.** Kullanım kontrolü ve silme ayrı adımlar. Arada yapılan bir kayıt kırık görsele ya da boşalan bir FK'ye yol açabiliyor. Düzeltme: silme batch'ine kullanım koşullarının değilini `guard` olarak ekle.
+Hepsi `rewrite-6c-leftovers` PR'ında kapandı (aşağıda), yalnız `site_texts` 6d'ye kaldı.
+- ~~**İç içe liste koruması atlatılabiliyor.**~~ Kapandı.
+- ~~**Görsel silme ile kaydetme yarışıyor.**~~ Kapandı.
 - **Küçük notlar:**
-  - Yinelenen yüklemede `inUse` alanı `false` dönüyor.
-  - 1600 px ve altındaki JPEG'ler olduğu gibi yükleniyor. EXIF GPS verisi açığa çıkıyor ve EXIF dönüşü genişlik ile yüksekliği ters gösteriyor. Düzeltme: her JPEG'i istemcide yeniden kodla.
-  - `cms_assets` ekleme başka bir sebeple başarısız olursa R2'de sahipsiz nesne kalıyor.
-  - Kullanım araması büyük/küçük harfe duyarlı; `%2f` ile yazılmış bir URL'yi kaçırıyor.
-  - `site_texts` kullanım aramasına 6d'de eklenecek.
+  - ~~Yinelenen yüklemede `inUse` alanı `false` dönüyor.~~ Kapandı.
+  - ~~1600 px ve altındaki JPEG'lerde EXIF GPS açığa çıkıyor, EXIF dönüşü boyutu ters gösteriyor.~~ Kapandı (sunucuda, istemcide yeniden kodlamadan).
+  - ~~`cms_assets` ekleme başarısız olursa R2'de sahipsiz nesne kalıyor.~~ Kapandı.
+  - ~~Kullanım araması büyük/küçük harfe duyarlı; `%2f` ile yazılmış URL'yi kaçırıyor.~~ Kapandı.
+  - `site_texts` kullanım aramasına 6d'de eklenecek. **Açık.**
+
+#### 6c-2 artıkları (PR: `rewrite-6c-leftovers`, 4 Aralık 2026)
+Migration yok. 800 px varyant ve OG şablon kartı bu PR'ın dışında (büyük işler, açık).
+
+- **İşaret dizisi ön denetimi** (`cms/markdown.ts` `markerDepth`). Satırlar micromark gibi `\r\n`, `\r` ya da `\n` ile bölünür. Baştaki BOM atlanır. `[^etiket]:` dipnot öneki de kap işareti sayılır (etiket micromark'taki gibi: 1–999 karakter, boşluk ve `[` yok, `\` kaçış). Üç atlatma yolu da (BOM, yalnız `\r`, dipnot) ve karışımları artık ayrıştırmadan önce `render-limit` alıyor. Tek satırdaki `[^a] - …` (iki nokta yok) gibi dipnot olmayan metin sayılmaz.
+- **Silme yarışı.**
+  - `deleteAsset` batch'inin ilk ifadesi `guard`: kullanım koşullarının hepsinin değili (aynı `usageConditions` SQL'i). Denetimle silme arasına giren bir kayıt (taslakta görsel, kapak) silmeyi durdurur ve `AssetInUse` güncel yerlerle döner. `ON DELETE SET NULL` kapağı boşaltmaz.
+  - **Ters sıra** (silme önce, eski id'yle kayıt sonra): `saveDraft` (OG), `publishTranslation` (OG), `updatePostMeta` (kapak) ve `saveAuthor` (avatar) batch'lerine "görsel hâlâ var" guard'ı eklendi (`assetStillExists`). Önceden FK hatası 500 dönüyordu; şimdi `AssetUnavailable` (404) ve hiçbir şey yazılmaz. Guard düşünce görsel yeniden okunur: yoksa `AssetUnavailable`, varsa `ContentConflict`.
+  - **Kalan (bilerek):** markdown içindeki görsel URL'si için böyle bir denetim yok. Silinmiş görselin URL'siyle yayınlanan metin kırık görsel gösterir, bilinmeyen her URL gibi. Silme kullanımı metinde de aradığı için bu yalnız tam yarışta olur.
+  - Testler yarışı `testing/races.ts` `beforeGuardedBatch` ile kurar: diğer istek, programın guard'lı batch'inden hemen önce çalışır.
+- **Kullanım araması.** `instr(lower(sütun), lower(iğne))`. `blog/a/` altındaki anahtarlar için iğne dosya adıdır (`{ULID}.{ext}`, tekil ve kodlanacak karakteri yok): `%2f`, `%2F`, karışık kodlama ve büyük harf hepsi eşleşir. Legacy anahtarlar ham ve kodlanmış hâlleriyle, harf duyarsız aranır. Yanlış pozitif yalnız görseli tutar (temkinli yön).
+- **Sahipsiz nesne.** Ekleme `sha256` çakışması dışında bir nedenle düşerse satır id ile yeniden okunur. Satır yoksa nesne silinir. D1 hatası eklemenin olmadığını kanıtlamaz (yanıt kaybolmuş olabilir): satır varsa ya da okuma da düşerse nesne kalır. Kırık görsel hiç oluşmaz.
+- **Yinelenen yükleme** `inUse`'u liste sorgusundaki aynı alt sorgularla döner.
+- **Metadata temizliği** (`cms/imageMetadata.ts`, saf, bayt düzeyinde; görev metni sunucuda istedi, 6c-2 notundaki "istemcide yeniden kodla" yerine bu yapıldı: curl ile yüklenene de uygulanır, pikseller değişmez).
+  - **JPEG:** APP1 (EXIF, XMP), APP13 (IPTC), APP3–APP12, APP15, COM ve ICC dışı APP2 (MPF) atılır. APP0 (JFIF), APP2 `ICC_PROFILE`, APP14 (Adobe) ve bütün tablo, çerçeve ve tarama segmentleri kalır. Entropi verisi `indexOf(0xFF)` ile geçilir (FF00, RST ve dolgu atlanır). İlk EOI'den sonrası atılır: eklenmiş önizleme, Ultra HDR kazanç haritası (kendi EXIF'iyle) ve kuyruk veri. Bedeli: HDR kazanç haritası kaybolur, görsel SDR kalır.
+  - **PNG:** kritik parçalar ve görüntüye gereken yardımcı parçalar kalır (`tRNS`, `gAMA`, `cHRM`, `sRGB`, `iCCP`, `cICP`, `mDCV`, `cLLI`, `sBIT`, `bKGD`, `pHYs`, `hIST`, `sPLT`, APNG `acTL`/`fcTL`/`fdAT`). `tEXt`, `zTXt`, `iTXt`, `eXIf`, `tIME` ve bilinmeyen yardımcı parçalar (C2PA `caBX` gibi) atılır. IEND'den sonrası atılır. CRC'ler denetlenmez, yeni `eXIf` için hesaplanır.
+  - **WebP:** `VP8X`, `VP8 `, `VP8L`, `ALPH`, `ANIM`, `ANMF`, `ICCP` kalır. `EXIF`, `XMP ` ve bilinmeyen parçalar atılır. VP8X bayrakları ve RIFF boyu düzeltilir. RIFF boyundan sonrası atılır.
+  - **Yön.** EXIF yönü (1–8) okunur ve 1 değilse yalnız yönü taşıyan 26 baytlık bir TIFF olarak geri yazılır: JPEG'de APP0'dan sonra, PNG'de IHDR'den sonra, WebP'de (yalnız VP8X) sonda. 5–8 yönlerinde `cms_assets.width/height` gösterilen boyuttur (yer değiştirir), sayfadaki `width`/`height` doğru olur. Basit WebP EXIF taşıyamaz, yönü yazılmaz ve 1 sayılır.
+  - **Bozuk yapı** (sona taşan segment ya da parça, JPEG'de 0xFF ile başlamayan segment) `InvalidAsset` `structure` (422). Saklanan baytlar temizlenmiş hâldir; SHA da onların: aynı dosya yine tekilleşir. 6c-2'den önce yüklenen görsellerin SHA'sı ham bayttır, aynı dosya bir kez daha yüklenirse yeni bir kayıt olur (staging'de birkaç görsel; önemsiz).
+  - **Elle doğrulama:** Pillow ile EXIF (GPS, Make, yön 6), XMP, yorum ve ICC taşıyan progresif JPEG, PNG, kayıplı ve kayıpsız WebP üretildi. Temizlenen dosyalar Pillow ve macOS ImageIO (`sips`) ile açıldı: pikseller birebir aynı, yön 6 ve ICC duruyor, gizli metinlerin hiçbiri yok.
+- **CPU** (`node bench/cms/cpu-gate.ts`, aynı makine, ölçüm sırasında yük vardı: aynı koşuda eski 5 MB yükleme denetimi 1,68 yerine 3,40 ms çıktı). Yükleme işi (başlık + temizleme + SHA-256), parantez içinde yalnız temizleme, medyan / p95 ms:
+
+  | | 1 MB | 3 MB | 5 MB |
+  |---|---|---|---|
+  | JPEG (8 KB EXIF, FF00 ve RST'li entropi) | 1,11 / 2,17 (0,76 / 1,42) | 4,76 / 6,81 (3,67 / 8,83) | 5,59 / 8,03 (3,83 / 5,19) |
+  | PNG (64 KiB IDAT parçaları) | 0,58 / 1,10 (0,06 / 0,25) | 2,71 / 3,93 (0,33 / 2,39) | 4,72 / 6,45 (0,99 / 2,05) |
+
+  Yükün etkisi yarıya indirilirse 5 MB JPEG yaklaşık 3 ms, 10 ms sınırının altında. Yükleme yalnız admin'e açık ve seyrek. Staging adım 8'deki `cpuTime` ölçümü 5 MB'lık bir JPEG ile de tekrarlanmalı.
+- **Paket.** Yeni kod yalnız tembel `entry.cmsAdmin`'de: 590 / 134 kB gzip (6c-2: 578 / 130). Worker girişi ve istemci paketleri değişmedi (`ICC_PROFILE` yalnız o chunk'ta).
+- **Kontroller.** `pnpm check` (154 dosya, 9683 test) ve `pnpm build` yeşil.
+  - **Yeni testler:** `imageMetadata.test.ts` (10: üç biçim, yön, iki bayt sırası, CRC, bozuk yapı, idempotent, 5 MB süresi); `assets.test.ts` +4 (metadata'sız saklama ve gösterilen boyut, sahipsiz nesne ve kaybolan yanıt, harf duyarsız arama, silme yarışı) ve tekilleştirme testine `inUse`; `posts.test.ts` +1 ve `authors.test.ts` +1 (silinen görselle kayıt); `markdown.test.ts` (BOM, `\r`, dipnot ve karışımları).
+  - Markdown, görsel, yazı ve yazar testleri eski program dosyalarıyla da koşuldu: yenileri orada düşüyor, burada geçiyor (`imageMetadata` yeni modül).
+- **Staging adımları** (deploy yok bu PR'da; birleşince orkestratör):
+  1. Telefondan çekilmiş, GPS'li ve dikey bir JPEG (≤ 1600 px, istemci küçültmesin) yükle. `curl -s $S/api/blog/image/blog%2Fa%2F{id}.jpg | exiftool -` (yerelde): GPS ve Make yok, `Orientation` var. Görseller ekranında boyut dikey.
+  2. Görseli bir taslağa koy, sekmeyi kapatmadan başka sekmede silmeyi dene: `AssetInUse`.
+  3. Kapak seçili bir yazıda, başka sekmede kapağı kaldırıp görseli sil, ilk sekmede Ayrıntıları kaydet: "görsel artık yok" hatası (500 değil).
+
 ### 6a/6b staging kabulü · admin oturumlu adımlar (28 Kasım 2026, 83fde7b)
 Staging test hesabı (`staging-uploader@vizcad.test`) yalnız staging'de `role='admin'` yapıldı. Hesabın parolası yenilendi ve yalnız oturum scratchpad'inde tutuluyor.
 - **Gerçek URL temizleme:** `purgeUrls` (`/tr`) sonucu `done:1, queued:1, calls:1`. Ardından `/tr` miss döndü. 60 sn sonra `drainPurges` ile `done:1, queued:0`; kuyruk boş. Başka alan adına ait URL (`https://viz-cad.com/`) 400 `ValidationError` ile reddedildi.
