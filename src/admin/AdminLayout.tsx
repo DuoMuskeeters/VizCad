@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from '@tanstack/react-router'
-import { ArrowLeft, DatabaseZap, FileText, Image, UserRound } from 'lucide-react'
+import { ArrowLeft, DatabaseZap, FileText, Image, Languages, LayoutTemplate, Settings, UserRound } from 'lucide-react'
 import { AppShell, SidebarNav, SidebarNavItem, SidebarSection } from '#/components/ui/AppShell'
 import { Button } from '#/components/ui/Button'
 import { Logo } from '#/components/ui/Logo'
@@ -78,11 +78,20 @@ export const AdminLayout = ({ children }: { children: ReactNode }) => {
         <SidebarNavItem asChild icon={<UserRound />} current={pathname.startsWith('/admin/cms/authors')}>
           <AdminLink href={adminPaths.authors()}>{text.nav.authors}</AdminLink>
         </SidebarNavItem>
+        <SidebarNavItem asChild icon={<LayoutTemplate />} current={pathname.startsWith('/admin/cms/pages')}>
+          <AdminLink href={adminPaths.pages()}>{text.nav.pages}</AdminLink>
+        </SidebarNavItem>
+        <SidebarNavItem asChild icon={<Languages />} current={pathname.startsWith('/admin/cms/texts')}>
+          <AdminLink href={adminPaths.texts()}>{text.nav.texts}</AdminLink>
+        </SidebarNavItem>
         <SidebarNavItem asChild icon={<Image />} current={pathname.startsWith('/admin/cms/assets')}>
           <AdminLink href={adminPaths.assets()}>{text.nav.assets}</AdminLink>
         </SidebarNavItem>
         <SidebarNavItem asChild icon={<DatabaseZap />} current={pathname.startsWith('/admin/cms/cache')}>
           <AdminLink href={adminPaths.cache()}>{text.nav.cache}</AdminLink>
+        </SidebarNavItem>
+        <SidebarNavItem asChild icon={<Settings />} current={pathname.startsWith('/admin/cms/settings')}>
+          <AdminLink href={adminPaths.settings()}>{text.nav.settings}</AdminLink>
         </SidebarNavItem>
       </SidebarNav>
       <SidebarSection>
