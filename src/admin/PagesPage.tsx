@@ -214,10 +214,7 @@ export const PageDetail = ({ pageKey, locale }: { pageKey: SeoPage; locale: Loca
       </TabNav>
 
       <div className="grid max-w-180 gap-8">
-        <section aria-labelledby="live-title" className="grid gap-2">
-          <h2 id="live-title" className="sr-only">
-            {text.pages.liveTitle}
-          </h2>
+        <section aria-label={text.pages.liveTitle} className="grid gap-2">
           <SwitchRow
             label={text.pages.liveTitle}
             description={state.live ? text.pages.liveOn : text.pages.liveOff}
@@ -292,7 +289,7 @@ export const PageDetail = ({ pageKey, locale }: { pageKey: SeoPage; locale: Loca
             onRemove={() => setForm((f) => ({ ...f, ogAssetId: null }))}
           />
           <div className="flex flex-wrap gap-2">
-            <Button loading={busy === 'save'} onClick={() => void save()} {...(dirty ? {} : { disabledReason: text.texts.nothing })}>
+            <Button loading={busy === 'save'} onClick={() => void save()} {...(dirty ? {} : { disabledReason: text.texts.noChanges })}>
               {text.pages.saveDraft}
             </Button>
             <Button variant="primary" loading={busy === 'publish'} onClick={() => void publish()} {...(!dirty && !unpublished ? { disabledReason: text.pages.nothingToPublish } : offReason)}>

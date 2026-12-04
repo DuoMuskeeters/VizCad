@@ -141,7 +141,7 @@ export const SettingsPage = () => {
         title={text.settings.title}
         subtitle={text.settings.subtitle}
         actions={
-          <Button variant="primary" loading={busy} onClick={() => void save()} {...(!purgeConfigured ? { disabledReason: text.gate.purgeOff } : dirty ? {} : { disabledReason: text.texts.nothing })}>
+          <Button variant="primary" loading={busy} onClick={() => void save()} {...(!purgeConfigured ? { disabledReason: text.gate.purgeOff } : dirty ? {} : { disabledReason: text.texts.noChanges })}>
             {text.settings.save}
           </Button>
         }

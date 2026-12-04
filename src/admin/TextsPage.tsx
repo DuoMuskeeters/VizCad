@@ -181,7 +181,7 @@ export const TextsPage = ({ search }: { search: TextsSearch }) => {
             <Button variant="danger-quiet" onClick={() => setConfirmDiscard(true)} {...(draftCount === 0 ? { disabledReason: text.texts.nothing } : {})}>
               {text.texts.discard}
             </Button>
-            <Button loading={busy === 'save'} onClick={() => void save()} {...(dirty ? {} : { disabledReason: text.texts.nothing })}>
+            <Button loading={busy === 'save'} onClick={() => void save()} {...(dirty ? {} : { disabledReason: text.texts.noChanges })}>
               {text.texts.save(dirtyRows.length)}
             </Button>
             <Button
