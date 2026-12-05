@@ -51,6 +51,9 @@ export const sharedTexts = {
   'shared.footer.contact': { group: 'shared', max: 30, en: 'Contact', tr: 'İletişim' },
   'shared.footer.privacy': { group: 'shared', max: 30, en: 'Privacy', tr: 'Gizlilik' },
   'shared.footer.terms': { group: 'shared', max: 30, en: 'Terms', tr: 'Koşullar' },
+  'shared.footer.cookies': { group: 'shared', max: 30, en: 'Cookies', tr: 'Çerezler', de: 'Cookies', es: 'Cookies', fr: 'Cookies' },
+  // Links to the Turkish-only KVKK notice (/tr/legal/kvkk) from every locale.
+  'shared.footer.kvkk': { group: 'shared', max: 40, en: 'KVKK notice', tr: 'KVKK Aydınlatma Metni', de: 'KVKK-Hinweis', es: 'Aviso KVKK', fr: 'Avis KVKK' },
   // A page whose data failed to load (500): only code texts are available then.
   'shared.error.title': { group: 'shared', max: 60, en: 'Something broke', tr: 'Bir şeyler bozuldu' },
   'shared.error.body': { group: 'shared', max: 200, en: 'We could not load this page. Try again in a moment.', tr: 'Bu sayfayı yükleyemedik. Birazdan tekrar dene.' },

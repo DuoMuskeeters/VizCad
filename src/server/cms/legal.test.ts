@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LEGAL_LIMITS, legalKinds, legalLocalesOf } from '#/shared/legalTypes'
 import { fillController, hasDraftMarker, inlineText, legalToc, needsController, usesControllerPlaceholders } from './legal'
 import { LEGAL_TITLES, seedDraft } from './legalDrafts'
+import { SESSION_RETENTION_DAYS } from '../programs/sessionCleanup'
 import { renderMarkdown } from './markdown'
 
 const controller = { name: 'VizCad Teknoloji A.Ş.', address: 'Örnek Mah. 1\nİstanbul', email: 'privacy@viz-cad.com' }
@@ -80,5 +81,26 @@ describe('seed drafts (K10)', () => {
     const privacy = seedDraft('privacy', 'en').contentMd
     for (const fact of ['365 days', '90 days', '30 days in the trash', 'Cloudflare', 'Turnstile', 'Google']) expect(privacy).toContain(fact)
     expect(seedDraft('cookies', 'en').contentMd).toContain('__Secure-better-auth.session_token')
+  })
+
+  it('the decided items stay decided in both languages (minimum age 18, session retention = pruneExpiredSessions)', () => {
+    expect(SESSION_RETENTION_DAYS).toBe(30)
+    expect(seedDraft('privacy', 'en').contentMd).toContain('30 days after the session expires')
+    expect(seedDraft('privacy', 'tr').contentMd).toContain('oturum süresi dolduktan 30 gün sonra silinir')
+    expect(seedDraft('kvkk', 'tr').contentMd).toContain('oturum süresi dolduktan 30 gün sonra silinir')
+    expect(seedDraft('terms', 'en').contentMd).toContain('at least 18 years old')
+    expect(seedDraft('terms', 'tr').contentMd).toContain('En az 18 yaşında')
+    expect(seedDraft('privacy', 'en').contentMd).toContain('aged 18 or over')
+    expect(seedDraft('privacy', 'tr').contentMd).toContain('18 yaşını doldurmuş')
+    for (const locale of ['en', 'tr'] as const) {
+      expect(seedDraft('terms', locale).contentMd, locale).toContain('6502')
+      expect(seedDraft('cookies', locale).contentMd, locale).toContain('`__cf_bm`')
+      // The open items left are only the ones that wait for the operating company (Q9).
+      for (const kind of ['terms', 'privacy', 'subprocessors'] as const) {
+        const open = seedDraft(kind, locale).contentMd.match(/\[\[(?:TO DECIDE|KARAR):[^\]]*\]\]/gu) ?? []
+        for (const item of open.filter((m) => !m.includes('…'))) expect(item, `${kind}.${locale}`).toContain('Q9')
+      }
+      expect(seedDraft('cookies', locale).contentMd, locale).not.toMatch(/\[\[(?:TO DECIDE|KARAR):\s*[^…\s\]]/u)
+    }
   })
 })

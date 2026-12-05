@@ -8,13 +8,13 @@ VizCad, 3B CAD dosyalarını (örneğin STEP, IGES, STL, OBJ, PLY ve 3MF) saklam
 
 Bir dosya yüklediğinde tarayıcın bir görüntüleme kopyası (GLB model) ve küçük resim üretebilir; bunlar orijinalin yanında saklanır. Orijinal dosya her zaman yüklediğin hâliyle kalır.
 
-Özellikleri değiştirebilir, ekleyebilir ya da kaldırabiliriz. Saklanan dosyalarına erişimi önceden haber vermeden kaldırmayız (bkz. madde 9); madde 6'daki durumlar hariç. [[KARAR: madde 6'daki askıya alma kurallarıyla uyumlu hale getirilmeli]]
+Özellikleri değiştirebilir, ekleyebilir ya da kaldırabiliriz. Bir özelliğin kaldırılması saklanan dosyalarını kaldırmaz. VizCad kendi kararıyla saklanan dosyalarına erişimini yalnız iki durumda kaldırır: VizCad'i sunmayı bıraktığımızda (en az 30 gün önceden haber vererek, bkz. madde 9) ya da kurallar ihlal edildiği veya kanun gerektirdiği için madde 6 ve 9 uyarınca içeriği kaldırdığımızda veya bir hesabı askıya aldığımızda ya da kapattığımızda. İkinci durumda, kanun ya da hizmetin veya diğer kullanıcıların güvenliği izin vermiyorsa hariç, mümkünse önce haber verir ve düzeltme fırsatı tanırız. Çalışma alanı yöneticilerinin kararları (madde 3), süresi dolan ya da kapatılan paylaşım linkleri (madde 5) ve kendi sildiğin dosyalar ya da kapattığın hesap (madde 9) bundan ayrıdır.
 
 ## 2. Hesaplar
 
 - Yükleme, yorum ve workspace yönetimi için hesap gerekir. E-posta adresi ve parolayla ya da sunulduğu yerde Google ile kaydolursun. E-posta adresini doğrulaman gerekir.
 - Doğru bilgi ver ve parolanı gizli tut. Hesabın altında olanlardan sen sorumlusun. Başkasının hesabını kullandığını düşünürsen hemen bize bildir.
-- Yaşadığın yerde bu sözleşmeyi yapabilecek yaşta ve en az 16 yaşında olmalısın. [[KARAR: yaş sınırı, 16 ya da 18]]
+- En az 18 yaşında olmalı ve yaşadığın yerde bağlayıcı bir sözleşme yapabilmelisin.
 - Bir kişi, bir hesap. Hesaplar paylaşılamaz.
 
 ## 3. Workspace'ler, üyeler ve misafirler
@@ -27,7 +27,7 @@ Bir dosya yüklediğinde tarayıcın bir görüntüleme kopyası (GLB model) ve 
 ## 4. İçeriğin
 
 - Yüklediğin dosyalar, yorumlar ve diğer içerik ("içeriğin") üzerindeki bütün hakların sende kalır. Sahiplik iddia etmeyiz.
-- VizCad'i senin için çalıştırmak için gereken izni verirsin: içeriğini saklamak, görüntüleme kopyası ve küçük resim üretmek, senin ya da workspace'inin erişim verdiği kişilere göstermek ve yedeklemek. Bu izin içeriğin silinince biter; kendi süresi dolunca silinen yedek kopyalar hariç.
+- VizCad'i senin için çalıştırmak için gereken izni verirsin: içeriğini saklamak, görüntüleme kopyası ve küçük resim üretmek, senin ya da workspace'inin erişim verdiği kişilere göstermek. Bu izin içeriğin silinince biter. Veritabanı kayıtları (örneğin dosya adları ve yorumlar; dosyaların kendisi değil), [Gizlilik Politikası](/tr/legal/privacy)'nda anlatıldığı gibi silindikten sonra en çok 7 gün veritabanının kurtarma geçmişinde kalabilir; dosyalar yedeklenmez.
 - İçeriği yükleme ve paylaştığın şekilde paylaşma hakkına sahip olduğunu, içeriğin yasaları ve başkalarının haklarını (gizlilik, ihracat kontrolü, fikri mülkiyet dahil) ihlal etmediğini onaylarsın.
 - Dosyalarına, sen istemedikçe (örneğin destek için), hizmetin güvenliği gerektirmedikçe ya da kanun zorunlu kılmadıkça bakmayız.
 
@@ -47,7 +47,7 @@ Bir dosya yüklediğinde tarayıcın bir görüntüleme kopyası (GLB model) ve 
 - VizCad'i istenmeyen ileti göndermek ya da hukuki dayanak olmadan başkalarının kişisel verilerini toplamak için kullanmak;
 - yazılı anlaşmamız olmadan hizmeti yeniden satmak.
 
-Bu kurallara uymayan içeriği kaldırabilir ya da hesabı askıya alabiliriz. Mümkünse önce haber verir, düzeltme fırsatı tanırız.
+Bu kurallara uymayan içeriği kaldırabiliriz; kuralları ağır ya da tekrar tekrar ihlal eden hesabı askıya alabilir veya kapatabiliriz (madde 9). Mümkünse önce haber verir, düzeltme fırsatı tanırız; yalnız kanun, acil bir güvenlik riski ya da diğer kullanıcıların korunması gerektirdiğinde haber vermeden işlem yaparız.
 
 ## 7. Planlar ve sınırlar
 
@@ -67,7 +67,10 @@ VizCad şu an ücretsizdir. Ücretsiz planın sınırları [fiyatlandırma sayfa
 
 ## 10. Sorumluluk
 
-[[KARAR: uygulanacak hukuka ve ücretsiz hizmete uygun sorumluluk sınırlaması. Kast, ağır ihmal ve kişisel zarar için sorumluluk çoğu ülkede kaldırılamaz; tüketici işlemlerinde 6502 sayılı Kanun saklıdır.]]
+- Kasten ya da ağır ihmalle verdiğimiz zararlardan, ölüm ve bedensel zararlardan ve uygulanacak hukukun sorumluluğun sınırlanmasına ya da kaldırılmasına izin vermediği her durumda sınırsız sorumluyuz.
+- Diğer bütün durumlarda yalnız sözleşme yapılırken öngörülebilen ve VizCad gibi bir hizmet için tipik olan zararlardan sorumluyuz. Kâr kaybı, iş kaybı ya da kendi kopyalarını saklayarak (madde 8) önleyebileceğin veri kaybı gibi dolaylı zararlardan sorumlu değiliz.
+- Bu diğer durumlarda bir takvim yılındaki bütün taleplere karşı toplam sorumluluğumuz, zarara yol açan olaydan önceki 12 ayda VizCad için bize ödediğin tutar ile 100 avrodan (ya da kendi para birimindeki karşılığından) hangisi yüksekse onunla sınırlıdır.
+- Bu şartlardaki hiçbir hüküm, emredici hukuktan doğan tüketici haklarını, özellikle 6502 sayılı Tüketicinin Korunması Hakkında Kanun'u ve yaşadığın ülkenin tüketiciyi koruma hukukunu sınırlamaz.
 
 ## 11. Şartlardaki değişiklikler
 

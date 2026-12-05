@@ -38,7 +38,7 @@ const deTexts = (value: string) =>
         { key: 'pricing.free.seats', locale: 'de', value: '{count}' },
         { key: 'pricing.free.guests', locale: 'de', value: '{count}' },
         { key: 'pricing.free.trash', locale: 'de', value: '{days}' },
-        ...['shared.nav.signIn', 'shared.nav.startFree', 'shared.footer.pricing', 'shared.footer.faq', 'shared.footer.blog', 'shared.footer.contact', 'shared.footer.privacy', 'shared.footer.terms', 'shared.error.title', 'shared.error.body'].map((key) => ({ key, locale: 'de' as const, value })),
+        ...['shared.nav.signIn', 'shared.nav.startFree', 'shared.footer.pricing', 'shared.footer.faq', 'shared.footer.blog', 'shared.footer.contact', 'shared.footer.privacy', 'shared.footer.terms', 'shared.footer.cookies', 'shared.footer.kvkk', 'shared.error.title', 'shared.error.body'].map((key) => ({ key, locale: 'de' as const, value })),
       ],
     },
     admin,

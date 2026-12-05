@@ -8,13 +8,13 @@ VizCad is a web application for storing, viewing, sharing and discussing 3D CAD 
 
 When you upload a file, your browser may create a viewing copy (a GLB model) and a thumbnail, and these are stored next to the original. The original file is always kept as you uploaded it.
 
-We may change, add or remove features. We will not remove access to your stored files without notice (see section 9), except as section 6 allows. [[TO DECIDE: align with the suspension rules in section 6]]
+We may change, add or remove features. Removing a feature never removes your stored files. VizCad itself takes away your access to your stored files only in two cases: when we stop offering VizCad (with at least 30 days' notice, see section 9), or when we remove content or suspend or end an account under sections 6 and 9 because the rules were broken or the law requires it. In that second case we tell you first and give you a chance to fix it where we can, unless the law or the security of the service or other users does not allow it. Decisions by your workspace's admins (section 3), sharing links that expire or are turned off (section 5) and files you delete or an account you close yourself (section 9) are separate from this.
 
 ## 2. Accounts
 
 - You need an account to upload, comment or manage a workspace. You sign up with an email address and a password, or with Google where it is offered. You must confirm your email address.
 - Give true information and keep your password secret. You are responsible for what happens under your account. Tell us at once if you think someone else used it.
-- You must be old enough to enter into this agreement where you live, and at least 16 years old. [[TO DECIDE: minimum age, 16 or 18]]
+- You must be at least 18 years old and able to enter into a binding contract where you live.
 - One person, one account. Accounts may not be shared.
 
 ## 3. Workspaces, members and guests
@@ -27,7 +27,7 @@ We may change, add or remove features. We will not remove access to your stored 
 ## 4. Your content
 
 - You keep all rights to the files, comments and other content you upload ("your content"). We do not claim ownership.
-- You give us the permission we need to run VizCad for you: to store your content, create viewing copies and thumbnails, show it to the people you or your workspace give access to, and make backups. This permission ends when your content is deleted, except for copies in backups that expire on their own schedule.
+- You give us the permission we need to run VizCad for you: to store your content, create viewing copies and thumbnails, and show it to the people you or your workspace give access to. This permission ends when your content is deleted. Database records (for example file names and comments, not the files themselves) can stay in the database's recovery history for up to 7 days after deletion, as the [Privacy Policy](/legal/privacy) explains; files are not backed up.
 - You confirm that you have the rights to upload your content and to share it as you do, and that it does not break the law or anyone else's rights (including confidentiality, export control and intellectual property).
 - We do not look at your files except when you ask us to (for example for support), when it is needed to keep the service secure, or when the law requires it.
 
@@ -47,7 +47,7 @@ You must not:
 - use VizCad to send spam or to collect other people's personal data without a legal basis;
 - resell the service without our written agreement.
 
-We may remove content or suspend an account that breaks these rules. Where we can, we tell you first and give you a chance to fix it.
+We may remove content that breaks these rules, and suspend or end an account that breaks them seriously or repeatedly (section 9). Where we can, we tell you first and give you a chance to fix it; we act without notice only when the law, an urgent security risk or the protection of other users requires it.
 
 ## 7. Plans and limits
 
@@ -67,7 +67,10 @@ The free service is provided "as is" and "as available". We work to keep it runn
 
 ## 10. Liability
 
-[[TO DECIDE: limitation of liability, adapted to the applicable law and to the free service. Liability for intent, gross negligence and personal injury cannot be excluded in most countries.]]
+- We are liable without limit for damage we cause intentionally or through gross negligence, for death or personal injury, and wherever the applicable law does not allow liability to be limited or excluded.
+- In all other cases we are liable only for damage that was foreseeable and typical for a service like VizCad when the agreement was made. We are not liable for indirect or consequential loss, such as lost profits, lost business or lost data that keeping your own copies (section 8) would have avoided.
+- In those other cases our total liability for all claims in a calendar year is limited to the greater of the amount you paid us for VizCad in the 12 months before the event that caused the damage and 100 euros (or the same amount in your currency).
+- Nothing in these terms limits the rights you have as a consumer under mandatory law, in particular Turkish Law No. 6502 on Consumer Protection and the consumer protection law of the country where you live.
 
 ## 11. Changes to these terms
 

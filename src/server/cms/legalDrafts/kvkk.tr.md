@@ -36,13 +36,13 @@ Kişisel veriler; kayıt, giriş, dosya yükleme, paylaşım, yorum ve iletişim
 
 ## 5. Aktarım
 
-Kişisel veriler, hizmetin barındırılması ve e-posta gönderimi için veri işleyen sıfatıyla Cloudflare, Inc.'e, Google ile giriş seçilirse Google LLC'ye ve kanunen yetkili kamu kurum ve kuruluşlarına aktarılabilir. Cloudflare ve Google'ın sunucuları yurt dışında bulunabilir.
+Kişisel veriler, hizmetin barındırılması ve e-posta gönderimi için veri işleyen sıfatıyla Cloudflare, Inc.'e, Google ile giriş seçilirse Google LLC'ye ve kanunen yetkili kamu kurum ve kuruluşlarına aktarılabilir. Veritabanı ve dosya depolama Cloudflare'in Doğu Avrupa bölgesi için konum tercihiyle kurulmuştur (garanti değil, en iyi çaba); istekler ABD dahil Cloudflare'in küresel ağında, Google ile giriş ise ABD'de işlenir. Bu yurt dışı aktarımlar KVKK md. 9/4 uyarınca Kişisel Verileri Koruma Kurulu'nun yayımladığı standart sözleşmeye dayanır.
 
-[[KARAR: KVKK md. 9 kapsamında yurt dışı aktarım dayanağı (standart sözleşme ve Kurul'a bildirim ya da diğer araçlar).]]
+[[KARAR: standart sözleşmelerin işletmeci şirketçe (Q9) imzalanması ve imzadan sonra 5 iş günü içinde Kurul'a bildirilmesi.]]
 
 ## 6. Saklama süreleri
 
-Aktivite kaydı 365 gün, güvenlik kaydı 90 gün, iletişim mesajları 365 gün saklanır; çöpe atılan dosyalar 30 gün sonra kaldırılır; hesap verileri hesap var olduğu sürece tutulur. Süresi dolan veriler silinir.
+Aktivite kaydı 365 gün, güvenlik kaydı 90 gün, iletişim mesajları 365 gün saklanır; oturum kayıtları çıkışta, çıkış yapılmazsa oturum süresi dolduktan 30 gün sonra silinir; çöpe atılan dosyalar 30 gün sonra kaldırılır; hesap verileri hesap var olduğu sürece tutulur. Süresi dolan veriler silinir. Veritabanının 7 günlük kurtarma geçmişi nedeniyle silinen kayıtlar en çok 7 gün daha geri getirilebilir durumda kalır; dosyaların yedeği tutulmaz.
 
 ## 7. Hakların (KVKK md. 11)
 

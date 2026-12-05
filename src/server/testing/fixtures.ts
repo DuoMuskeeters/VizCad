@@ -115,6 +115,7 @@ export const rows = <T extends keyof typeof tables>(table: T) =>
   Db.use((db) => db.use((d) => d.select().from(tables[table]).all()))
 
 const tables = {
+  session: schema.session,
   organization: schema.organization,
   member: schema.member,
   invitation: schema.invitation,

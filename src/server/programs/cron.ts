@@ -6,6 +6,7 @@ import { purgeExpiredTrash } from './trash'
 import { expireDerivativeSessions } from './derivatives'
 import { DRAIN_MAX_CALLS, drainCachePurges } from './cachePurges'
 import { pruneContactMessages, retryContactEmails } from './contact'
+import { pruneExpiredSessions } from './sessionCleanup'
 
 /** Must match `triggers.crons` in wrangler.jsonc (top level; `env.production` overrides it with an empty list before the cutover). */
 export const HOURLY = '0 * * * *'
@@ -25,6 +26,7 @@ const job = <A, E extends { readonly _tag: string }, R>(name: string, run: Effec
  * deletion queue. Daily: purge trash past its retention (D21: 30 days; this runs as the system and queues
  * the R2 keys for the next hourly drain), then prune the access log (per workspace `Entitlements.auditRetentionDays`, 365 by default) and the security log (D21, 90 days).
  * Contact form (docs/12 §3.1): hourly, retry unsent messages (5 per run, 5 attempts each); daily, delete messages older than 365 days.
+ * Daily: delete auth sessions that expired more than 30 days ago (privacy policy, docs/12 §8).
  * Every 10 minutes: drain the edge cache purge queue, at most 3 API calls / 300 URLs (docs/12 §7.4).
  */
 export const runCron = (cron: string) =>
@@ -40,6 +42,7 @@ export const runCron = (cron: string) =>
       yield* job('pruneAccessLog', pruneAccessLog())
       yield* job('pruneSecurityLog', pruneSecurityLog(securityLogRetentionDays))
       yield* job('pruneContactMessages', pruneContactMessages())
+      yield* job('pruneExpiredSessions', pruneExpiredSessions())
     } else if (cron === PURGE) {
       yield* job('drainCachePurges', drainCachePurges({ maxCalls: DRAIN_MAX_CALLS }))
     } else {

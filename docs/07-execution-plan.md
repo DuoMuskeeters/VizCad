@@ -82,6 +82,7 @@ Sağlayıcılar (26 Kasım kararı): **Codex artık kullanılmıyor.** İşler C
 ### Dalga 6: geçiş
 - [ ] Production D1'in salt-okunur kopyasıyla migration provası, veri doğrulama scripti. **Kullanıcı onayı: `wrangler d1 export --remote`**
 - [ ] Mobil QA, Lighthouse, erişilebilirlik.
+- [ ] Yasal metinler geçişten önce yayında olmalı: footer gizlilik/şartlar/çerezler/KVKK linkleri yayımlanmamış belgede 404 verir (docs/12 §6.2). Q9 işaretleri kapanmalı, avukat okumalı. Workers Paid'e geçilirse gizlilik metnindeki D1 geçmişi 7 → 30 gün güncellenmeli. Footer yasal linkleri ziyaretçinin diline (`/tr/legal/...`) yönlenmeli.
 - [ ] `rewrite` → `main`, viz-cad.com geçişi, duyuru. **Kullanıcı onayı: tarih ve geçiş**
 
 ## Kullanıcıya sorulacaklar (yalnızca bunlar)

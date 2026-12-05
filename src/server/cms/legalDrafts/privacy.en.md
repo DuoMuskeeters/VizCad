@@ -50,7 +50,10 @@ The current list is on the [subprocessors page](/legal/subprocessors). We share 
 
 ## 5. Transfers outside your country
 
-Cloudflare runs a global network, so your data may be processed in countries other than yours, including the United States. [[TO DECIDE: transfer mechanism, e.g. EU Standard Contractual Clauses in Cloudflare's data processing addendum, and the location of D1 and R2 data; for Turkey, the transfer basis under KVKK art. 9.]]
+The database (Cloudflare D1) and file storage (Cloudflare R2) are set up with a location hint for Cloudflare's Eastern Europe region. A location hint is Cloudflare's best effort, not a guarantee of where the data stays. Cloudflare runs a global network, so requests and the data in them are handled by the Cloudflare location nearest to you and may be processed in other countries, including the United States. Sign-in with Google is processed by Google, also in the United States.
+
+- **From the EU, the EEA and the UK:** these transfers are covered by Cloudflare's data processing addendum, which includes the EU Standard Contractual Clauses (and the UK addendum to them).
+- **From Turkey:** transfers abroad rely on the standard contract published by the Personal Data Protection Board under KVKK art. 9. [[TO DECIDE: signing the KVKK standard contracts and notifying the Board within 5 business days, by the operating company (Q9).]]
 
 ## 6. How long we keep data
 
@@ -61,8 +64,9 @@ Cloudflare runs a global network, so your data may be processed in countries oth
 | Activity log | 365 days |
 | Security log (IP address, browser) | 90 days |
 | Contact messages | 365 days |
-| Sessions | until they expire or you sign out [[TO DECIDE: expired session rows (with IP and browser) are not deleted yet; add a cleanup job or state the real period]] |
-| Backups | [[TO DECIDE: backup period of D1 and R2]] |
+| Sessions (with IP address and browser) | deleted when you sign out; otherwise deleted 30 days after the session expires |
+| Database recovery history | Cloudflare D1 keeps a point-in-time recovery history of the database for 7 days, so deleted records can be restored for up to 7 days; after that they are gone |
+| Files | no backups: a file removed from storage at the end of the trash period is permanently deleted |
 
 ## 7. Your rights
 
@@ -74,11 +78,11 @@ Account deletion is not yet a button in the app: write to us and we delete your 
 
 ## 8. Security
 
-Connections are encrypted (HTTPS). Passwords are stored only as salted hashes; Google tokens and link passwords are stored encrypted or hashed. Access to files is checked on every request. Only a few administrators can reach the systems. [[TO DECIDE: staff access to the database and storage is not logged by VizCad today; implement it or drop the claim]]
+Connections are encrypted (HTTPS). Passwords are stored only as salted hashes; Google tokens and link passwords are stored encrypted or hashed. Access to files is checked on every request. Access to the database and file storage is limited to a few administrators.
 
 ## 9. Children
 
-VizCad is not meant for children under 16 and we do not knowingly collect their data. [[TO DECIDE: minimum age (16, or 18 for contract capacity in Turkey)]]
+VizCad is only for people aged 18 or over, and we do not knowingly collect data of anyone younger. If you believe a minor has created an account, write to {{controller.email}} and we delete it.
 
 ## 10. Changes
 

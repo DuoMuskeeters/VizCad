@@ -13,7 +13,16 @@ VizCad yalnız çalışması için gereken çerezleri kullanır. Reklam, izleme 
 
 Hepsi birinci taraf çerezidir, `HttpOnly`'dir (betikler okuyamaz) ve yalnız HTTPS üzerinden gönderilir.
 
-[[KARAR: Cloudflare'in alan adımızda zorunlu güvenlik çerezleri (ör. `__cf_bm` ya da `cf_clearance`) koyup koymadığını denetle ve buraya ekle.]]
+## Cloudflare'in güvenlik çerezleri
+
+VizCad'i barındıran Cloudflare, olağan kullanımda sayfalarımızda çerez koymaz. Yalnız bot koruması bir isteği denetlediğinde (örneğin bir saldırı sırasında ya da otomatik görünen bir tarayıcıda) alan adımızda şu zorunlu güvenlik çerezlerinden birini koyabilir:
+
+| Çerez | Neden | Süre |
+|---|---|---|
+| `__cf_bm` | Siteyi otomatik kötüye kullanıma karşı korumak için insanları botlardan ayırır. | 30 dakika |
+| `cf_clearance` | Tarayıcının bir Cloudflare güvenlik denetimini geçtiğini hatırlar; denetim her sayfada yeniden gösterilmez. | genellikle 30 dakika |
+
+Bu çerezler kim olduğuna dair bilgi içermez, izleme ya da reklam için kullanılmaz.
 
 ## Tarayıcında tutulanlar
 
