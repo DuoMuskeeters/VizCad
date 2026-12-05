@@ -4,7 +4,7 @@ These companies process personal data for VizCad. We tell you here before we add
 
 | Company | What they do for VizCad | Data | Where |
 |---|---|---|---|
-| Cloudflare, Inc. (USA) | Hosting of the application (Workers, Durable Objects), database (D1), file storage (R2), sending of account emails, bot protection (Turnstile), cookieless visitor statistics (Web Analytics), network and security | all data described in the [Privacy Policy](/legal/privacy) | database (D1) and file storage (R2) in Cloudflare's Eastern Europe region; requests handled on its global network, including the USA |
+| Cloudflare, Inc. (USA) | Hosting of the application (Workers, Durable Objects), database (D1), file storage (R2), sending of account emails, bot protection (Turnstile), cookieless visitor statistics (Web Analytics), network and security | all data described in the [Privacy Policy](/legal/privacy) | database (D1) and file storage (R2) set up with a location hint for Cloudflare's Eastern Europe region (best effort, not a guarantee); requests handled on its global network, including the USA |
 | Google LLC (USA) | Sign-in with Google, only for people who choose it | Google account identifier, name, email address | USA and global |
 
 **Agreements and transfers.** Cloudflare processes data under its data processing addendum, which includes the EU Standard Contractual Clauses (and the UK addendum to them). For transfers from Turkey we rely on the standard contracts of KVKK art. 9.

@@ -50,7 +50,7 @@ The current list is on the [subprocessors page](/legal/subprocessors). We share 
 
 ## 5. Transfers outside your country
 
-The database (Cloudflare D1) and file storage (Cloudflare R2) are kept in Cloudflare's Eastern Europe region. Cloudflare runs a global network, so requests and the data in them are handled by the Cloudflare location nearest to you and may be processed in other countries, including the United States. Sign-in with Google is processed by Google, also in the United States.
+The database (Cloudflare D1) and file storage (Cloudflare R2) are set up with a location hint for Cloudflare's Eastern Europe region. A location hint is Cloudflare's best effort, not a guarantee of where the data stays. Cloudflare runs a global network, so requests and the data in them are handled by the Cloudflare location nearest to you and may be processed in other countries, including the United States. Sign-in with Google is processed by Google, also in the United States.
 
 - **From the EU, the EEA and the UK:** these transfers are covered by Cloudflare's data processing addendum, which includes the EU Standard Contractual Clauses (and the UK addendum to them).
 - **From Turkey:** transfers abroad rely on the standard contract published by the Personal Data Protection Board under KVKK art. 9. [[TO DECIDE: signing the KVKK standard contracts and notifying the Board within 5 business days, by the operating company (Q9).]]

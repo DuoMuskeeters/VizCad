@@ -36,7 +36,7 @@ Kişisel veriler; kayıt, giriş, dosya yükleme, paylaşım, yorum ve iletişim
 
 ## 5. Aktarım
 
-Kişisel veriler, hizmetin barındırılması ve e-posta gönderimi için veri işleyen sıfatıyla Cloudflare, Inc.'e, Google ile giriş seçilirse Google LLC'ye ve kanunen yetkili kamu kurum ve kuruluşlarına aktarılabilir. Veritabanı ve dosya depolama Cloudflare'in Doğu Avrupa bölgesindedir; istekler ABD dahil Cloudflare'in küresel ağında, Google ile giriş ise ABD'de işlenir. Bu yurt dışı aktarımlar KVKK md. 9/4 uyarınca Kişisel Verileri Koruma Kurulu'nun yayımladığı standart sözleşmeye dayanır.
+Kişisel veriler, hizmetin barındırılması ve e-posta gönderimi için veri işleyen sıfatıyla Cloudflare, Inc.'e, Google ile giriş seçilirse Google LLC'ye ve kanunen yetkili kamu kurum ve kuruluşlarına aktarılabilir. Veritabanı ve dosya depolama Cloudflare'in Doğu Avrupa bölgesi için konum tercihiyle kurulmuştur (garanti değil, en iyi çaba); istekler ABD dahil Cloudflare'in küresel ağında, Google ile giriş ise ABD'de işlenir. Bu yurt dışı aktarımlar KVKK md. 9/4 uyarınca Kişisel Verileri Koruma Kurulu'nun yayımladığı standart sözleşmeye dayanır.
 
 [[KARAR: standart sözleşmelerin işletmeci şirketçe (Q9) imzalanması ve imzadan sonra 5 iş günü içinde Kurul'a bildirilmesi.]]
 

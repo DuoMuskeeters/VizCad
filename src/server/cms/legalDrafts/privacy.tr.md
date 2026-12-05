@@ -50,7 +50,7 @@ Güncel liste [alt işleyenler sayfasında](/tr/legal/subprocessors). Verileri y
 
 ## 5. Yurt dışına aktarım
 
-Veritabanı (Cloudflare D1) ve dosya depolama (Cloudflare R2) Cloudflare'in Doğu Avrupa bölgesinde tutulur. Cloudflare küresel bir ağ işletir; istekler ve içerdikleri veriler sana en yakın Cloudflare noktasında karşılanır ve ABD dahil başka ülkelerde işlenebilir. Google ile giriş, yine ABD'de, Google tarafından işlenir.
+Veritabanı (Cloudflare D1) ve dosya depolama (Cloudflare R2) Cloudflare'in Doğu Avrupa bölgesi için konum tercihiyle kurulmuştur. Konum tercihi Cloudflare'in en iyi çabasıdır; verinin orada kalacağının garantisi değildir. Cloudflare küresel bir ağ işletir; istekler ve içerdikleri veriler sana en yakın Cloudflare noktasında karşılanır ve ABD dahil başka ülkelerde işlenebilir. Google ile giriş, yine ABD'de, Google tarafından işlenir.
 
 - **AB, AEA ve Birleşik Krallık'tan:** bu aktarımlar, AB Standart Sözleşme Maddelerini (ve Birleşik Krallık ekini) içeren Cloudflare veri işleme ekiyle güvence altındadır.
 - **Türkiye'den:** yurt dışına aktarım, KVKK md. 9 uyarınca Kişisel Verileri Koruma Kurulu'nun yayımladığı standart sözleşmeye dayanır. [[KARAR: KVKK standart sözleşmelerinin işletmeci şirketçe (Q9) imzalanması ve 5 iş günü içinde Kurul'a bildirilmesi.]]

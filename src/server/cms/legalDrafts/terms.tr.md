@@ -8,7 +8,7 @@ VizCad, 3B CAD dosyalarını (örneğin STEP, IGES, STL, OBJ, PLY ve 3MF) saklam
 
 Bir dosya yüklediğinde tarayıcın bir görüntüleme kopyası (GLB model) ve küçük resim üretebilir; bunlar orijinalin yanında saklanır. Orijinal dosya her zaman yüklediğin hâliyle kalır.
 
-Özellikleri değiştirebilir, ekleyebilir ya da kaldırabiliriz. Bir özelliğin kaldırılması saklanan dosyalarını kaldırmaz. Saklanan dosyalarına erişimini yalnız iki durumda kaldırırız: VizCad'i sunmayı bıraktığımızda (en az 30 gün önceden haber vererek, bkz. madde 9) ya da kurallar ihlal edildiği veya kanun gerektirdiği için madde 6 ve 9 uyarınca içeriği kaldırdığımızda veya bir hesabı askıya aldığımızda ya da kapattığımızda. İkinci durumda, kanun ya da hizmetin veya diğer kullanıcıların güvenliği izin vermiyorsa hariç, mümkünse önce haber verir ve düzeltme fırsatı tanırız.
+Özellikleri değiştirebilir, ekleyebilir ya da kaldırabiliriz. Bir özelliğin kaldırılması saklanan dosyalarını kaldırmaz. VizCad kendi kararıyla saklanan dosyalarına erişimini yalnız iki durumda kaldırır: VizCad'i sunmayı bıraktığımızda (en az 30 gün önceden haber vererek, bkz. madde 9) ya da kurallar ihlal edildiği veya kanun gerektirdiği için madde 6 ve 9 uyarınca içeriği kaldırdığımızda veya bir hesabı askıya aldığımızda ya da kapattığımızda. İkinci durumda, kanun ya da hizmetin veya diğer kullanıcıların güvenliği izin vermiyorsa hariç, mümkünse önce haber verir ve düzeltme fırsatı tanırız. Çalışma alanı yöneticilerinin kararları (madde 3), süresi dolan ya da kapatılan paylaşım linkleri (madde 5) ve kendi sildiğin dosyalar ya da kapattığın hesap (madde 9) bundan ayrıdır.
 
 ## 2. Hesaplar
 
@@ -47,7 +47,7 @@ Bir dosya yüklediğinde tarayıcın bir görüntüleme kopyası (GLB model) ve 
 - VizCad'i istenmeyen ileti göndermek ya da hukuki dayanak olmadan başkalarının kişisel verilerini toplamak için kullanmak;
 - yazılı anlaşmamız olmadan hizmeti yeniden satmak.
 
-Bu kurallara uymayan içeriği kaldırabilir ya da hesabı askıya alabiliriz. Mümkünse önce haber verir, düzeltme fırsatı tanırız; yalnız kanun, acil bir güvenlik riski ya da diğer kullanıcıların korunması gerektirdiğinde haber vermeden işlem yaparız.
+Bu kurallara uymayan içeriği kaldırabiliriz; kuralları ağır ya da tekrar tekrar ihlal eden hesabı askıya alabilir veya kapatabiliriz (madde 9). Mümkünse önce haber verir, düzeltme fırsatı tanırız; yalnız kanun, acil bir güvenlik riski ya da diğer kullanıcıların korunması gerektirdiğinde haber vermeden işlem yaparız.
 
 ## 7. Planlar ve sınırlar
 

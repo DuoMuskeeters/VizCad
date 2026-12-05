@@ -8,7 +8,7 @@ VizCad is a web application for storing, viewing, sharing and discussing 3D CAD 
 
 When you upload a file, your browser may create a viewing copy (a GLB model) and a thumbnail, and these are stored next to the original. The original file is always kept as you uploaded it.
 
-We may change, add or remove features. Removing a feature never removes your stored files. We take away your access to your stored files only in two cases: when we stop offering VizCad (with at least 30 days' notice, see section 9), or when we remove content or suspend or end an account under sections 6 and 9 because the rules were broken or the law requires it. In that second case we tell you first and give you a chance to fix it where we can, unless the law or the security of the service or other users does not allow it.
+We may change, add or remove features. Removing a feature never removes your stored files. VizCad itself takes away your access to your stored files only in two cases: when we stop offering VizCad (with at least 30 days' notice, see section 9), or when we remove content or suspend or end an account under sections 6 and 9 because the rules were broken or the law requires it. In that second case we tell you first and give you a chance to fix it where we can, unless the law or the security of the service or other users does not allow it. Decisions by your workspace's admins (section 3), sharing links that expire or are turned off (section 5) and files you delete or an account you close yourself (section 9) are separate from this.
 
 ## 2. Accounts
 
@@ -47,7 +47,7 @@ You must not:
 - use VizCad to send spam or to collect other people's personal data without a legal basis;
 - resell the service without our written agreement.
 
-We may remove content or suspend an account that breaks these rules. Where we can, we tell you first and give you a chance to fix it; we act without notice only when the law, an urgent security risk or the protection of other users requires it.
+We may remove content that breaks these rules, and suspend or end an account that breaks them seriously or repeatedly (section 9). Where we can, we tell you first and give you a chance to fix it; we act without notice only when the law, an urgent security risk or the protection of other users requires it.
 
 ## 7. Plans and limits
 
