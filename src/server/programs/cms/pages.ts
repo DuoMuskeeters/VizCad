@@ -154,7 +154,7 @@ export const publishPageSeo = Effect.fn('publishPageSeo')(function* (input: { re
       .update(ps)
       .set({ title: sql`${ps.draftTitle}`, description: sql`${ps.draftDescription}`, ogAssetId: sql`${ps.draftOgAssetId}`, publishedAt: at, updatedAt: at, updatedByUserId: caller.userId })
       .where(and(eq(ps.pageKey, pageKey), eq(ps.locale, input.locale))),
-    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'page', now: nowS }),
+    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'page', now: nowS, subject: `${pageKey} · ${input.locale}` }),
   ])
   return { purgeTargets: targets.urls.length, purge: yield* purgeAfter(targets.urls.length) } satisfies PageChanged
 })
@@ -190,7 +190,7 @@ export const setPageLive = Effect.fn('setPageLive')(function* (input: { readonly
   const set = { live: input.live, updatedAt: at, updatedByUserId: caller.userId }
   yield* runBatch((d) => [
     d.insert(ps).values({ pageKey, locale: input.locale, ...set, publishedAt: at }).onConflictDoUpdate({ target: [ps.pageKey, ps.locale], set: { ...set, publishedAt: at } }),
-    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'page-live', now: nowS }),
+    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'page-live', now: nowS, subject: `${pageKey} · ${input.locale} · ${input.live ? 'on' : 'off'}` }),
   ])
   return { purgeTargets: targets.urls.length, purge: yield* purgeAfter(targets.urls.length) } satisfies PageChanged
 })

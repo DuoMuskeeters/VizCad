@@ -11,7 +11,7 @@ import { InlineAlert } from '#/components/ui/Notice'
 import { PageHeader } from '#/components/ui/PageHeader'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
-import type { PurgeSummary } from '#/shared/cmsTypes'
+import type { PurgeLogEntry, PurgeLogStatus, PurgeSummary } from '#/shared/cmsTypes'
 import { useAdminInfo } from './AdminLayout'
 import { cmsCall, type CmsFailure } from './api'
 import { failureText } from './failures'
@@ -33,7 +33,11 @@ interface Queue {
   readonly total: number
   readonly failed: number
   readonly rows: ReadonlyArray<PurgeRow>
+  /** The last 50 changes and what became of their purges. */
+  readonly history: ReadonlyArray<PurgeLogEntry>
 }
+
+const STATUS_TONE: Record<PurgeLogStatus, 'neutral' | 'accent' | 'warn'> = { done: 'accent', pending: 'neutral', failed: 'warn', partial: 'warn' }
 
 type Load = { readonly status: 'loading' } | { readonly status: 'error'; readonly failure: CmsFailure } | { readonly status: 'ready'; readonly queue: Queue }
 
@@ -41,7 +45,8 @@ const time = (seconds: number, locale: string) => new Date(seconds * 1000).toLoc
 
 /**
  * `/admin/cms/cache` (docs/12 §9 "Önbellek", §7.4): the purge queue with its failures, a drain, retry or clear for rows
- * out of retries, a manual URL purge (site pages only) and a host purge. Every action goes through `/api/cms`.
+ * out of retries, the last 50 changes with their purge outcome, a manual URL purge (site pages only) and a host purge.
+ * Every action goes through `/api/cms`.
  */
 export const CachePage = () => {
   const { text, locale } = useAdminText()
@@ -170,6 +175,39 @@ export const CachePage = () => {
               ))}
             </ul>
           </>
+        )}
+      </section>
+
+      <section aria-labelledby="history-title" className="mt-8 grid gap-3">
+        <div className="grid gap-1">
+          <h2 id="history-title" className="text-lg font-heading text-text">
+            {text.cache.history}
+          </h2>
+          <p className="text-md text-text-2">{text.cache.historyHint}</p>
+        </div>
+        {queue.history.length === 0 ? (
+          <p className="text-md text-text-2">{text.cache.emptyHistory}</p>
+        ) : (
+          <ul className="grid gap-2">
+            {queue.history.map((entry) => (
+              <li key={entry.id} className="grid gap-1 rounded-md border border-line p-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                  <span className="min-w-0 font-medium text-text [overflow-wrap:anywhere]">{entry.subject ?? text.cache.reasons[entry.reason] ?? entry.reason}</span>
+                  <Badge tone={STATUS_TONE[entry.status]}>{text.cache.statuses[entry.status]}</Badge>
+                </div>
+                <span className="font-mono text-sm text-text-2 [overflow-wrap:anywhere]">{entry.sample}</span>
+                <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-text-2">
+                  <span>{time(entry.createdAt, locale)}</span>
+                  <span>{text.cache.reasons[entry.reason] ?? entry.reason}</span>
+                  <span>{text.cache.targets(entry.targets)}</span>
+                  <span>{text.cache.counts(entry.purged, entry.pending, entry.failed, entry.dropped)}</span>
+                  {entry.lastError === null ? null : (
+                    <span className="[overflow-wrap:anywhere]">{`${text.cache.colError}: ${entry.lastError}`}</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

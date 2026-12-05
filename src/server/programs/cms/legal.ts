@@ -254,7 +254,7 @@ export const publishLegal = Effect.fn('publishLegal')(function* (input: { readon
       .update(ld)
       .set({ contentMd: text.contentMd, contentHtml: rendered.html, publishedAt: fromUnixSeconds(nowS) })
       .where(and(eq(ld.id, row.id), isNull(ld.publishedAt))),
-    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'legal', now: nowS }),
+    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'legal', now: nowS, subject: `${row.kind} · ${row.locale} · v${row.version}` }),
   ]).pipe(
     Effect.catchTag('WriteConflict', () =>
       loadDraft(row.id).pipe(Effect.andThen(Effect.fail(new ContentConflict()))),

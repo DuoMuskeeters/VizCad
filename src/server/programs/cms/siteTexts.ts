@@ -198,7 +198,7 @@ export const publishTexts = Effect.fn('publishTexts')(function* (input: { readon
     ...(plain.length === 0 ? [] : [d.delete(st).where(and(here, inArray(st.key, plain), eq(st.draftValue, '')))]),
     ...(plain.length === 0 ? [] : [d.update(st).set(set).where(and(here, inArray(st.key, plain), ne(st.draftValue, '')))]),
     ...(hideable.length === 0 ? [] : [d.update(st).set(set).where(and(here, inArray(st.key, hideable)))]),
-    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'texts', now: nowS }),
+    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'texts', now: nowS, subject: `${input.group} · ${input.locale}` }),
   ])
   return { published: known.length, purgeTargets: targets.urls.length, host: targets.host, purge: yield* purgeAfter(targets.urls.length, targets.host) } satisfies TextsPublished
 })

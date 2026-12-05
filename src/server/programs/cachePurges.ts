@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, lt, lte } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, lt, lte, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import type { PurgeTargets } from '../cms/affectedUrls'
 import * as schema from '../db/schema'
@@ -22,30 +22,94 @@ export const DRAIN_MAX_CALLS = 3
 /** D1 binds at most 100 parameters per statement. */
 export const D1_MAX_PARAMS = 100
 /**
- * Drizzle binds 6 parameters per queue row: kind, target, reason, createdAt, notBefore and the `attempts` default
- * (id and lastError go in as SQL `null`). 16 rows bind 96. A test checks the largest chunk against `D1_MAX_PARAMS`.
+ * Drizzle binds 7 parameters per queue row: kind, target, reason, createdAt, notBefore, the `attempts` default and a
+ * reused `logId` (id and lastError go in as SQL `null`; a new log's id is a subquery). 14 rows bind 98. A test checks
+ * the largest chunk against `D1_MAX_PARAMS`.
  */
-export const INSERT_ROWS_PER_STATEMENT = 16
+export const INSERT_ROWS_PER_STATEMENT = 14
 const IDS_PER_STATEMENT = 90
+/** `cache_purge_log` keeps this many newest entries (the screen shows 50); older ones go when a new one is added. */
+export const PURGE_LOG_KEEP = 200
+const SUBJECT_MAX = 200
+const SAMPLE_MAX = 2048
 
 const chunk = <A>(items: ReadonlyArray<A>, size: number): Array<ReadonlyArray<A>> =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size))
+
+const cut = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value)
+
+/**
+ * The newest log entry's id, read when the statement runs. A D1 batch runs its statements in order as one
+ * transaction, so right after our own insert this is our entry, whatever else is writing.
+ */
+const newestLogId = sql<number>`(SELECT max("id") FROM "cache_purge_log")`
 
 /**
  * Batch statements that queue a purge (docs/12 §7.4 step 1): one row per URL, one `host` row for a hostname purge, each
  * twice (now and `now + 60 s`). Written in the same `db.batch` as the content change, so D1 is the source of truth
  * and a failed purge stays visible. A target already queued for the same moment is kept as it is.
+ *
+ * The change also gets a `cache_purge_log` entry (the cache screen's history) that the rows point to, and the log is
+ * pruned to `PURGE_LOG_KEEP` entries. A retry passes the entry it continues (`logId`) instead of starting a new one.
+ * No targets: no statements at all.
  */
-export const enqueuePurges = (d: Database, input: { readonly targets: PurgeTargets; readonly hostname: string; readonly reason: string; readonly now: number }) => {
+export const enqueuePurges = (
+  d: Database,
+  input: {
+    readonly targets: PurgeTargets
+    readonly hostname: string
+    readonly reason: string
+    readonly now: number
+    /** What changed, for the history (post title, page and locale). */
+    readonly subject?: string | null
+    /** Continue this log entry instead of adding one (retry). `null`: rows without an entry. */
+    readonly logId?: number | null
+  },
+) => {
   const createdAt = fromUnixSeconds(input.now)
   const targets: ReadonlyArray<{ kind: 'url' | 'host'; target: string }> = [
     ...input.targets.urls.map((target) => ({ kind: 'url' as const, target })),
     ...(input.targets.host ? [{ kind: 'host' as const, target: input.hostname }] : []),
   ]
+  const first = targets[0]
+  if (first === undefined) return []
+  const logId = input.logId === undefined ? newestLogId : input.logId
   const rows = [input.now, input.now + LATE_PURGE_SECONDS].flatMap((at) =>
-    targets.map((t) => ({ ...t, reason: input.reason, createdAt, notBefore: fromUnixSeconds(at) })),
+    targets.map((t) => ({ ...t, reason: input.reason, createdAt, notBefore: fromUnixSeconds(at), logId })),
   )
-  return chunk(rows, INSERT_ROWS_PER_STATEMENT).map((values) => d.insert(schema.cachePurges).values([...values]).onConflictDoNothing())
+  const log =
+    input.logId === undefined
+      ? [
+          d.insert(schema.cachePurgeLog).values({
+            reason: input.reason.slice(0, 40),
+            subject: input.subject ? cut(input.subject, SUBJECT_MAX) : null,
+            sample: cut(first.kind === 'host' ? `host: ${first.target}` : first.target, SAMPLE_MAX),
+            targets: targets.length,
+            host: input.targets.host,
+            createdAt,
+          }),
+          d.delete(schema.cachePurgeLog).where(sql`${schema.cachePurgeLog.id} <= ${newestLogId} - ${PURGE_LOG_KEEP}`),
+        ]
+      : []
+  return [
+    ...log,
+    ...chunk(rows, INSERT_ROWS_PER_STATEMENT).map((values) => d.insert(schema.cachePurges).values([...values]).onConflictDoNothing()),
+  ]
+}
+
+/**
+ * Batch statements that add to log entries' counters: `ids` maps a queue row's `logId` to how many of its rows were
+ * purged (or dropped). Entries with the same count share one statement.
+ */
+export const countIntoLog = (d: Database, column: 'purged' | 'dropped', rows: ReadonlyArray<{ readonly logId: number | null }>) => {
+  const perLog = new Map<number, number>()
+  for (const row of rows) if (row.logId !== null) perLog.set(row.logId, (perLog.get(row.logId) ?? 0) + 1)
+  const byCount = new Map<number, Array<number>>()
+  for (const [logId, n] of perLog) byCount.set(n, [...(byCount.get(n) ?? []), logId])
+  const l = schema.cachePurgeLog
+  return [...byCount].flatMap(([n, ids]) =>
+    chunk(ids, IDS_PER_STATEMENT).map((part) => d.update(l).set({ [column]: sql`${l[column]} + ${n}` }).where(inArray(l.id, [...part]))),
+  )
 }
 
 export interface DrainSummary {
@@ -87,13 +151,15 @@ export const drainCachePurges = Effect.fn('drainCachePurges')(function* (options
   }
 
   const maxCalls = Math.max(1, options.maxCalls ?? DRAIN_MAX_CALLS)
+  /** Queue row id → its log entry, for every row this run read (the history's counters). */
+  const logOf = new Map<number, number | null>()
   const due = (kind: 'url' | 'host', limit: number) =>
     db.use((d) =>
       d.select().from(schema.cachePurges)
         .where(and(lte(schema.cachePurges.notBefore, fromUnixSeconds(now)), lt(schema.cachePurges.attempts, MAX_ATTEMPTS), eq(schema.cachePurges.kind, kind)))
         .orderBy(asc(schema.cachePurges.notBefore), asc(schema.cachePurges.id))
         .limit(limit),
-    )
+    ).pipe(Effect.tap((rows) => Effect.sync(() => rows.forEach((r) => logOf.set(r.id, r.logId)))))
 
   const succeeded: Array<number> = []
   /**
@@ -152,7 +218,7 @@ export const drainCachePurges = Effect.fn('drainCachePurges')(function* (options
   )
   const atRetry = yield* Effect.forEach(chunk(failedTargets.map((f) => f.target), IDS_PER_STATEMENT), (targets) =>
     db.use((d) =>
-      d.select({ id: schema.cachePurges.id, kind: schema.cachePurges.kind, target: schema.cachePurges.target, attempts: schema.cachePurges.attempts })
+      d.select({ id: schema.cachePurges.id, kind: schema.cachePurges.kind, target: schema.cachePurges.target, attempts: schema.cachePurges.attempts, logId: schema.cachePurges.logId })
         .from(schema.cachePurges)
         .where(and(eq(schema.cachePurges.notBefore, retryAt), inArray(schema.cachePurges.target, [...targets]))),
     ),
@@ -167,19 +233,43 @@ export const drainCachePurges = Effect.fn('drainCachePurges')(function* (options
     entry.ids.push(id)
     updates.set(key, entry)
   }
+  /** Rows folded into another change's surviving row: their own change counts them as dropped, or it would read "purged". */
+  const merged: Array<{ logId: number | null }> = []
+  const foldInto = (ids: ReadonlyArray<number>, survivorLog: number | null) => {
+    for (const id of ids) {
+      const logId = logOf.get(id) ?? null
+      if (logId !== null && logId !== survivorLog) merged.push({ logId })
+    }
+  }
   for (const f of failedTargets) {
     const survivor = atRetry.get(`${f.kind} ${f.target}`)
     const [first, ...rest] = f.ids
     if (survivor !== undefined) {
-      deletes.push(...f.ids.filter((id) => id !== survivor.id))
+      const gone = f.ids.filter((id) => id !== survivor.id)
+      deletes.push(...gone)
+      foldInto(gone, survivor.logId)
       update(Math.max(survivor.attempts, f.attempts), f.reason, false, survivor.id)
     } else if (first !== undefined) {
       deletes.push(...rest)
+      foldInto(rest, logOf.get(first) ?? null)
       update(f.attempts, f.reason, true, first)
     }
   }
 
+  // The history counts what happened to each change's rows; a failure leaves its reason on the entry.
+  const purgedRows = [...new Set(succeeded)].map((id) => ({ logId: logOf.get(id) ?? null }))
+  const errorLogs = new Map<string, Set<number>>()
+  for (const { rows, reason } of failures) {
+    const key = reason.slice(0, 200)
+    for (const row of rows) if (row.logId !== null) errorLogs.set(key, (errorLogs.get(key) ?? new Set()).add(row.logId))
+  }
+
   yield* runBatch((d) => [
+    ...countIntoLog(d, 'purged', purgedRows),
+    ...countIntoLog(d, 'dropped', [...dropped, ...merged]),
+    ...[...errorLogs].flatMap(([reason, ids]) =>
+      chunk([...ids], IDS_PER_STATEMENT).map((part) => d.update(schema.cachePurgeLog).set({ lastError: reason }).where(inArray(schema.cachePurgeLog.id, [...part]))),
+    ),
     ...chunk(deletes, IDS_PER_STATEMENT).map((ids) => d.delete(schema.cachePurges).where(inArray(schema.cachePurges.id, [...ids]))),
     ...[...updates.values()].flatMap(({ attempts, reason, move, ids }) =>
       chunk(ids, IDS_PER_STATEMENT).map((part) =>

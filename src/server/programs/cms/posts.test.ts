@@ -162,6 +162,24 @@ describe('publishTranslation', () => {
       assert.strictEqual(admin.locales.en.revision, T0, 'without a draft the lock is the live row’s updatedAt')
     })))
 
+  it.effect('an image with an 800 px copy is published with its size, srcset and sizes (read from cms_assets, nothing decoded)', () =>
+    run(Effect.gen(function* () {
+      const key = 'blog/a/01JABCDEFGHJKMNPQRSTVWXYZ0.webp'
+      const db = yield* Db
+      yield* db.use((d) =>
+        d.insert(schema.cmsAssets).values({
+          id: '01JABCDEFGHJKMNPQRSTVWXYZ0', r2Key: key, mime: 'image/webp', bytes: 10, width: 1600, height: 900, sha256: 'x',
+          variants: { '800': 'blog/a/01JABCDEFGHJKMNPQRSTVWXYZ0-800.webp' }, alt: null, createdAt: fromUnixSeconds(T0), createdByUserId: 'ada',
+        }),
+      )
+      yield* published({ contentMd: `![Gear](/api/blog/image/${encodeURIComponent(key)})` })
+      const [translation] = yield* rows('postTranslations')
+      const html = translation?.contentHtml ?? ''
+      assert.include(html, 'width="1600" height="900"')
+      assert.include(html, 'srcset="/api/blog/image/blog%2Fa%2F01JABCDEFGHJKMNPQRSTVWXYZ0-800.webp 800w, /api/blog/image/blog%2Fa%2F01JABCDEFGHJKMNPQRSTVWXYZ0.webp 1600w"')
+      assert.include(html, 'sizes="(min-width: 48rem) 44rem, 100vw"')
+    })))
+
   it.effect('the en publish mirrors the legacy posts columns in the same batch; a legacy reader sees the post', () =>
     run(Effect.gen(function* () {
       const { postId } = yield* published({ keywords: ['cad', 'step'], metaTitle: 'Meta', contentMd: 'Body with ![img](/api/blog/image/blog%2Fa%2Fx.webp).' })

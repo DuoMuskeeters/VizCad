@@ -111,6 +111,8 @@ Migration `0016_cms` (5b `0015_viewer`'ı alıyor; numara birleştirme sırasın
 
 **`cache_purges`** (temizleme kuyruğu, `storage_deletions` kalıbı): `id` PK, `kind` (`url` \| `host`), `target` (URL ya da hostname), `reason`, `createdAt`, `notBefore`, `attempts`, `lastError?`. `UNIQUE (kind, target, notBefore)`, ekleme `ON CONFLICT DO NOTHING`. İndeks `(notBefore)`. Aynı hedef hem hemen hem 60 s sonra temizlensin diye iki satır taşıyabilir (§7.4).
 
+**`cache_purge_log`** (0019, 6c-3): `id` PK, `reason`, `subject?` (≤ 200, ör. yazı başlığı · dil), `sample` (ilk hedef), `targets`, `host`, `createdAt`, `purged`, `dropped`, `lastError?`. Kuyruk satırı yeni `cache_purges.logId` ile kendi değişikliğine bağlıdır (FK yok, indeks var). Önbellek ekranının "son 50 değişiklik" listesi; ekleyen ifade en yeni 200 kaydı bırakıp gerisini siler (§9, 6c-3 notları).
+
 **`contact_messages`**: `id`, `name` (≤ 80), `email`, `company?` (≤ 120), `message` (≤ 4000), `locale`, `createdAt`, `emailedAt?`, `emailAttempts INTEGER NOT NULL DEFAULT 0`. IP ve tarayıcı bilgisi yok (hız sınırı DO'da tutulur). 365 günde silinir (günlük cron).
 
 **`site_settings`**: `key` PK, `value` (JSON), `updatedAt`, `updatedByUserId`. Anahtarlar kodda tipli: `organization.legalName`, `organization.sameAs` (URL dizisi), `organization.logoAssetId`, `contact.recipient`, `defaultOg.{locale}`, `legal.controller` (veri sorumlusu adı, adresi, iletişim). Değerler `Schema` ile çözülür.
@@ -397,7 +399,7 @@ istek → src/server.ts fetch
 
 ### 7.3 Görsel yükleme akışı
 
-Editörde dosya seçilir ya da yapıştırılır → istemci `createImageBitmap` ile okur, en uzun kenar 1600 px'e küçültür, WebP'ye çevirir (Safari'de desteklenmiyorsa JPEG), ayrıca 800 px varyantı üretir → iki `POST /api/cms/assets` → editöre `![alt](/api/blog/image/blog%2Fa%2F{id}.webp)` eklenir (`encodeURIComponent(r2Key)`, legacy biçimi). Alt metin zorunlu alan olarak sorulur.
+Editörde dosya seçilir ya da yapıştırılır → istemci `createImageBitmap` ile okur, en uzun kenar 1600 px'e küçültür, WebP'ye çevirir (Safari'de desteklenmiyorsa JPEG), ayrıca 800 px varyantı üretir → iki `POST /api/cms/assets` (ikincisi `?variant=800&of={id}`; 6c-3'te yapıldı) → editöre `![alt](/api/blog/image/blog%2Fa%2F{id}.webp)` eklenir (`encodeURIComponent(r2Key)`, legacy biçimi). Alt metin zorunlu alan olarak sorulur.
 
 ### 7.4 Temizleme
 
@@ -1033,7 +1035,7 @@ Kapsam: yazarlar, görsel yükleme ve kitaplık (kapak, OG, avatar ve metin içi
 
   Metinlerde ham ve kodlanmış anahtar, varyantlar dahil, `instr` ile aranır (LIKE değil: legacy anahtarlarda `_` olabilir). Kullanımdaki görsel `AssetInUse` (409, yer kodlarıyla). Listede `inUse` tek sorguda ilişkili alt sorgularla hesaplanır.
 - **Silme sırası:** önce satır, sonra R2 nesneleri. R2 hatası `blog/` altında sahipsiz bir nesne bırakır, kırık görsel bırakmaz.
-- **Varyant (800 px) üretilmedi:** açık olarak duruyor. Kullanım denetimi ve silme varyantları zaten tanır.
+- ~~**Varyant (800 px) üretilmedi.**~~ 6c-3'te yapıldı (aşağıda).
 
 **Önbellek** (`programs/cms/cache.ts`).
 - `retryPurges(ids)`: yalnız `attempts ≥ MAX_ATTEMPTS` satırları alır. Hedefler taze olarak yeniden kuyruğa girer (şimdi ve +60 s) ve yayın bütçesiyle boşaltılır.
@@ -1063,7 +1065,7 @@ Kapsam: yazarlar, görsel yükleme ve kitaplık (kapak, OG, avatar ve metin içi
 - **`AssetPicker`:** kapak ve OG seçici (SEO sekmesi, sosyal kart önizlemesi seçilen OG'yi gösterir), avatar ve metin içi görsel. Metin içi görselde alt metin zorunlu; araç çubuğundaki görsel düğmesi imlece `![alt](url)` ekler.
 - `getPostAdmin` artık OG görsellerinin URL'lerini (`images`) döner.
 - **Önbellek ekranı:** kuyruk (hedef, durum, deneme, zamanı, son hata), şimdi boşalt, başarısız satırları seç / yeniden dene / kaldır, URL listesiyle temizleme (yalnız kendi hostumuzun önbellekli sayfaları) ve onaylı host temizliği.
-- **Yapılmadı:** "son 50 yayının temizleme sonucu" listesi (kalıcı kayıt gerektiriyor) ve OG şablon kartı. İkisi de açık.
+- ~~**Yapılmadı:** "son 50 yayının temizleme sonucu" listesi ve OG şablon kartı.~~ İkisi de 6c-3'te yapıldı (aşağıda).
 
 **Paket boyutları** (`vite build`; Worker girişi `dist/server/index.js` + statik içe aktarım kapanışı; pazarlama ilk JS'i manifestteki kök, `{-$locale}` ve sayfa preload'ları; gzip -9).
 
@@ -1126,8 +1128,8 @@ Kapsam: yazarlar, görsel yükleme ve kitaplık (kapak, OG, avatar ve metin içi
 9. **Admin olmayan hesap.** `POST /api/cms/assets` 403, oturumsuz 401.
 
 **Açık.**
-- **Varyant:** 800 px varyant üretimi ve `srcset` yok. Çevirici ve kullanım denetimi varyantları zaten tanır.
-- **OG ve temizleme listesi:** OG şablon kartı ve son 50 yayının temizleme sonucu listesi yapılmadı.
+- ~~**Varyant:** 800 px varyant üretimi ve `srcset` yok.~~ 6c-3'te kapandı.
+- ~~**OG ve temizleme listesi:** OG şablon kartı ve son 50 yayının temizleme sonucu listesi yapılmadı.~~ 6c-3'te kapandı.
 - **GIF/AVIF:** görev gereği kapalı, şemanın CHECK'i hâlâ izin veriyor. İstenirse `imageInfo`'ya eklenir.
 - **Dil izi:** `en` dışı dilde yayından kaldır, sonra yeni slug'la yeniden yayınla akışında eski URL izi yok. Bugün D9 yüzünden ulaşılamıyor.
 - **Ortak chunk:** admin'e yeni ortak bileşen ya da ikon eklemek pazarlama chunk'larını yeniden bölebiliyor (yukarıda). Ölçüm her PR'da tekrarlanmalı.
@@ -1145,7 +1147,7 @@ Hepsi `rewrite-6c-leftovers` PR'ında kapandı (aşağıda), yalnız `site_texts
   - `site_texts` kullanım aramasına 6d'de eklenecek. **Açık.**
 
 #### 6c-2 artıkları (PR: `rewrite-6c-leftovers`, 4 Aralık 2026)
-Migration yok. 800 px varyant ve OG şablon kartı bu PR'ın dışında (büyük işler, açık).
+Migration yok. 800 px varyant ve OG şablon kartı bu PR'ın dışındaydı; 6c-3'te kapandı (aşağıda).
 
 - **İşaret dizisi ön denetimi** (`cms/markdown.ts` `markerDepth`). Satırlar micromark gibi `\r\n`, `\r` ya da `\n` ile bölünür. Baştaki BOM atlanır. `[^etiket]:` dipnot öneki de kap işareti sayılır (etiket micromark'taki gibi: 1–999 karakter, boşluk ve `[` yok, `\` kaçış). Üç atlatma yolu da (BOM, yalnız `\r`, dipnot) ve karışımları artık ayrıştırmadan önce `render-limit` alıyor. Tek satırdaki `[^a] - …` (iki nokta yok) gibi dipnot olmayan metin sayılmaz.
 - **Silme yarışı.**
@@ -1348,3 +1350,67 @@ Kapsam: yasal belgelerin sürümlü taslak/yayın akışı, genel `/legal/{belge
   4. Yeni hesap aç → `legal_acceptances`'ta bir `terms` satırı (sürüm, dil). Google ile kayıtta da.
   5. İkinci sürüm → `/legal/terms` v2, sürüm geçmişinde v1 bağlantısı, `/legal/terms/v/1` `noindex`; v1'i düzenleme denemesi 409.
   6. Sahte `legal.controller` ile `privacy` yayınla (§10 6e satırı), sayfayı ve sürüm geçmişini sına, ayarı sonra sil.
+
+### 6c-3 · 800 px varyant, OG şablon kartı, temizleme geçmişi (PR: `rewrite-6c-3-variants-og`, 5 Aralık 2026)
+Migration `0019_cache_purge_log` (yalnız rewrite tabloları; legacy'ye dokunmaz). 6c-2'den açık kalan üç iş kapandı.
+
+**800 px varyant** (§7.3).
+- **İstemci** (`admin/imagePrep.ts`, `AssetsPage`'ten taşındı). Görsel 800 px'ten genişse aynı bitmap'ten tam 800 px genişliğinde, aynı oranda bir kopya çizilir (WebP, kodlayıcı yoksa JPEG). Yükleme sırası: önce görsel, sonra `POST /api/cms/assets?variant=800&of={id}`. Kopya yalnız sunucudaki görselin kopyası yoksa ve genişliği 800'ü aşıyorsa gönderilir (yinelenen yüklemede eksik kopya tamamlanır). Kopya başarısızsa görsel yine yüklenmiş olur; bildirim "800 px kopya yüklenemedi" der (`srcset` olmaz).
+- **Sunucu** (`programs/cms/assets.ts` `uploadVariant`). Görsel yüklemesiyle aynı denetimler: sihirli baytlar, başlıktan boyut, metadata temizliği, 5 MB. Sonra kopya görsele karşı denetlenir:
+  - görsel `blog/a/` altında ve 800 px'ten geniş olmalı;
+  - kopyanın gösterilen genişliği tam 800, yüksekliği orana ±1 px uymalı (EXIF yönü 5–8 dahil);
+  - uymazsa `InvalidAsset` `variant` (422), bilinmeyen görsel `AssetUnavailable` (404).
+  - Anahtar `blog/a/{id}-800.{webp|jpg|png}`, `cms_assets.variants = {"800": anahtar}` (`json_set`). Sunucuda görsel çözülmez.
+- **Yarışlar.** Yazım guard'lı: görsel hâlâ var ve kopyası yok. Önce başka kopya yazıldıysa bizimki silinir (anahtar aynıysa kalır) ve kazanan `duplicate` döner. Görsel silindiyse `AssetUnavailable` ve nesnemiz silinir. `deleteAsset` artık satırda yazmasa da üç olası kopya anahtarını da siler: silme okumasından sonra gelen kopya sahipsiz kalmaz.
+- **Uç.** Sorgu dizgisi ya hiç yoktur ya da tam `variant=800&of={id}`. Bilinmeyen anahtar, tekrarlanan anahtar, başka genişlik ya da ikisinden biri eksikse 400. Hız sınırı görsel yüklemesiyle aynı (`cmsAsset`): kopya da bir yükleme sayılır, saatte 120 istek yaklaşık 60 görsele denk gelir.
+- **Çıktı.** `srcset`/`sizes` çeviricide zaten vardı. Yayın ve önizleme `cms_assets`'ten genişlik, yükseklik ve varyantı okur (test: `posts.test.ts`). Saklanan HTML yayında üretilir: kopyası sonradan eklenen bir görsel, yazı yeniden yayınlanınca `srcset` alır.
+- `AdminAsset.variant` (kopyanın URL'si) eklendi. Görsel penceresinde "Küçük ekranlar için 800 px kopya" yazar. Kullanım denetimi kopya anahtarlarını zaten arıyordu.
+
+**OG şablon kartı** (`admin/OgCard.tsx`, saf model `admin/ogCardModel.ts`). SEO sekmesindeki küçük sosyal önizlemenin yerini aldı.
+- Kart genel sayfanın `head()`'i gibi okunur:
+  - `og:title`: meta başlık ya da başlık + ` · VizCad Blog` (`blogTitle`, admin zaten içe aktarıyordu, ortak chunk değişmedi);
+  - `og:description`: meta açıklama ya da özet;
+  - görsel: OG görseli, yoksa kapak;
+  - alan adı: admin hostu (staging'de staging hostu).
+- Görsel 1200×630 çerçevede ortadan kırpılır (`object-cover`). Yüklenince doğal boyutu ölçülür ve altta yazılır: "uyuyor", "küçük, bulanık görünebilir" ya da "üstten ve alttan / yanlardan yaklaşık %N kırpılır". Oran toleransı %3. Görsel yoksa "yalnız metin gösterir" uyarısı çıkar.
+- Sunucuda görsel üretilmez.
+
+**Temizleme geçmişi** (önbellek ekranı, "Son 50 değişiklik").
+- **Neden tablo.** Kuyruk, temizlenen satırı siler. Mevcut veriyle sonuç gösterilemezdi, bu yüzden küçük bir kalıcı kayıt eklendi.
+- **Kayıt.** `enqueuePurges` her değişiklik için `cache_purge_log`'a bir satır yazar. Kuyruk satırlarının `logId`'si aynı batch'teki `(SELECT max(id) FROM cache_purge_log)`'dur: D1 batch'i ifadeleri sırayla tek işlemde koşar. Aynı ifade günlüğü en yeni `PURGE_LOG_KEEP = 200` kayda budar (bağlı parametre 1). Hedefi olmayan değişiklik (arşiv, yayında olmayan yazı) hiç satır yazmaz.
+- **Konu.** Konu metni yazı başlığı · dil, sayfa · dil, grup · dil, yasal tür · dil · sürüm ya da yazar adıdır. Ayarlar ve elle temizlemede konu yoktur; ekran neden adını ve ilk hedefi gösterir.
+- **Sayaçlar.**
+  - `drainCachePurges` her çalışmada başarılı satırları `purged`'a, site dışı düşürülenleri `dropped`'a ekler ve hatayı `lastError`'a yazar. Aynı artışı alan kayıtlar tek ifadede güncellenir, kimlikler 90'lık parçalardadır.
+  - `clearPurges` kaldırılan satırları `dropped` sayar. `retryPurges` satırları kendi `logId`'leriyle yeniden kuyruğa koyar, geçmiş kaydı devam eder.
+  - Bekleyen ve başarısız sayıları okuma anında ilişkili alt sorguyla `logId` indeksinden sayılır.
+- **Durum** (`purgeLogStatus`, saf): başarısız > bekliyor > kısmen (temizlenmeden kaldırılan var) > temizlendi.
+- **Parametre bütçesi.** Kuyruk ekleme satır başına 7 parametreye çıktı (yeniden denemede `logId` bağlı). `INSERT_ROWS_PER_STATEMENT` 16'dan 14'e indi (98 ≤ 100); test en büyük parçayı denetler.
+- **Bilinen sınır.** Aynı satırları okuyan iki eşzamanlı boşaltma ikisi de başarılı olursa `purged` iki kez artabilir. Sayaç bilgi amaçlıdır; durum bekleyen ve başarısız satırlardan hesaplandığı için doğru kalır.
+
+**Kontroller.**
+- `pnpm check` yeşil: 180 dosya, 9864 test.
+- **Yeni testler:**
+  - `cachePurges.test.ts` +5: kayıt, kesme, yeniden deneme parametre sınırı, budama, boşaltma sayaçları;
+  - `cms/cacheHistory.test.ts` (6): durumlar, son 50, yeniden deneme, kaldırma, elle temizleme;
+  - `migration0019.test.ts` (2);
+  - `assets.test.ts` +7: kopya yazımı, JPEG, red nedenleri, EXIF yönü, iki yarış, silmede kopya;
+  - `posts.test.ts` +1 (`srcset` yayında), `cms.test.ts` +1 (sorgu dizgisi);
+  - `imagePrep.test.ts` (7), `ogCardModel.test.ts` (4), `library.test.tsx` +2 (geçmiş listesi, OG kartı ve ölçüm).
+- **Paket** (`pnpm build`, aynı makinede `rewrite` ile karşılaştırma).
+  - Pazarlama JS chunk'ları bayt bayt aynı. Kapı: en kötü 122,6 KB brotli (iletişim), tavan 125.
+  - Fiyatlandırma gzip'te +0,1 KB: ortak CSS'teki yeni yardımcı sınıflar.
+  - İstemci `admin.$` 133,9 → 140,9 kB (gzip 37,1 → 39,3), chunk sayısı aynı.
+  - `entry.cmsAdmin` 684 → 687 kB.
+- **Ekran.** `vite dev --port 3047`, `?fixture=admin`, Playwright ile denendi: önbellek ekranı, editör SEO sekmesi (OG kartı) ve görsel penceresi. Genişlikler: 390 px açık ve koyu, 320 px koyu. Yatay kaydırma yok. Rozetler ve uyarılar iki temada da okunuyor.
+
+**Staging adımları** (orkestratör; `pnpm db:migrate:staging` 0019'u uygular, onaylı).
+1. 3000 px'lik bir fotoğraf yükle.
+   - Görseller ekranında "800 px kopya" yazar.
+   - `curl -sI $S/api/blog/image/blog%2Fa%2F{id}-800.webp` (Safari'de `.jpg`) `200` döner, `immutable`.
+2. Görseli bir yazıya koy, yayınla. Sayfa kaynağında `srcset="…-800.webp 800w, ….webp 1600w"` ve `sizes` olur. Dar ekranda Ağ sekmesi 800'lük dosyayı yükler.
+3. 800 px'lik bir görsel yükle: ikinci istek gitmez.
+4. Yazının SEO sekmesinde OG görseli seç: kart ve kırpma notu görünür. Kapaksız ve OG'siz yazıda "yalnız metin" uyarısı çıkar.
+5. Bir yazı yayınla, önbellek ekranını aç.
+   - "Son 50 değişiklik"te yazı "Bekliyor" görünür. 60 sn sonra "Şimdi temizle" ile "Temizlendi" olur.
+   - Elle URL temizliği ayrı satır olarak görünür.
+6. `wrangler tail` ile `/api/cms/assets?variant=800…` isteğinin `cpuTime`'ı ölçülür. Beklenen: görsel yüklemesinin altında, çünkü gövde küçük.

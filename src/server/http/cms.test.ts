@@ -12,7 +12,7 @@ import * as DbMemory from '../services/Db.memory'
 import * as RateLimit from '../services/RateLimit'
 import * as Storage from '../services/Storage'
 import { seedAuthor } from '../testing/blog'
-import { pngBytes, svgBytes } from '../testing/cmsImages'
+import { pngBytes, svgBytes, webpBytes } from '../testing/cmsImages'
 import { rows, seedUser, T0 } from '../testing/fixtures'
 import { fromUnixSeconds } from '../time'
 import { type CmsServices, cmsOperationNames, cmsResponse } from './cms'
@@ -297,6 +297,29 @@ describe('POST /api/cms/<operation>', () => {
       big.set(pngBytes(10, 10))
       assert.strictEqual((yield* call(upload(big))).status, 413)
       assert.strictEqual((yield* rows('cmsAssets')).length, 2)
+    })))
+
+  const variantOf = (id: string, bytes: Uint8Array, query = `variant=800&of=${id}`) =>
+    new Request(`${ORIGIN}/api/cms/assets?${query}`, {
+      method: 'POST',
+      headers: { 'content-type': 'image/webp', origin: ORIGIN, cookie: 'session=tok-admin', 'cf-ray': 'ray-1', 'cf-connecting-ip': '203.0.113.9' },
+      body: bytes.slice(),
+    })
+
+  it.effect('POST /api/cms/assets?variant=800&of={id}: the 800 px copy joins its image; any other query is 400', () =>
+    run(Effect.gen(function* () {
+      yield* seedUser('admin')
+      const id = ((yield* call(upload(pngBytes(1600, 900)))).body.data as { asset: { id: string } }).asset.id
+      const ok = yield* call(variantOf(id, webpBytes(800, 450)))
+      assert.strictEqual(ok.status, 200)
+      assert.strictEqual((ok.body.data as { asset: { variant: string } }).asset.variant, `/api/blog/image/blog%2Fa%2F${id}-800.webp`)
+      for (const query of ['variant=400&of=' + id, 'variant=800', `of=${id}`, `variant=800&of=${id}&x=1`, `variant=800&variant=800&of=${id}`]) {
+        assert.strictEqual((yield* call(variantOf(id, webpBytes(800, 450), query))).status, 400, query)
+      }
+      const misfit = yield* call(variantOf(id, webpBytes(800, 800)))
+      assert.deepStrictEqual([misfit.status, misfit.body.error], [422, 'InvalidAsset'])
+      assert.strictEqual((yield* call(variantOf('nope', webpBytes(800, 450)))).status, 404)
+      assert.strictEqual((yield* rows('cmsAssets')).length, 1)
     })))
 
   it.effect('images over HTTP: list, usage, alt, and delete refused while used (409 with the places)', () =>

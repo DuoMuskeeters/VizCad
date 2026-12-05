@@ -61,11 +61,17 @@ export const makeCmsCall =
   <T>(operation: string, body: Record<string, unknown> = {}) =>
     send<T>(fetcher, operation, { contentType: 'application/json', body: JSON.stringify(body) })
 
-/** `POST /api/cms/assets` with the image bytes (its type as Content-Type; the server judges the magic bytes). */
+/**
+ * `POST /api/cms/assets` with the image bytes (its type as Content-Type; the server judges the magic bytes). With
+ * `variantOf`, the bytes are that image's 800 px copy (`?variant=800&of={id}`).
+ */
 export const makeCmsUpload =
   (fetcher: typeof fetch = (...args) => fetch(...args)) =>
-  <T>(image: Blob) =>
-    send<T>(fetcher, 'assets', { contentType: image.type || 'application/octet-stream', body: image })
+  <T>(image: Blob, variantOf?: string) =>
+    send<T>(fetcher, variantOf === undefined ? 'assets' : `assets?variant=800&of=${encodeURIComponent(variantOf)}`, {
+      contentType: image.type || 'application/octet-stream',
+      body: image,
+    })
 
 const FIXTURE_KEY = 'vizcad_admin_fixture'
 
@@ -91,9 +97,9 @@ let fixture: Promise<typeof fetch> | null | undefined
 const live = makeCmsCall()
 
 /** Image upload through the same network or fixture as `cmsCall`. */
-export const cmsUpload = async <T>(image: Blob): Promise<CmsResult<T>> => {
+export const cmsUpload = async <T>(image: Blob, variantOf?: string): Promise<CmsResult<T>> => {
   if (fixture === undefined) fixture = devFetcher()
-  return makeCmsUpload(fixture === null ? undefined : await fixture)<T>(image)
+  return makeCmsUpload(fixture === null ? undefined : await fixture)<T>(image, variantOf)
 }
 
 /** The admin screens' client: the network, or in development the `?fixture=` stand-in. */

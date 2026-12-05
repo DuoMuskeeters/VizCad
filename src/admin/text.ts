@@ -5,6 +5,7 @@
  */
 import { useI18n } from '#/i18n'
 import type { Locale } from '#/i18n/locales'
+import type { PurgeLogStatus } from '#/shared/cmsTypes'
 
 const en = {
   nav: { label: 'Content', posts: 'Posts', authors: 'Authors', pages: 'Pages', texts: 'Site texts', assets: 'Images', cache: 'Cache', settings: 'Settings', backToApp: 'Back to the app', menu: 'Menu', skip: 'Skip to content', missing: 'This page does not exist.' },
@@ -84,6 +85,12 @@ const en = {
     counter: (n: number, hint: number, max: number) => `${n} / ${hint} recommended, ${max} max`,
     serpPreview: 'Search result preview',
     socialPreview: 'Social card preview',
+    ogNoImage: 'No image: shared links show text only. Choose an OG image or a cover.',
+    ogSource: { og: 'Image: the OG image', cover: 'Image: the cover (no OG image chosen)', none: 'No image' } as Record<'og' | 'cover' | 'none', string>,
+    ogFits: (w: number, h: number) => `${w} × ${h}: fits the 1200 × 630 card`,
+    ogSmall: (w: number, h: number) => `${w} × ${h}: smaller than 1200 × 630, may look blurry`,
+    ogCropped: (w: number, h: number, edges: 'top-bottom' | 'sides', percent: number) =>
+      `${w} × ${h}: about ${percent}% is cut from the ${edges === 'top-bottom' ? 'top and bottom' : 'sides'} (1200 × 630 card)`,
     coverAlt: 'Cover alt text',
     missingTranslation: (language: string) => `No ${language} translation; visitors see English.`,
     englishNewer: (days: number) => `English was updated ${days} day${days === 1 ? '' : 's'} after this translation.`,
@@ -180,6 +187,8 @@ const en = {
     insertAlt: 'Alt text for this image',
     insert: 'Insert',
     size: (w: number, h: number, kb: number) => `${w} × ${h} · ${kb} KB`,
+    variantFailed: 'The 800 px copy could not be uploaded. The image works; pages load the full size.',
+    withVariant: '800 px copy for small screens',
   },
   pages: {
     title: 'Pages',
@@ -314,6 +323,17 @@ const en = {
     hostDone: 'Host purge sent',
     invalidUrls: 'Only cached pages of this site can be purged.',
     refresh: 'Refresh',
+    history: 'Last 50 changes',
+    historyHint: 'Each publish or manual purge, and what became of its purges (every target is purged now and again 60 s later).',
+    emptyHistory: 'No changes yet.',
+    reasons: {
+      publish: 'Post published', unpublish: 'Post unpublished', 'post-meta': 'Post details', archive: 'Post archived', restore: 'Post restored',
+      page: 'Page SEO', 'page-live': 'Page language', texts: 'Site texts', settings: 'Settings', legal: 'Legal document', author: 'Author', manual: 'Manual purge',
+    } as Record<string, string>,
+    statuses: { done: 'Purged', pending: 'Waiting', failed: 'Failed', partial: 'Partly purged' } as Record<PurgeLogStatus, string>,
+    targets: (n: number) => `${n} target${n === 1 ? '' : 's'}`,
+    counts: (purged: number, pending: number, failed: number, dropped: number) =>
+      [`${purged} purged`, pending > 0 ? `${pending} waiting` : '', failed > 0 ? `${failed} failed` : '', dropped > 0 ? `${dropped} cleared unpurged` : ''].filter(Boolean).join(' · '),
   },
   picker: { close: 'Close' },
   toolbar: { heading: 'Heading', bold: 'Bold', link: 'Link', image: 'Image', code: 'Code' },
@@ -432,6 +452,11 @@ const tr: AdminText = {
     counter: (n, hint, max) => `${n} / önerilen ${hint}, en çok ${max}`,
     serpPreview: 'Arama sonucu önizlemesi',
     socialPreview: 'Sosyal kart önizlemesi',
+    ogNoImage: 'Görsel yok: paylaşılan bağlantı yalnız metin gösterir. Bir OG görseli ya da kapak seçin.',
+    ogSource: { og: 'Görsel: OG görseli', cover: 'Görsel: kapak (OG görseli seçilmedi)', none: 'Görsel yok' },
+    ogFits: (w, h) => `${w} × ${h}: 1200 × 630 karta uyuyor`,
+    ogSmall: (w, h) => `${w} × ${h}: 1200 × 630'dan küçük, bulanık görünebilir`,
+    ogCropped: (w, h, edges, percent) => `${w} × ${h}: ${edges === 'top-bottom' ? 'üstten ve alttan' : 'yanlardan'} yaklaşık %${percent} kırpılır (1200 × 630 kart)`,
     coverAlt: 'Kapak alt metni',
     missingTranslation: (language) => `${language} çeviri yok; ziyaretçiler İngilizceyi görür.`,
     englishNewer: (days) => `İngilizce bu çeviriden ${days} gün sonra güncellendi.`,
@@ -528,6 +553,8 @@ const tr: AdminText = {
     insertAlt: 'Bu görselin alt metni',
     insert: 'Ekle',
     size: (w, h, kb) => `${w} × ${h} · ${kb} KB`,
+    variantFailed: '800 px kopya yüklenemedi. Görsel çalışır; sayfalar tam boyutu yükler.',
+    withVariant: 'Küçük ekranlar için 800 px kopya',
   },
   pages: {
     title: 'Sayfalar',
@@ -662,6 +689,17 @@ const tr: AdminText = {
     hostDone: 'Host temizliği gönderildi',
     invalidUrls: 'Yalnız bu sitenin önbellekli sayfaları temizlenebilir.',
     refresh: 'Yenile',
+    history: 'Son 50 değişiklik',
+    historyHint: 'Her yayın ya da elle temizleme ve temizliklerinin sonucu (her hedef hemen ve 60 sn sonra yeniden temizlenir).',
+    emptyHistory: 'Henüz değişiklik yok.',
+    reasons: {
+      publish: 'Yazı yayınlandı', unpublish: 'Yazı yayından kaldırıldı', 'post-meta': 'Yazı ayrıntıları', archive: 'Yazı arşivlendi', restore: 'Yazı geri alındı',
+      page: 'Sayfa SEO', 'page-live': 'Sayfa dili', texts: 'Site metinleri', settings: 'Ayarlar', legal: 'Yasal belge', author: 'Yazar', manual: 'Elle temizleme',
+    },
+    statuses: { done: 'Temizlendi', pending: 'Bekliyor', failed: 'Başarısız', partial: 'Kısmen temizlendi' },
+    targets: (n) => `${n} hedef`,
+    counts: (purged, pending, failed, dropped) =>
+      [`${purged} temizlendi`, pending > 0 ? `${pending} bekliyor` : '', failed > 0 ? `${failed} başarısız` : '', dropped > 0 ? `${dropped} temizlenmeden kaldırıldı` : ''].filter(Boolean).join(' · '),
   },
   picker: { close: 'Kapat' },
   toolbar: { heading: 'Başlık', bold: 'Kalın', link: 'Bağlantı', image: 'Görsel', code: 'Kod' },

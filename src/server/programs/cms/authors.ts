@@ -251,7 +251,7 @@ export const saveAuthor = Effect.fn('saveAuthor')(function* (input: AuthorInput)
               .values({ authorId: id, locale: locale as Locale, bio: value.bio, jobTitle: value.jobTitle, updatedAt })
               .onConflictDoUpdate({ target: [at.authorId, at.locale], set: { bio: value.bio, jobTitle: value.jobTitle, updatedAt } }),
       ),
-      ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'author', now: nowS }),
+      ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'author', now: nowS, subject: name }),
     ],
     [
       ['author_profiles.slug', (): SlugConflict | ContentConflict => new SlugConflict()],

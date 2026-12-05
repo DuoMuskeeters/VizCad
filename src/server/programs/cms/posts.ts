@@ -555,7 +555,7 @@ export const updatePostMeta = Effect.fn('updatePostMeta')(function* (input: Meta
         updatedByUserId: actor.userId,
       })
       .where(eq(p.id, input.postId)),
-    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'post-meta', now: nowS }),
+    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'post-meta', now: nowS, subject: state.post.title }),
   ]).pipe(Effect.catchTag('WriteConflict', () => conflictOrAssetGone(input.coverAssetId)))
   return { revision, urls: publicUrls(slugs), purgeTargets: targets.urls.length, purge: yield* purgeAfter(targets.urls.length) }
 })
@@ -745,7 +745,7 @@ export const publishTranslation = Effect.fn('publishTranslation')(function* (inp
               .where(eq(p.id, postId)),
           ]
         : []),
-      ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'publish', now: nowS }),
+      ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'publish', now: nowS, subject: `${fields.title} · ${locale}` }),
     ],
     [
       ['post_translations.locale, post_translations.slug', () => new SlugConflict()],
@@ -831,7 +831,7 @@ export const unpublishTranslation = Effect.fn('unpublishTranslation')(function* 
         ]),
     d.delete(t).where(and(eq(t.postId, postId), eq(t.locale, locale))),
     ...(locale === 'en' ? [d.update(p).set({ status: 'draft', updatedAt: now, updatedByUserId: actor.userId }).where(eq(p.id, postId))] : []),
-    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'unpublish', now: nowS }),
+    ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'unpublish', now: nowS, subject: `${live.title} · ${locale}` }),
   ])
   return { urls: publicUrls(after), purgeTargets: targets.urls.length, purge: yield* purgeAfter(targets.urls.length) } satisfies PublishResult
 })
@@ -860,7 +860,7 @@ const setArchived = (name: 'archivePost' | 'restorePost', archived: boolean) =>
     const nowS = yield* nowSeconds
     yield* runBatch((d) => [
       d.update(p).set({ status: nextStatus, updatedAt: fromUnixSeconds(nowS), updatedByUserId: actor.userId }).where(eq(p.id, input.postId)),
-      ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: archived ? 'archive' : 'restore', now: nowS }),
+      ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: archived ? 'archive' : 'restore', now: nowS, subject: state.post.title }),
     ])
     return { status: nextStatus, urls: publicUrls(after), purgeTargets: targets.urls.length, purge: yield* purgeAfter(targets.urls.length) }
   })

@@ -15,44 +15,8 @@ import { useToast } from '#/components/ui/Toast'
 import { type AdminAsset, type AdminAssetList, ASSET_UPLOAD, type AssetUsage, type UploadResult } from '#/shared/cmsTypes'
 import { cmsCall, type CmsFailure, cmsUpload } from './api'
 import { failureText } from './failures'
-import { type AdminText, useAdminText } from './text'
-
-type Prepared = { readonly ok: true; readonly blob: Blob } | { readonly ok: false; readonly message: (text: AdminText) => string }
-
-const encode = (canvas: HTMLCanvasElement, type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.86))
-
-/**
- * Client side before upload (docs/12 §7.3): SVG and other types are refused here with the reason; an image larger than
- * 1600 px on its longest side (or over 5 MB) is scaled down and re-encoded as WebP, or JPEG where the browser cannot
- * encode WebP (Safari). The server checks everything again.
- */
-export const prepareImage = async (file: File): Promise<Prepared> => {
-  if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) return { ok: false, message: (t) => t.assets.svgRefused }
-  if (!(ASSET_UPLOAD.types as ReadonlyArray<string>).includes(file.type)) return { ok: false, message: (t) => t.assets.typeRefused }
-  let bitmap: ImageBitmap
-  try {
-    bitmap = await createImageBitmap(file)
-  } catch {
-    return { ok: false, message: (t) => t.assets.dimensions }
-  }
-  const side = Math.max(bitmap.width, bitmap.height)
-  if (side <= ASSET_UPLOAD.scaleTo && file.size <= ASSET_UPLOAD.bytes) {
-    bitmap.close()
-    return { ok: true, blob: file }
-  }
-  const scale = Math.min(1, ASSET_UPLOAD.scaleTo / side)
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-  const webp = await encode(canvas, 'image/webp')
-  // A browser without a WebP encoder returns PNG instead: JPEG is smaller then.
-  const blob = webp !== null && webp.type === 'image/webp' ? webp : await encode(canvas, 'image/jpeg')
-  if (blob === null) return { ok: false, message: (t) => t.assets.dimensions }
-  if (blob.size > ASSET_UPLOAD.bytes) return { ok: false, message: (t) => t.assets.tooLarge }
-  return { ok: true, blob }
-}
+import { prepareImage, uploadPrepared } from './imagePrep'
+import { useAdminText } from './text'
 
 /** A file input behind a button; uploads one image and reports the stored asset. */
 const UploadButton = ({ onUploaded }: { onUploaded: (asset: AdminAsset) => void }) => {
@@ -69,10 +33,12 @@ const UploadButton = ({ onUploaded }: { onUploaded: (asset: AdminAsset) => void 
       setBusy(false)
       return toast({ title: prepared.message(text), tone: 'danger' })
     }
-    const result = await cmsUpload<UploadResult>(prepared.blob)
+    const { result, variant } = await uploadPrepared(prepared, (image, variantOf) => cmsUpload<UploadResult>(image, variantOf))
     setBusy(false)
     if (!result.ok) return toast({ title: failureText(text, result), tone: 'danger' })
     toast({ title: result.data.duplicate ? text.assets.duplicate : text.assets.uploaded, tone: 'success' })
+    // The image works without its smaller copy (no srcset); say so rather than fail the upload.
+    if (variant === 'failed') toast({ title: text.assets.variantFailed, tone: 'neutral' })
     onUploaded(result.data.asset)
   }
 
@@ -246,7 +212,9 @@ const AssetDetail = ({ asset, onClose, onChanged, onDeleted }: { asset: AdminAss
       <DialogContent title={asset.alt ?? text.assets.title} closeLabel={text.picker.close} className="app:max-w-160">
         <div className="grid gap-4 pb-4">
           <img src={asset.url} alt={asset.alt ?? ''} className="max-h-80 w-full rounded-md border border-line bg-surface object-contain" />
-          <p className="text-sm text-text-2">{`${text.assets.size(asset.width, asset.height, kb(asset.bytes))} · ${asset.mime}`}</p>
+          <p className="text-sm text-text-2">
+            {`${text.assets.size(asset.width, asset.height, kb(asset.bytes))} · ${asset.mime}${asset.variant === null ? '' : ` · ${text.assets.withVariant}`}`}
+          </p>
           <Field label={text.assets.alt} hint={text.assets.altHint}>
             <Input value={alt} maxLength={ASSET_UPLOAD.alt} onChange={(e) => setAlt(e.target.value)} />
           </Field>
