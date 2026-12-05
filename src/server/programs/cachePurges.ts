@@ -218,7 +218,7 @@ export const drainCachePurges = Effect.fn('drainCachePurges')(function* (options
   )
   const atRetry = yield* Effect.forEach(chunk(failedTargets.map((f) => f.target), IDS_PER_STATEMENT), (targets) =>
     db.use((d) =>
-      d.select({ id: schema.cachePurges.id, kind: schema.cachePurges.kind, target: schema.cachePurges.target, attempts: schema.cachePurges.attempts })
+      d.select({ id: schema.cachePurges.id, kind: schema.cachePurges.kind, target: schema.cachePurges.target, attempts: schema.cachePurges.attempts, logId: schema.cachePurges.logId })
         .from(schema.cachePurges)
         .where(and(eq(schema.cachePurges.notBefore, retryAt), inArray(schema.cachePurges.target, [...targets]))),
     ),
@@ -233,14 +233,25 @@ export const drainCachePurges = Effect.fn('drainCachePurges')(function* (options
     entry.ids.push(id)
     updates.set(key, entry)
   }
+  /** Rows folded into another change's surviving row: their own change counts them as dropped, or it would read "purged". */
+  const merged: Array<{ logId: number | null }> = []
+  const foldInto = (ids: ReadonlyArray<number>, survivorLog: number | null) => {
+    for (const id of ids) {
+      const logId = logOf.get(id) ?? null
+      if (logId !== null && logId !== survivorLog) merged.push({ logId })
+    }
+  }
   for (const f of failedTargets) {
     const survivor = atRetry.get(`${f.kind} ${f.target}`)
     const [first, ...rest] = f.ids
     if (survivor !== undefined) {
-      deletes.push(...f.ids.filter((id) => id !== survivor.id))
+      const gone = f.ids.filter((id) => id !== survivor.id)
+      deletes.push(...gone)
+      foldInto(gone, survivor.logId)
       update(Math.max(survivor.attempts, f.attempts), f.reason, false, survivor.id)
     } else if (first !== undefined) {
       deletes.push(...rest)
+      foldInto(rest, logOf.get(first) ?? null)
       update(f.attempts, f.reason, true, first)
     }
   }
@@ -255,7 +266,7 @@ export const drainCachePurges = Effect.fn('drainCachePurges')(function* (options
 
   yield* runBatch((d) => [
     ...countIntoLog(d, 'purged', purgedRows),
-    ...countIntoLog(d, 'dropped', dropped),
+    ...countIntoLog(d, 'dropped', [...dropped, ...merged]),
     ...[...errorLogs].flatMap(([reason, ids]) =>
       chunk([...ids], IDS_PER_STATEMENT).map((part) => d.update(schema.cachePurgeLog).set({ lastError: reason }).where(inArray(schema.cachePurgeLog.id, [...part]))),
     ),

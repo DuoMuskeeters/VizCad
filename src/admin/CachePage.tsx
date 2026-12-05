@@ -201,7 +201,7 @@ export const CachePage = () => {
                   <span>{text.cache.reasons[entry.reason] ?? entry.reason}</span>
                   <span>{text.cache.targets(entry.targets)}</span>
                   <span>{text.cache.counts(entry.purged, entry.pending, entry.failed, entry.dropped)}</span>
-                  {entry.lastError === null || entry.status === 'done' ? null : (
+                  {entry.lastError === null ? null : (
                     <span className="[overflow-wrap:anywhere]">{`${text.cache.colError}: ${entry.lastError}`}</span>
                   )}
                 </span>

@@ -274,6 +274,27 @@ describe('purge log (the cache screen history)', () => {
       assert.strictEqual(failed?.purged, 0)
     })),
   )
+
+  it.effect('a failed row folded into another change\'s row counts as dropped for its own change, never as purged', () =>
+    within({ fail: () => new CacheError({ reason: 'purge-unreachable' }) })(Effect.gen(function* () {
+      const target = urls(1)
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: target, host: false }, hostname: site.hostname, reason: 'publish', now: T0 }))
+      yield* drainCachePurges()
+      yield* TestClock.adjust(`${LATE_PURGE_SECONDS} seconds`)
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: target, host: false }, hostname: site.hostname, reason: 'publish', now: T0 + LATE_PURGE_SECONDS }))
+      yield* TestClock.adjust(`${LATE_PURGE_SECONDS} seconds`)
+      yield* drainCachePurges()
+      const queued = yield* rows('cachePurges')
+      const log = yield* rows('cachePurgeLog')
+      assert.strictEqual(log.length, 2)
+      // Every entry either still has a row waiting or failing, or counts what it lost.
+      for (const entry of log) {
+        const left = queued.filter((r) => r.logId === entry.id).length
+        assert.isTrue(left > 0 || entry.dropped > 0, `entry ${entry.id}: no rows left and nothing dropped`)
+        assert.strictEqual(entry.purged, 0)
+      }
+    })),
+  )
 })
 
 describe('cron', () => {

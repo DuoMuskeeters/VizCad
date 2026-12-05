@@ -40,8 +40,9 @@ export const OgCard = ({ form, ogUrl, coverUrl }: { form: TranslationFields; ogU
               height={OG_SIZE.height}
               className="absolute inset-0 size-full object-cover object-center"
               onLoad={(e) => {
+                // Keyed by the card's own (relative) URL: the browser's `currentSrc` is absolute and would never match.
                 const img = e.currentTarget
-                if (img.naturalWidth > 0) setSize({ url: img.currentSrc || img.src, width: img.naturalWidth, height: img.naturalHeight })
+                if (img.naturalWidth > 0) setSize({ url: card.image ?? '', width: img.naturalWidth, height: img.naturalHeight })
               }}
             />
           )}
