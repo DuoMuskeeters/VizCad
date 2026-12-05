@@ -13,7 +13,7 @@ import { seedAuthor, seedPost } from '../../testing/blog'
 import { jpegBytes, jpegWithExifBytes, pngBytes, svgBytes, webpBytes } from '../../testing/cmsImages'
 import { beforeGuardedBatch } from '../../testing/races'
 import { rows, T0 } from '../../testing/fixtures'
-import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset } from './assets'
+import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset, uploadVariant } from './assets'
 
 const actor = { userId: 'ada' }
 const layer = Layer.mergeAll(DbMemory.memory, memoryWith({}), Storage.memory).pipe(Layer.provideMerge(AppConfig.test()))
@@ -267,5 +267,104 @@ describe('asset usage and delete', () => {
       assert.deepStrictEqual(list.rows.map((r) => r.id), [b.id, a.id])
       assert.strictEqual(list.next, null)
       assert.deepStrictEqual((yield* listAssets({ cursor: b.id })).rows.map((r) => r.id), [a.id])
+    })))
+})
+
+describe('uploadVariant (800 px copy)', () => {
+  const parent = (width = 1600, height = 900) => uploadAsset({ bytes: pngBytes(width, height, width + height) }, actor).pipe(Effect.map((r) => r.asset))
+  const keyOf = (id: string) => rows('cmsAssets').pipe(Effect.map((all) => all.find((r) => r.id === id)))
+
+  it.effect('stores the copy at blog/a/{id}-800.{ext} with its type, names it in variants and returns its URL; a second copy is a duplicate', () =>
+    run(Effect.gen(function* () {
+      const image = yield* parent()
+      const result = yield* uploadVariant({ bytes: webpBytes(800, 450), of: image.id })
+      assert.isFalse(result.duplicate)
+      const row = yield* keyOf(image.id)
+      const variantKey = `blog/a/${image.id}-800.webp`
+      assert.deepStrictEqual(row?.variants, { '800': variantKey })
+      assert.strictEqual(result.asset.variant, `/api/blog/image/${encodeURIComponent(variantKey)}`)
+      assert.strictEqual(result.asset.id, image.id)
+      const storage = yield* Storage.Storage
+      const head = yield* storage.head(variantKey)
+      assert.strictEqual(head._tag === 'Some' ? head.value.contentType : null, 'image/webp')
+      const before = (yield* keys).length
+      // A JPEG copy of the same image now (Safari): the first copy stays, nothing new is stored.
+      const again = yield* uploadVariant({ bytes: jpegBytes(800, 450), of: image.id })
+      assert.isTrue(again.duplicate)
+      assert.strictEqual((yield* keys).length, before)
+      assert.strictEqual((yield* listAssets({})).rows[0]?.variant, result.asset.variant)
+    })))
+
+  it.effect('a JPEG copy (no WebP encoder) is stored as -800.jpg; ±1 px of height is rounding', () =>
+    run(Effect.gen(function* () {
+      const image = yield* parent(1500, 1001)
+      // 1001 × 800 / 1500 = 533.9: 533 and 534 both fit.
+      yield* uploadVariant({ bytes: jpegBytes(800, 533), of: image.id })
+      assert.deepStrictEqual((yield* keyOf(image.id))?.variants, { '800': `blog/a/${image.id}-800.jpg` })
+    })))
+
+  it.effect('refuses a copy that does not fit its image, an image of 800 px or less, an unknown image, and SVG', () =>
+    run(Effect.gen(function* () {
+      const image = yield* parent()
+      const small = yield* parent(800, 600)
+      const reason = <A, R>(effect: Effect.Effect<A, { readonly _tag: string }, R>) =>
+        effect.pipe(Effect.flip, Effect.map((e) => ('reason' in e ? `${e._tag}:${String(e.reason)}` : e._tag)))
+      assert.strictEqual(yield* reason(uploadVariant({ bytes: webpBytes(640, 360), of: image.id })), 'InvalidAsset:variant')
+      assert.strictEqual(yield* reason(uploadVariant({ bytes: webpBytes(800, 600), of: image.id })), 'InvalidAsset:variant')
+      assert.strictEqual(yield* reason(uploadVariant({ bytes: webpBytes(1600, 900), of: image.id })), 'InvalidAsset:variant')
+      assert.strictEqual(yield* reason(uploadVariant({ bytes: webpBytes(800, 600), of: small.id })), 'InvalidAsset:variant')
+      assert.strictEqual(yield* reason(uploadVariant({ bytes: webpBytes(800, 450), of: 'nope' })), 'AssetUnavailable')
+      assert.strictEqual(yield* reason(uploadVariant({ bytes: svgBytes, of: image.id })), 'UnsupportedFileType')
+      assert.strictEqual(yield* reason(uploadVariant({ bytes: new Uint8Array(), of: image.id })), 'InvalidAsset:empty')
+      assert.isTrue((yield* rows('cmsAssets')).every((r) => r.variants === null))
+      assert.strictEqual((yield* keys).length, 2)
+    })))
+
+  it.effect('compares displayed sizes: a turned photo (EXIF 6) takes a turned copy; its metadata is removed', () =>
+    run(Effect.gen(function* () {
+      const { asset } = yield* uploadAsset({ bytes: jpegWithExifBytes(4000, 3000, 6) }, actor)
+      assert.deepStrictEqual([asset.width, asset.height], [3000, 4000])
+      // Shown 800 × 1067: stored 1067 × 800 with orientation 6.
+      const copy = jpegWithExifBytes(1067, 800, 6)
+      yield* uploadVariant({ bytes: copy, of: asset.id })
+      const storage = yield* Storage.Storage
+      const stored = yield* storage.get(`blog/a/${asset.id}-800.jpg`)
+      const bytes = stored._tag === 'Some' ? new Uint8Array(yield* Effect.promise(() => new Response(stored.value.body).arrayBuffer())) : new Uint8Array()
+      assert.isAbove(bytes.length, 0)
+      assert.notInclude(String.fromCharCode(...bytes), 'GPS')
+    })))
+
+  it.effect('the image deleted before the write: AssetUnavailable and the copy object is removed', () =>
+    run(Effect.gen(function* () {
+      const image = yield* parent()
+      const error = yield* withWriteBefore((d) => d.delete(schema.cmsAssets).where(eq(schema.cmsAssets.id, image.id)), uploadVariant({ bytes: webpBytes(800, 450), of: image.id })).pipe(Effect.flip)
+      assert.strictEqual(error._tag, 'AssetUnavailable')
+      assert.notInclude(yield* keys, `blog/a/${image.id}-800.webp`)
+    })))
+
+  it.effect('another copy written first wins: ours is removed (a different key) and the winner returned as a duplicate', () =>
+    run(Effect.gen(function* () {
+      const image = yield* parent()
+      const storage = yield* Storage.Storage
+      const winner = `blog/a/${image.id}-800.jpg`
+      yield* storage.put(winner, 'w', { contentType: 'image/jpeg' })
+      const result = yield* withWriteBefore(
+        (d) => d.update(schema.cmsAssets).set({ variants: { '800': winner } }).where(eq(schema.cmsAssets.id, image.id)),
+        uploadVariant({ bytes: webpBytes(800, 450), of: image.id }),
+      )
+      assert.isTrue(result.duplicate)
+      assert.strictEqual(result.asset.variant, `/api/blog/image/${encodeURIComponent(winner)}`)
+      assert.include(yield* keys, winner)
+      assert.notInclude(yield* keys, `blog/a/${image.id}-800.webp`)
+    })))
+
+  it.effect('deleting the image removes its copy, also one stored after the delete read the row', () =>
+    run(Effect.gen(function* () {
+      const image = yield* parent()
+      // The copy's object exists but the row does not name it (its write landed after deleteAsset read the row).
+      const storage = yield* Storage.Storage
+      yield* storage.put(`blog/a/${image.id}-800.webp`, 'v', { contentType: 'image/webp' })
+      yield* deleteAsset({ assetId: image.id })
+      assert.deepStrictEqual(yield* keys, [])
     })))
 })

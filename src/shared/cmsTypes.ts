@@ -128,6 +128,38 @@ export interface PurgeSummary {
   readonly skipped?: 'not-configured'
 }
 
+/**
+ * What became of one change's purges (the cache screen's history, programs/cms/cache.ts `listPurges`):
+ * - `pending`: rows still queued and retrying (or purging is not configured);
+ * - `failed`: some rows are out of retries;
+ * - `partial`: nothing waits, but some rows were cleared by hand or dropped (off the site host) unpurged;
+ * - `done`: every row was purged (or merged into an equal purge queued at the same moment).
+ */
+export type PurgeLogStatus = 'pending' | 'failed' | 'partial' | 'done'
+
+export const purgeLogStatus = (counts: { readonly pending: number; readonly failed: number; readonly dropped: number }): PurgeLogStatus =>
+  counts.failed > 0 ? 'failed' : counts.pending > 0 ? 'pending' : counts.dropped > 0 ? 'partial' : 'done'
+
+export interface PurgeLogEntry {
+  readonly id: number
+  /** `publish`, `unpublish`, `post-meta`, `archive`, `restore`, `page`, `page-live`, `texts`, `settings`, `legal`, `author`, `manual`. */
+  readonly reason: string
+  readonly subject: string | null
+  /** The first target (a URL, or `host: …`). */
+  readonly sample: string
+  readonly targets: number
+  readonly host: boolean
+  /** Unix seconds. */
+  readonly createdAt: number
+  /** Queue rows (two per target): purged, cleared or dropped unpurged, still waiting, out of retries. */
+  readonly purged: number
+  readonly dropped: number
+  readonly pending: number
+  readonly failed: number
+  readonly lastError: string | null
+  readonly status: PurgeLogStatus
+}
+
 export interface PublishResult {
   /** The post's public paths after the change (empty when nothing is public). */
   readonly urls: ReadonlyArray<string>
@@ -156,6 +188,8 @@ export const ASSET_UPLOAD = {
   scaleTo: 1600,
   types: ['image/png', 'image/jpeg', 'image/webp'],
   alt: 200,
+  /** Width of the smaller copy for `srcset`, made for images wider than this (`?variant=800&of={id}`). */
+  variantWidth: 800,
 } as const
 
 export interface AdminAsset {
@@ -169,6 +203,8 @@ export interface AdminAsset {
   readonly alt: string | null
   readonly createdAt: number
   readonly inUse: boolean
+  /** URL of the 800 px copy (`srcset`), or null: none uploaded (older images, or the image is 800 px wide or less). */
+  readonly variant: string | null
 }
 
 export interface AdminAssetList {

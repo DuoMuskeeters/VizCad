@@ -916,11 +916,39 @@ export const cachePurges = sqliteTable("cache_purges", {
   notBefore: integer("notBefore", { mode: "timestamp" }).notNull(),
   attempts: integer("attempts").notNull().default(0),
   lastError: text("lastError"),
+  /** The `cache_purge_log` entry (the change) that queued the row. NULL: queued before 0019, or its entry was pruned. No FK: pruning never touches the queue. */
+  logId: integer("logId"),
 }, (t) => [
   uniqueIndex("cache_purges_target_uq").on(t.kind, t.target, t.notBefore),
   index("cache_purges_not_before_idx").on(t.notBefore),
+  index("cache_purges_log_idx").on(t.logId),
   check("cache_purges_kind_check", sql`${t.kind} IN (${sqlValues(cachePurgeKinds)})`),
   check("cache_purges_attempts_check", sql`${t.attempts} >= 0`),
+]);
+
+/**
+ * One row per change that queued purges (a publish, a manual purge): the cache screen's "last 50 publishes" list
+ * (docs/12 §9 "Önbellek"). The queue deletes rows once purged, so the outcome is kept here: `purged` and `dropped`
+ * (cleared by hand, or off the site host) count queue rows; rows still queued are counted live by `logId`. Pruned to
+ * the newest `PURGE_LOG_KEEP` entries by the statement that adds one.
+ */
+export const cachePurgeLog = sqliteTable("cache_purge_log", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  reason: text("reason").notNull(),
+  /** What changed, for people (post title, page and locale); NULL when the caller gave none. */
+  subject: text("subject"),
+  /** The first target, so an entry without a subject still says where it went. */
+  sample: text("sample").notNull(),
+  /** Distinct targets (URLs, plus the host); each is queued twice (now and +60 s). */
+  targets: integer("targets").notNull(),
+  host: integer("host", { mode: "boolean" }).notNull(),
+  createdAt: integer("createdAt", { mode: "timestamp" }).notNull(),
+  purged: integer("purged").notNull().default(0),
+  dropped: integer("dropped").notNull().default(0),
+  lastError: text("lastError"),
+}, (t) => [
+  check("cache_purge_log_counts_check", sql`${t.targets} >= 0 AND ${t.purged} >= 0 AND ${t.dropped} >= 0`),
+  check("cache_purge_log_length_check", sql`length(${t.reason}) <= 40 AND (${t.subject} IS NULL OR length(${t.subject}) <= 200) AND length(${t.sample}) <= 2048 AND (${t.lastError} IS NULL OR length(${t.lastError}) <= 200)`),
 ]);
 
 /** Contact form messages. No IP or user agent. Deleted after 365 days. */

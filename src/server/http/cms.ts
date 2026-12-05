@@ -5,7 +5,7 @@ import { LOCALES } from '#/i18n/locales'
 import { textGroups } from '#/i18n/marketing'
 import { TEXT_DRAFTS_MAX } from '#/shared/cmsTypes'
 import { legalKinds } from '#/shared/legalTypes'
-import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset } from '../programs/cms/assets'
+import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset, uploadVariant, VARIANT } from '../programs/cms/assets'
 import { deleteAuthor, listAuthors, saveAuthor } from '../programs/cms/authors'
 import { clearPurges, drainPurges, listPurges, purgeSiteHost, purgeUrls, retryPurges } from '../programs/cms/cache'
 import { listContactMessages } from '../programs/contact'
@@ -248,6 +248,23 @@ const UPLOAD = 'assets'
  */
 const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'image/gif', 'image/avif', 'application/octet-stream']
 
+/**
+ * The upload's query: none (an image), or `?variant=800&of={id}` (its 800 px copy, docs/12 §3.2). Anything else is a
+ * bad request: an unknown key, a second value, another width, or one of the two alone.
+ */
+const VariantQuery = Schema.Struct({ variant: Schema.Literal(VARIANT), of: Id })
+const readUploadQuery = (url: URL): Effect.Effect<string | null, ValidationError> => {
+  const entries = [...url.searchParams]
+  if (entries.length === 0) return Effect.succeed(null)
+  const query = Object.fromEntries(entries)
+  return Object.keys(query).length !== entries.length
+    ? Effect.fail(new ValidationError({ message: 'invalid upload query' }))
+    : Schema.decodeUnknownEffect(VariantQuery)(query, { onExcessProperty: 'error' }).pipe(
+        Effect.map((q) => q.of),
+        Effect.mapError(() => new ValidationError({ message: 'invalid upload query' })),
+      )
+}
+
 const sealed = (data: unknown) =>
   Response.json({ ok: true, data }, { status: 200, headers: { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } })
 
@@ -258,7 +275,8 @@ const sealed = (data: unknown) =>
  */
 export const cmsProgram = (request: Request) =>
   Effect.gen(function* () {
-    const { pathname } = new URL(request.url)
+    const url = new URL(request.url)
+    const { pathname } = url
     const name = pathname.startsWith(PREFIX) ? pathname.slice(PREFIX.length) : ''
     const upload = name === UPLOAD
     const operation = Object.hasOwn(operations, name) ? operations[name] : undefined
@@ -269,12 +287,14 @@ export const cmsProgram = (request: Request) =>
     const decision = decideContent(session)
     if (!decision.allowed) return yield* new PermissionDenied({ reason: decision.reason })
     if (operation === undefined) {
-      // `POST /api/cms/assets`: the image bytes as the body (docs/12 §3.2 "İkili uçlar"), its own rate limit.
+      // `POST /api/cms/assets`: the image bytes as the body (docs/12 §3.2 "İkili uçlar"), its own rate limit. With
+      // `?variant=800&of={id}` the bytes are that image's 800 px copy.
+      const of = yield* readUploadQuery(url)
       const limiter = yield* RateLimit
       yield* limiter.hit({ action: 'cmsAsset', ip: caller.ip })
       yield* limiter.hit({ action: 'cmsAsset', target: caller.userId })
       const bytes = yield* readBinaryBody(request, ASSET_LIMITS.bytes)
-      return sealed(yield* uploadAsset({ bytes }, caller))
+      return sealed(of === null ? yield* uploadAsset({ bytes }, caller) : yield* uploadVariant({ bytes, of }))
     }
     if (operation.write) {
       const limiter = yield* RateLimit

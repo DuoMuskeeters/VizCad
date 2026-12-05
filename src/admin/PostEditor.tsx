@@ -18,6 +18,7 @@ import { paths } from '#/shared/marketingRoutes'
 import { useAdminInfo } from './AdminLayout'
 import { AssetPicker, ImageField } from './AssetsPage'
 import { AdminLink } from './AdminLink'
+import { OgCard } from './OgCard'
 import { adminPaths } from './routes'
 import { cmsCall, type CmsFailure } from './api'
 import { failureText } from './failures'
@@ -616,7 +617,7 @@ const PreviewBox = ({ title, children }: { title: string; children: ReactNode })
   </figure>
 )
 
-/** Google result and social card as they would read (truncated like the hints suggest). */
+/** Google result (truncated like the hints suggest) and the share card (OgCard) as they would read. */
 const SeoPreview = ({ post, form, locale, ogUrl }: { post: AdminPost; form: TranslationFields; locale: Locale; ogUrl: string | null }) => {
   const { text } = useAdminText()
   const host = typeof window === 'undefined' ? '' : window.location.host
@@ -630,12 +631,7 @@ const SeoPreview = ({ post, form, locale, ogUrl }: { post: AdminPost; form: Tran
         <p className="text-lg text-accent [overflow-wrap:anywhere]">{cut(`${title} · VizCad Blog`, SEO_HINTS.metaTitle + 13)}</p>
         <p className="text-sm text-text-2 [overflow-wrap:anywhere]">{cut(description, SEO_HINTS.metaDescription)}</p>
       </PreviewBox>
-      <PreviewBox title={text.editor.socialPreview}>
-        {(ogUrl ?? post.cover?.url) === undefined ? null : <img src={ogUrl ?? post.cover?.url} alt="" className="mb-2 aspect-[1200/630] w-full rounded-sm object-cover" loading="lazy" />}
-        <p className="text-xs uppercase text-text-3">{host}</p>
-        <p className="font-medium text-text [overflow-wrap:anywhere]">{title}</p>
-        <p className="text-sm text-text-2 [overflow-wrap:anywhere]">{cut(description, 120)}</p>
-      </PreviewBox>
+      <OgCard form={form} ogUrl={ogUrl} coverUrl={post.cover?.url ?? null} />
     </>
   )
 }

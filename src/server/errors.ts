@@ -253,8 +253,11 @@ export class AssetInUse extends Data.TaggedError('AssetInUse')<{
  * `reason`: `dimensions` (unreadable header, or a side or the pixel count over the cap), `empty`.
  */
 export class InvalidAsset extends Data.TaggedError('InvalidAsset')<{
-  /** `structure`: a chunk or segment runs past the end, so its metadata cannot be removed safely. */
-  readonly reason: 'dimensions' | 'empty' | 'structure'
+  /**
+   * `structure`: a chunk or segment runs past the end, so its metadata cannot be removed safely. `variant`: a smaller
+   * copy that does not fit its image (not 800 px wide, another aspect ratio, or the image is not wider than 800 px).
+   */
+  readonly reason: 'dimensions' | 'empty' | 'structure' | 'variant'
 }> {}
 
 /** The author still has posts: hand them to another author first (docs/12 §1.4). */

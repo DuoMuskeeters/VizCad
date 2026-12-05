@@ -17,7 +17,7 @@
  */
 import { desc, eq, lt, sql, type SQL } from 'drizzle-orm'
 import { Effect } from 'effect'
-import type { AdminAsset, AdminAssetList, AssetUsage, UploadResult } from '#/shared/cmsTypes'
+import { type AdminAsset, type AdminAssetList, ASSET_UPLOAD, type AssetUsage, type UploadResult } from '#/shared/cmsTypes'
 import { ASSET_EXTENSION, ASSET_LIMITS, readImageInfo } from '../../cms/imageInfo'
 import { displaySize, stripMetadata } from '../../cms/imageMetadata'
 import { blogImageUrl } from '../../cms/markdown'
@@ -34,6 +34,9 @@ type AssetRow = typeof schema.cmsAssets.$inferSelect
 
 export const ASSET_ALT_MAX = 200
 export const ASSET_PAGE_SIZE = 60
+/** The one variant there is: an 800 px wide copy (`variants` key, `?variant=800`). */
+export const VARIANT = String(ASSET_UPLOAD.variantWidth)
+const VARIANT_WIDTH = ASSET_UPLOAD.variantWidth
 
 const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('')
 const sha256 = (bytes: Uint8Array) => Effect.promise(() => crypto.subtle.digest('SHA-256', bytes.slice())).pipe(Effect.map(hex))
@@ -48,7 +51,13 @@ const toAdmin = (row: AssetRow, inUse: boolean): AdminAsset => ({
   alt: row.alt,
   createdAt: toUnixSeconds(row.createdAt),
   inUse,
+  variant: variantUrl(row),
 })
+
+const variantUrl = (row: AssetRow) => {
+  const key = row.variants?.[VARIANT]
+  return key === undefined ? null : blogImageUrl(key)
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Usage
@@ -216,6 +225,71 @@ export const uploadAsset = Effect.fn('uploadAsset')(function* (input: { readonly
   return { asset: winner, duplicate: true } satisfies UploadResult
 })
 
+/**
+ * Every key a variant of this asset can have (`blog/a/{id}-800.{ext}`). Deleting them all, not only the ones the row
+ * named when it was read, removes a variant whose upload landed between that read and the delete.
+ */
+const variantKeysOf = (row: AssetRow) =>
+  row.r2Key.startsWith(OWN_PREFIX) ? Object.values(ASSET_EXTENSION).map((ext) => `${OWN_PREFIX}${row.id}-${VARIANT}.${ext}`) : []
+
+/** The asset as the admin list shows it (with `inUse`), or `AssetUnavailable`. */
+const readAdmin = Effect.fnUntraced(function* (assetId: string) {
+  const db = yield* Db
+  const found = yield* db.use((d) => d.select({ asset: ca, inUse: inUseSql.as('inUse') }).from(ca).where(eq(ca.id, assetId)).limit(1))
+  const row = found[0]
+  if (row === undefined) return yield* new AssetUnavailable()
+  return toAdmin(row.asset, Number(row.inUse) > 0)
+})
+
+/**
+ * `uploadVariant(bytes, of)`: the 800 px copy of an uploaded image (`POST /api/cms/assets?variant=800&of={id}`,
+ * docs/12 §7.3), made by the editor in the browser. Checked like an upload (magic bytes, header size, metadata removed),
+ * then against its image: the image must be wider than 800 px, the copy exactly 800 px wide with the same aspect ratio
+ * (±1 px of height for rounding), else `InvalidAsset` `variant`. Stored at `blog/a/{id}-800.{ext}` and named in
+ * `cms_assets.variants`; nothing is decoded on the server. A variant already there is kept and returned (`duplicate`).
+ * The row write is guarded (the image still exists and still has no variant): a lost race removes our object unless
+ * the winner stored the same key, and a deleted image is `AssetUnavailable`.
+ */
+export const uploadVariant = Effect.fn('uploadVariant')(function* (input: { readonly bytes: Uint8Array; readonly of: string }) {
+  if (input.bytes.length === 0) return yield* new InvalidAsset({ reason: 'empty' })
+  if (input.bytes.length > ASSET_LIMITS.bytes) return yield* new PayloadTooLarge()
+  const info = readImageInfo(input.bytes)
+  if (!info.ok) return yield* info.reason === 'type' ? new UnsupportedFileType() : new InvalidAsset({ reason: 'dimensions' })
+  const stripped = stripMetadata(input.bytes, info.mime)
+  if (stripped === null) return yield* new InvalidAsset({ reason: 'structure' })
+  const size = displaySize(info, stripped.orientation)
+  const parent = yield* requireRow(input.of)
+  const fits =
+    parent.r2Key.startsWith(OWN_PREFIX) &&
+    parent.width > VARIANT_WIDTH &&
+    size.width === VARIANT_WIDTH &&
+    Math.abs(size.height - (parent.height * VARIANT_WIDTH) / parent.width) <= 1
+  if (!fits) return yield* new InvalidAsset({ reason: 'variant' })
+  if (parent.variants?.[VARIANT] !== undefined) return { asset: yield* readAdmin(parent.id), duplicate: true } satisfies UploadResult
+
+  const key = `${OWN_PREFIX}${parent.id}-${VARIANT}.${ASSET_EXTENSION[info.mime]}`
+  const storage = yield* Storage
+  yield* storage.put(key, stripped.bytes, { contentType: info.mime })
+  const path = `$."${VARIANT}"`
+  const db = yield* Db
+  /** After a failed write: our object goes unless the row names it (the winner stored the same key). */
+  const keepOrRemove = db.use((d) => d.select({ variants: ca.variants }).from(ca).where(eq(ca.id, parent.id)).limit(1)).pipe(
+    Effect.flatMap((found) => (found[0]?.variants?.[VARIANT] === key ? Effect.void : storage.delete([key]))),
+  )
+  const raced = yield* runBatch((d) => [
+    guard(d, sql`EXISTS (SELECT 1 FROM ${ca} AS x WHERE x."id" = ${parent.id} AND json_extract(coalesce(x."variants", '{}'), ${path}) IS NULL)`),
+    d.update(ca).set({ variants: sql`json_set(coalesce(${ca.variants}, '{}'), ${path}, ${key})` }).where(eq(ca.id, parent.id)),
+  ]).pipe(
+    Effect.as(false),
+    Effect.catchTag('WriteConflict', () => Effect.succeed(true)),
+    // As in `uploadAsset`: a D1 error does not prove the write did not commit, so the object goes only when the row
+    // surely does not name it; if that read fails too, an unused object stays (never a broken image).
+    Effect.tapError(() => keepOrRemove.pipe(Effect.ignore)),
+  )
+  if (raced) yield* keepOrRemove.pipe(Effect.ignore)
+  return { asset: yield* readAdmin(parent.id), duplicate: raced } satisfies UploadResult
+})
+
 /** `updateAssetAlt(assetId, alt)`: the default (English) alt text offered when the image is placed. */
 export const updateAssetAlt = Effect.fn('updateAssetAlt')(function* (input: { readonly assetId: string; readonly alt: string | null }) {
   const alt = input.alt?.trim() || null
@@ -240,7 +314,7 @@ export const deleteAsset = Effect.fn('deleteAsset')(function* (input: { readonly
     Effect.catchTag('WriteConflict', () => usageOf(row).pipe(Effect.flatMap((now) => Effect.fail(new AssetInUse({ places: now.places }))))),
   )
   const storage = yield* Storage
-  yield* storage.delete([row.r2Key, ...Object.values(row.variants ?? {})]).pipe(
+  yield* storage.delete([...new Set([row.r2Key, ...Object.values(row.variants ?? {}), ...variantKeysOf(row)])]).pipe(
     Effect.catch(() => Effect.logWarning('cms asset object delete failed').pipe(Effect.annotateLogs({ asset: row.id }))),
   )
   return { deleted: true }

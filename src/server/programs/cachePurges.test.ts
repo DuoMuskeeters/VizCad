@@ -9,7 +9,7 @@ import { Db } from '../services/Db'
 import * as DbMemory from '../services/Db.memory'
 import { programLayer, rows, T0 } from '../testing/fixtures'
 import { toUnixSeconds } from '../time'
-import { D1_MAX_PARAMS, DRAIN_MAX_CALLS, drainCachePurges, enqueuePurges, INSERT_ROWS_PER_STATEMENT, LATE_PURGE_SECONDS, MAX_ATTEMPTS, PUBLISH_MAX_CALLS, RETRY_SECONDS } from './cachePurges'
+import { D1_MAX_PARAMS, DRAIN_MAX_CALLS, drainCachePurges, enqueuePurges, INSERT_ROWS_PER_STATEMENT, LATE_PURGE_SECONDS, MAX_ATTEMPTS, PUBLISH_MAX_CALLS, PURGE_LOG_KEEP, RETRY_SECONDS } from './cachePurges'
 import { DAILY, HOURLY, PURGE, runCron } from './cron'
 import { runBatch } from './shared'
 
@@ -202,6 +202,76 @@ describe('drainCachePurges', () => {
       assert.deepStrictEqual(yield* calls, [{ kind: 'url', urls: urls(2) }])
       const left = yield* rows('cachePurges')
       assert.isTrue(left.every((r) => toUnixSeconds(r.notBefore) === T0 + LATE_PURGE_SECONDS && r.attempts === 0))
+    })),
+  )
+})
+
+describe('purge log (the cache screen history)', () => {
+  it.effect('each change gets one entry (reason, subject, first target, target count); its rows point to it; no targets, no entry', () =>
+    within()(Effect.gen(function* () {
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: urls(3), host: false }, hostname: site.hostname, reason: 'publish', now: T0, subject: 'Hello · en' }))
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: [], host: true }, hostname: site.hostname, reason: 'texts', now: T0 + 1 }))
+      const db = yield* Db
+      const none = yield* db.use(async (d) => enqueuePurges(d, { targets: { urls: [], host: false }, hostname: site.hostname, reason: 'archive', now: T0 }))
+      assert.deepStrictEqual(none, [])
+      const log = yield* rows('cachePurgeLog')
+      assert.deepStrictEqual(log.map((e) => [e.id, e.reason, e.subject, e.sample, e.targets, e.host, e.purged, e.dropped]), [
+        [1, 'publish', 'Hello · en', urls(1)[0], 3, false, 0, 0],
+        [2, 'texts', null, 'host: vizcad.test', 1, true, 0, 0],
+      ])
+      const queued = yield* rows('cachePurges')
+      assert.deepStrictEqual(queued.filter((r) => r.kind === 'url').map((r) => r.logId), [1, 1, 1, 1, 1, 1])
+      assert.deepStrictEqual(queued.filter((r) => r.kind === 'host').map((r) => r.logId), [2, 2])
+    })),
+  )
+
+  it.effect('a long subject is cut to the column limit', () =>
+    within()(Effect.gen(function* () {
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: urls(1), host: false }, hostname: site.hostname, reason: 'publish', now: T0, subject: 'x'.repeat(500) }))
+      const [entry] = yield* rows('cachePurgeLog')
+      assert.strictEqual(entry?.subject?.length, 200)
+    })),
+  )
+
+  it.effect('a retry continuing an entry adds rows under it and no entry; its largest insert still binds at most 100 parameters', () =>
+    within()(Effect.gen(function* () {
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: urls(1), host: false }, hostname: site.hostname, reason: 'publish', now: T0 }))
+      const db = yield* Db
+      const statements = yield* db.use(async (d) => enqueuePurges(d, { targets: { urls: urls(150), host: true }, hostname: site.hostname, reason: 'retry', now: T0, logId: 1 }))
+      const params = statements.map((s) => s.toSQL().params.length)
+      assert.strictEqual(Math.max(...params), INSERT_ROWS_PER_STATEMENT * 7)
+      assert.isTrue(params.every((n) => n <= D1_MAX_PARAMS))
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: urls(2, 'r'), host: false }, hostname: site.hostname, reason: 'retry', now: T0, logId: 1 }))
+      assert.strictEqual((yield* rows('cachePurgeLog')).length, 1)
+      assert.isTrue((yield* rows('cachePurges')).every((r) => r.logId === 1))
+    })),
+  )
+
+  it.effect(`keeps the newest ${PURGE_LOG_KEEP} entries: adding one prunes the oldest`, () =>
+    within()(Effect.gen(function* () {
+      for (let i = 0; i < PURGE_LOG_KEEP + 3; i++) yield* runBatch((d) => enqueuePurges(d, { targets: { urls: urls(1, `k${i}-`), host: false }, hostname: site.hostname, reason: 'publish', now: T0 + i }))
+      const ids = (yield* rows('cachePurgeLog')).map((e) => e.id)
+      assert.strictEqual(ids.length, PURGE_LOG_KEEP)
+      assert.strictEqual(Math.min(...ids), 4)
+      assert.strictEqual(Math.max(...ids), PURGE_LOG_KEEP + 3)
+    })),
+  )
+
+  it.effect('the drain counts purged rows per entry, keeps the failure reason, and counts dropped (off-host) rows', () =>
+    within({ fail: (c) => (c.kind === 'url' && c.urls.includes(urls(1, 'bad')[0] ?? '') ? new CacheError({ reason: 'purge-unreachable' }) : undefined) })(Effect.gen(function* () {
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: urls(2), host: false }, hostname: site.hostname, reason: 'publish', now: T0 }))
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: ['https://viz-cad.com/blog'], host: false }, hostname: site.hostname, reason: 'manual', now: T0 }))
+      yield* drainCachePurges()
+      yield* TestClock.adjust(`${LATE_PURGE_SECONDS} seconds`)
+      yield* drainCachePurges()
+      const log = yield* rows('cachePurgeLog')
+      assert.deepStrictEqual(log.map((e) => [e.id, e.purged, e.dropped, e.lastError]), [[1, 4, 0, null], [2, 0, 2, null]])
+      // A failing target: the entry keeps the reason while its row waits.
+      yield* runBatch((d) => enqueuePurges(d, { targets: { urls: urls(1, 'bad'), host: false }, hostname: site.hostname, reason: 'publish', now: T0 + LATE_PURGE_SECONDS }))
+      yield* drainCachePurges()
+      const failed = (yield* rows('cachePurgeLog')).find((e) => e.id === 3)
+      assert.strictEqual(failed?.lastError, 'purge-unreachable')
+      assert.strictEqual(failed?.purged, 0)
     })),
   )
 })

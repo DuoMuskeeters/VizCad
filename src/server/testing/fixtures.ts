@@ -126,6 +126,7 @@ const tables = {
   accessLog: schema.accessLog,
   shareLinks: schema.shareLinks,
   cachePurges: schema.cachePurges,
+  cachePurgeLog: schema.cachePurgeLog,
   files: schema.files,
   fileVersions: schema.fileVersions,
   fileStars: schema.fileStars,

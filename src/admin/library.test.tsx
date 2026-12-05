@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps, ReactNode } from 'react'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '#/components/ui/test-utils'
 import { UiProvider } from '#/components/ui/UiProvider'
@@ -129,7 +129,8 @@ describe('images screen', () => {
 describe('cache screen', () => {
   it('lists the queue with failures; retry and clear act on the selected failed rows only', async () => {
     const { user, calls } = mount(<CachePage />)
-    expect(await screen.findByText('https://staging.viz-cad.com/blog/step-vs-iges')).toBeInTheDocument()
+    const queue = within((await screen.findByRole('heading', { name: 'Purge queue' })).closest('section') as HTMLElement)
+    expect(queue.getByText('https://staging.viz-cad.com/blog/step-vs-iges')).toBeInTheDocument()
     expect(screen.getByText('3 waiting · 2 failed')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry selected' })).toHaveAttribute('aria-disabled', 'true')
     // Only failed rows can be selected.
@@ -141,6 +142,23 @@ describe('cache screen', () => {
     await user.click(await screen.findByRole('button', { name: 'Select every failed row' }))
     await user.click(screen.getByRole('button', { name: 'Clear selected' }))
     expect(await screen.findByText('1 row cleared')).toBeInTheDocument()
+  })
+
+  it('lists the last changes with what became of their purges', async () => {
+    mount(<CachePage />)
+    const history = within((await screen.findByRole('heading', { name: 'Last 50 changes' })).closest('section') as HTMLElement)
+    const items = history.getAllByRole('listitem')
+    expect(items).toHaveLength(5)
+    expect(within(items[0] as HTMLElement).getByText('Measuring parts in the browser · en')).toBeInTheDocument()
+    expect(within(items[0] as HTMLElement).getByText('Waiting')).toBeInTheDocument()
+    expect(within(items[0] as HTMLElement).getByText('14 purged · 14 waiting')).toBeInTheDocument()
+    expect(within(items[2] as HTMLElement).getByText('Failed')).toBeInTheDocument()
+    expect(within(items[2] as HTMLElement).getByText('Last error: api-error')).toBeInTheDocument()
+    // No subject: the reason names the change, the first target says where it went.
+    expect(within(items[3] as HTMLElement).getAllByText('Manual purge')).toHaveLength(2)
+    expect(within(items[3] as HTMLElement).getByText('Partly purged')).toBeInTheDocument()
+    expect(within(items[4] as HTMLElement).getByText('Purged')).toBeInTheDocument()
+    expect(within(items[4] as HTMLElement).getByText('6 targets')).toBeInTheDocument()
   })
 
   it('a manual purge of a URL off the site is refused under the field; the host purge asks first', async () => {
@@ -174,6 +192,27 @@ describe('editor 6c-2', () => {
     expect(alt).toHaveValue('A STEP assembly in the viewer')
     await user.click(screen.getByRole('button', { name: 'Insert' }))
     await waitFor(() => expect((screen.getByRole('textbox', { name: 'Text (Markdown)' }) as HTMLTextAreaElement).value).toContain('![A STEP assembly in the viewer](data:image/svg+xml'))
+  })
+
+  it('the SEO tab shows the share card as the page will announce it, and whether the image fits 1200 × 630', async () => {
+    const { user } = mount(<PostEditor postId="post-1" locale="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'SEO' }))
+    const card = (await screen.findByText('Social card preview')).closest('figure') as HTMLElement
+    expect(within(card).getByText('STEP vs IGES: which neutral CAD format to send · VizCad Blog')).toBeInTheDocument()
+    expect(within(card).getByText('What each format keeps, what it loses, and how to open both in the browser.')).toBeInTheDocument()
+    expect(within(card).getByText(window.location.host)).toBeInTheDocument()
+    expect(within(card).getByText(/No image: shared links show text only/)).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /Meta description/ }), 'Short and clear.')
+    expect(within(card).getByText('Short and clear.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Choose social image' }))
+    await user.click(await screen.findByRole('button', { name: /A STEP assembly in the viewer/ }))
+    expect(await within(card).findByText('Image: the OG image')).toBeInTheDocument()
+    // jsdom loads no pictures: the card measures the image when it loads.
+    const img = card.querySelector('img') as HTMLImageElement
+    Object.defineProperty(img, 'naturalWidth', { value: 1600 })
+    Object.defineProperty(img, 'naturalHeight', { value: 900 })
+    fireEvent.load(img)
+    expect(await within(card).findByText(/1600 × 900: about 7% is cut from the top and bottom/)).toBeInTheDocument()
   })
 
   it('choosing a cover sends its asset id with the post fields', async () => {

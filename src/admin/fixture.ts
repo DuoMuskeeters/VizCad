@@ -6,7 +6,7 @@
 import { LOCALES, type Locale } from '#/i18n/locales'
 import { legalFixture } from './fixtureLegal'
 import { siteFixture } from './fixtureSite'
-import type { AdminAsset, AdminAuthor, AdminPost, AdminPostRow, LocaleState, PreviewResult, TranslationFields } from '#/shared/cmsTypes'
+import { type AdminAsset, type AdminAuthor, type AdminPost, type AdminPostRow, type LocaleState, type PreviewResult, type PurgeLogEntry, purgeLogStatus, type TranslationFields } from '#/shared/cmsTypes'
 
 export type AdminScenario = 'admin' | 'admin-empty' | 'admin-denied' | 'admin-anon' | 'admin-nopurge'
 
@@ -71,8 +71,8 @@ const picture = (hue: number) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="hsl(${hue} 40% 70%)"/><circle cx="80" cy="60" r="28" fill="hsl(${hue} 40% 45%)"/></svg>`)}`
 
 const seedAssets = (): Array<AdminAsset> => [
-  { id: 'asset-2', url: picture(200), mime: 'image/webp', bytes: 182_000, width: 1600, height: 900, alt: 'A STEP assembly in the viewer', createdAt: T - 86_400, inUse: true },
-  { id: 'asset-1', url: picture(30), mime: 'image/png', bytes: 64_000, width: 800, height: 600, alt: null, createdAt: T - 2 * 86_400, inUse: false },
+  { id: 'asset-2', url: picture(200), mime: 'image/webp', bytes: 182_000, width: 1600, height: 900, alt: 'A STEP assembly in the viewer', createdAt: T - 86_400, inUse: true, variant: picture(210) },
+  { id: 'asset-1', url: picture(30), mime: 'image/png', bytes: 64_000, width: 800, height: 600, alt: null, createdAt: T - 2 * 86_400, inUse: false, variant: null },
 ]
 
 const seedAuthors = (): Array<AdminAuthor> => [
@@ -96,6 +96,19 @@ const seedPurges = () => [
   { id: 2, kind: 'host' as const, target: 'staging.viz-cad.com', reason: 'texts', attempts: 10, lastError: 'rate-limited', notBefore: T - 300, createdAt: T - 3600, failed: true },
   { id: 3, kind: 'url' as const, target: 'https://staging.viz-cad.com/blog', reason: 'publish', attempts: 1, lastError: 'api-error', notBefore: T + 60, createdAt: T, failed: false },
 ]
+
+const seedHistory = (): Array<PurgeLogEntry> => {
+  const entry = (id: number, reason: string, subject: string | null, sample: string, targets: number, counts: Pick<PurgeLogEntry, 'purged' | 'dropped' | 'pending' | 'failed'>, lastError: string | null = null): PurgeLogEntry => ({
+    id, reason, subject, sample, targets, host: sample.startsWith('host:'), createdAt: T - (10 - id) * 600, ...counts, lastError, status: purgeLogStatus(counts),
+  })
+  return [
+    entry(5, 'publish', 'Measuring parts in the browser · en', 'https://staging.viz-cad.com/blog/measuring-in-the-browser', 14, { purged: 14, dropped: 0, pending: 14, failed: 0 }),
+    entry(4, 'texts', 'shared · tr', 'host: staging.viz-cad.com', 1, { purged: 0, dropped: 0, pending: 0, failed: 2 }, 'rate-limited'),
+    entry(3, 'publish', 'STEP vs IGES · en', 'https://staging.viz-cad.com/blog/step-vs-iges', 18, { purged: 34, dropped: 0, pending: 0, failed: 2 }, 'api-error'),
+    entry(2, 'manual', null, 'https://staging.viz-cad.com/pricing', 1, { purged: 0, dropped: 2, pending: 0, failed: 0 }),
+    entry(1, 'page', 'landing · en', 'https://staging.viz-cad.com/', 6, { purged: 12, dropped: 0, pending: 0, failed: 0 }),
+  ]
+}
 
 const row = (post: AdminPost): AdminPostRow => ({
   id: post.id,
@@ -130,10 +143,19 @@ export const fixtureCmsFetch = (scenario: AdminScenario): typeof fetch => {
     const operation = url.split('/api/cms/')[1] ?? ''
     if (scenario === 'admin-anon') return fail(401, 'Unauthenticated')
     if (scenario === 'admin-denied') return fail(403, 'PermissionDenied')
-    if (operation === 'assets') {
+    if (operation.startsWith('assets')) {
       const blob = init?.body instanceof Blob ? init.body : null
       if (blob === null || !['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)) return fail(415, 'UnsupportedFileType')
-      const asset: AdminAsset = { id: `asset-${assets.length + 1}`, url: picture(assets.length * 70), mime: blob.type, bytes: blob.size, width: 1600, height: 900, alt: null, createdAt: T, inUse: false }
+      const of = new URLSearchParams(operation.split('?')[1] ?? '').get('of')
+      if (of !== null) {
+        // `?variant=800&of={id}`: the smaller copy joins its image.
+        const parent = assets.find((a) => a.id === of)
+        if (parent === undefined) return fail(404, 'AssetUnavailable')
+        const withVariant = { ...parent, variant: parent.variant ?? picture(assets.indexOf(parent) * 70 + 10) }
+        assets.splice(assets.indexOf(parent), 1, withVariant)
+        return ok({ asset: withVariant, duplicate: parent.variant !== null })
+      }
+      const asset: AdminAsset = { id: `asset-${assets.length + 1}`, url: picture(assets.length * 70), mime: blob.type, bytes: blob.size, width: 1600, height: 900, alt: null, createdAt: T, inUse: false, variant: null }
       assets.unshift(asset)
       return ok({ asset, duplicate: false })
     }
@@ -149,7 +171,13 @@ export const fixtureCmsFetch = (scenario: AdminScenario): typeof fetch => {
     }
     switch (operation) {
       case 'listPurges':
-        return ok({ configured: scenario !== 'admin-nopurge', total: queued + purges.length, failed: purges.filter((p) => p.failed).length, rows: body['limit'] === 1 ? purges.slice(0, 1) : purges })
+        return ok({
+          configured: scenario !== 'admin-nopurge',
+          total: queued + purges.length,
+          failed: purges.filter((p) => p.failed).length,
+          rows: body['limit'] === 1 ? purges.slice(0, 1) : purges,
+          history: scenario === 'admin-empty' ? [] : seedHistory(),
+        })
       case 'retryPurges':
       case 'clearPurges': {
         const ids = new Set(body['ids'] as Array<number>)
