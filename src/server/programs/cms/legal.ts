@@ -238,16 +238,18 @@ export const publishLegal = Effect.fn('publishLegal')(function* (input: { readon
       .orderBy(desc(ld.version))
       .limit(1),
   )
-  if (previous !== undefined && row.effectiveAt.getTime() < previous.effectiveAt.getTime())
+  const nowS = yield* nowSeconds
+  // The highest published version is the one in force (public page, sign-up acceptance): a future effective date would
+  // make it current before it applies. Publish on or after the effective date instead.
+  if ((previous !== undefined && row.effectiveAt.getTime() < previous.effectiveAt.getTime()) || toUnixSeconds(row.effectiveAt) > nowS)
     return yield* new PublishBlocked({ reason: 'invalid-fields', fields: ['effectiveAt'] })
   const rendered = yield* renderForStorage(text.contentMd, row.locale)
   yield* requireConfigured
   const { siteUrl } = yield* AppConfig
-  const targets = affectedUrls(siteUrl, { kind: 'legal', legalKind: row.kind, locale: row.locale, first: previous === undefined })
-  const nowS = yield* nowSeconds
+  const targets = affectedUrls(siteUrl, { kind: 'legal', legalKind: row.kind, locale: row.locale, first: previous === undefined, version: row.version })
   yield* runBatch((d) => [
     // The text published is the text that was read: a save in between makes the batch fail instead of being overwritten.
-    guard(d, sql`EXISTS (SELECT 1 FROM ${ld} WHERE ${ld.id} = ${row.id} AND ${ld.publishedAt} IS NULL AND ${ld.contentMd} = ${row.contentMd})`),
+    guard(d, sql`EXISTS (SELECT 1 FROM ${ld} WHERE ${ld.id} = ${row.id} AND ${ld.publishedAt} IS NULL AND ${ld.contentMd} = ${row.contentMd} AND ${ld.title} = ${row.title} AND ${ld.effectiveAt} = ${toUnixSeconds(row.effectiveAt)})`),
     d
       .update(ld)
       .set({ contentMd: text.contentMd, contentHtml: rendered.html, publishedAt: fromUnixSeconds(nowS) })

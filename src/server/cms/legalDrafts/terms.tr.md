@@ -8,13 +8,13 @@ VizCad, 3B CAD dosyalarını (örneğin STEP, IGES, STL, OBJ, PLY ve 3MF) saklam
 
 Bir dosya yüklediğinde tarayıcın bir görüntüleme kopyası (GLB model) ve küçük resim üretebilir; bunlar orijinalin yanında saklanır. Orijinal dosya her zaman yüklediğin hâliyle kalır.
 
-Özellikleri değiştirebilir, ekleyebilir ya da kaldırabiliriz. Saklanan dosyalarına erişimi önceden haber vermeden kaldırmayız (bkz. madde 9).
+Özellikleri değiştirebilir, ekleyebilir ya da kaldırabiliriz. Saklanan dosyalarına erişimi önceden haber vermeden kaldırmayız (bkz. madde 9); madde 6'daki durumlar hariç. [[KARAR: madde 6'daki askıya alma kurallarıyla uyumlu hale getirilmeli]]
 
 ## 2. Hesaplar
 
 - Yükleme, yorum ve workspace yönetimi için hesap gerekir. E-posta adresi ve parolayla ya da sunulduğu yerde Google ile kaydolursun. E-posta adresini doğrulaman gerekir.
 - Doğru bilgi ver ve parolanı gizli tut. Hesabın altında olanlardan sen sorumlusun. Başkasının hesabını kullandığını düşünürsen hemen bize bildir.
-- Yaşadığın yerde bu sözleşmeyi yapabilecek yaşta ve en az 16 yaşında olmalısın.
+- Yaşadığın yerde bu sözleşmeyi yapabilecek yaşta ve en az 16 yaşında olmalısın. [[KARAR: yaş sınırı, 16 ya da 18]]
 - Bir kişi, bir hesap. Hesaplar paylaşılamaz.
 
 ## 3. Workspace'ler, üyeler ve misafirler

@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
+import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { LegalArticle, LegalMessage } from '#/components/marketing/legal/LegalArticle'
 import { legalFailedHead, legalHead } from '#/components/marketing/legal/head'
 import { pageHeaders } from '#/components/marketing/pageHeaders'
@@ -10,7 +10,8 @@ const VERSION_MAX = 10_000
 
 /**
  * `/legal/{kind}/v/{n}` (docs/12 §8.2): one published version exactly as it was, in the URL's locale only (no English
- * fallback), `noindex`. A published version never changes, so the cached page never needs a purge.
+ * fallback), `noindex`. The current version's own number redirects to the main page (it is not an archive). Publishing
+ * purges every `/v/{n}` of the document (their version history changes).
  */
 export const Route = createFileRoute('/{-$locale}/legal/$kind/v/$version')({
   loader: async ({ params }) => {
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/{-$locale}/legal/$kind/v/$version')({
     const { loadLegal } = await import('#/components/marketing/legal/data')
     const result = await loadLegal({ data: { kind: params.kind, locale, version } })
     if (!result.ok && result.status === 404) throw notFound()
+    if (result.ok && result.data.versions[0]?.version === result.data.version) throw redirect({ href: paths.legal(locale, params.kind), statusCode: 301 })
     return result
   },
   staleTime: Infinity,

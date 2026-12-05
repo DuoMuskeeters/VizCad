@@ -61,7 +61,7 @@ Cloudflare küresel bir ağ işletir; verilerin ABD dahil bulunduğun ülke dı�
 | Aktivite kaydı | 365 gün |
 | Güvenlik kaydı (IP adresi, tarayıcı) | 90 gün |
 | İletişim mesajları | 365 gün |
-| Oturumlar | süresi dolana ya da çıkış yapana kadar |
+| Oturumlar | süresi dolana ya da çıkış yapana kadar [[KARAR: süresi dolan oturum kayıtları (IP ve tarayıcı bilgisiyle) henüz silinmiyor; temizlik işi eklenmeli ya da gerçek süre yazılmalı]] |
 | Yedekler | [[KARAR: D1 ve R2 yedek süresi]] |
 
 ## 7. Hakların
@@ -74,11 +74,11 @@ Hesap silme henüz uygulamada bir düğme değil: bize yaz, hesabını ve kişis
 
 ## 8. Güvenlik
 
-Bağlantılar şifrelidir (HTTPS). Parolalar yalnız tuzlanmış özet olarak saklanır; Google belirteçleri ve bağlantı parolaları şifreli ya da özet olarak tutulur. Dosya erişimi her istekte denetlenir. Sistemlere yalnız birkaç yönetici erişebilir ve erişimleri kaydedilir.
+Bağlantılar şifrelidir (HTTPS). Parolalar yalnız tuzlanmış özet olarak saklanır; Google belirteçleri ve bağlantı parolaları şifreli ya da özet olarak tutulur. Dosya erişimi her istekte denetlenir. Sistemlere yalnız birkaç yönetici erişebilir. [[KARAR: yöneticilerin veritabanı ve depolama erişimi bugün VizCad tarafından kaydedilmiyor; eklenmeli ya da bu iddia çıkarılmalı]]
 
 ## 9. Çocuklar
 
-VizCad 16 yaşından küçükler için değildir; bilerek onların verisini toplamayız.
+VizCad 16 yaşından küçükler için değildir; bilerek onların verisini toplamayız. [[KARAR: yaş sınırı (16, ya da Türkiye'de sözleşme ehliyeti için 18)]]
 
 ## 10. Değişiklikler
 

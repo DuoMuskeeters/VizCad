@@ -60,7 +60,7 @@ export type ContentChange =
    * A legal version was published in `locale`. `first`: the document's first version in that locale (its hreflang
    * alternates and every legal page's document list change).
    */
-  | { readonly kind: 'legal'; readonly legalKind: LegalKind; readonly locale: Locale; readonly first: boolean }
+  | { readonly kind: 'legal'; readonly legalKind: LegalKind; readonly locale: Locale; readonly first: boolean; readonly version: number }
 
 export interface PurgeTargets {
   /** Absolute URLs, deduplicated, in a stable order. */
@@ -168,7 +168,9 @@ const changePaths = (change: ContentChange): { readonly paths: Array<string>; re
       } else {
         for (const locale of change.locale === 'en' ? legalLocalesOf(change.legalKind) : [change.locale]) out.push(paths.legal(locale, change.legalKind))
       }
-      // Old versions (`/v/{n}`) never change: an archive page shows its own text and a link to the current page only.
+      // Archive pages (`/v/{n}`) list the version history, and the new version's own `/v/{n}` redirected to the current
+      // page before: purge every version page of the document in that locale.
+      for (let n = 1; n <= change.version; n++) out.push(`${paths.legal(change.locale, change.legalKind)}/v/${n}`)
       const sitemaps = change.first ? LOCALES : [change.locale]
       // llms.txt links the English legal pages.
       return { paths: [...out, ...sitemaps.map((locale) => paths.sitemap(locale)), paths.sitemapIndex(), paths.llms()], host: false }

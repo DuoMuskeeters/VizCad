@@ -61,7 +61,7 @@ Cloudflare runs a global network, so your data may be processed in countries oth
 | Activity log | 365 days |
 | Security log (IP address, browser) | 90 days |
 | Contact messages | 365 days |
-| Sessions | until they expire or you sign out |
+| Sessions | until they expire or you sign out [[TO DECIDE: expired session rows (with IP and browser) are not deleted yet; add a cleanup job or state the real period]] |
 | Backups | [[TO DECIDE: backup period of D1 and R2]] |
 
 ## 7. Your rights
@@ -74,11 +74,11 @@ Account deletion is not yet a button in the app: write to us and we delete your 
 
 ## 8. Security
 
-Connections are encrypted (HTTPS). Passwords are stored only as salted hashes; Google tokens and link passwords are stored encrypted or hashed. Access to files is checked on every request. Only a few administrators can reach the systems, and their access is logged.
+Connections are encrypted (HTTPS). Passwords are stored only as salted hashes; Google tokens and link passwords are stored encrypted or hashed. Access to files is checked on every request. Only a few administrators can reach the systems. [[TO DECIDE: staff access to the database and storage is not logged by VizCad today; implement it or drop the claim]]
 
 ## 9. Children
 
-VizCad is not meant for children under 16 and we do not knowingly collect their data.
+VizCad is not meant for children under 16 and we do not knowingly collect their data. [[TO DECIDE: minimum age (16, or 18 for contract capacity in Turkey)]]
 
 ## 10. Changes
 

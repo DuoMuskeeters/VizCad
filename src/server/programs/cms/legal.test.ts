@@ -89,6 +89,16 @@ describe('legal drafts (docs/12 §8.2, 6e)', () => {
 })
 
 describe('publishLegal', () => {
+  it.effect('refuses an effective date in the future (the highest version is the one in force)', () =>
+    run(Effect.gen(function* () {
+      const draft = yield* readyDraft('terms', 'en', reviewed, T0 + 3 * DAY)
+      const blocked = yield* publishLegal({ id: draft.id }).pipe(Effect.flip)
+      assert.strictEqual(blocked._tag, 'PublishBlocked')
+      yield* TestClock.adjust(`${3 * DAY} seconds`)
+      assert.strictEqual((yield* publishLegal({ id: draft.id })).version, 1)
+    })),
+  )
+
   it.effect('refuses the DRAFT notice and open items, then publishes the reviewed text with its purges', () =>
     run(Effect.gen(function* () {
       const draft = yield* createLegalDraft({ kind: 'terms', locale: 'en' }, admin)

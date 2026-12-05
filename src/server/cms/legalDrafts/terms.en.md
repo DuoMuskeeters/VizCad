@@ -8,13 +8,13 @@ VizCad is a web application for storing, viewing, sharing and discussing 3D CAD 
 
 When you upload a file, your browser may create a viewing copy (a GLB model) and a thumbnail, and these are stored next to the original. The original file is always kept as you uploaded it.
 
-We may change, add or remove features. We will not remove access to your stored files without notice (see section 9).
+We may change, add or remove features. We will not remove access to your stored files without notice (see section 9), except as section 6 allows. [[TO DECIDE: align with the suspension rules in section 6]]
 
 ## 2. Accounts
 
 - You need an account to upload, comment or manage a workspace. You sign up with an email address and a password, or with Google where it is offered. You must confirm your email address.
 - Give true information and keep your password secret. You are responsible for what happens under your account. Tell us at once if you think someone else used it.
-- You must be old enough to enter into this agreement where you live, and at least 16 years old.
+- You must be old enough to enter into this agreement where you live, and at least 16 years old. [[TO DECIDE: minimum age, 16 or 18]]
 - One person, one account. Accounts may not be shared.
 
 ## 3. Workspaces, members and guests
