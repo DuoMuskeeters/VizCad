@@ -327,8 +327,10 @@ const en = {
     'other-locales-live': 'Other languages are live.',
     'published-before': 'A post that was published once can only be archived.',
     'render-limit': 'The text nests too deep or renders too large. Flatten lists and quotes, or split the post.',
+    'no-controller': 'Set the data controller in Settings first.',
+    'draft-marker': 'Remove the DRAFT notice and every [[TO DECIDE]] item first (after legal review).',
   } as Record<string, string>,
-  fields: { name: 'Display name', sameAs: 'Profiles', alt: 'Alt text', slug: 'Slug', title: 'Title', excerpt: 'Excerpt', contentMd: 'Text', metaTitle: 'Meta title', metaDescription: 'Meta description', keywords: 'Keywords', coverAlt: 'Alt text', category: 'Category', tags: 'Tags', description: 'Description', legalName: 'Legal name', contactRecipient: 'Recipient', controllerName: 'Name', controllerAddress: 'Address', controllerEmail: 'Email' } as Record<string, string>,
+  fields: { name: 'Display name', sameAs: 'Profiles', alt: 'Alt text', slug: 'Slug', title: 'Title', excerpt: 'Excerpt', contentMd: 'Text', metaTitle: 'Meta title', metaDescription: 'Meta description', keywords: 'Keywords', coverAlt: 'Alt text', category: 'Category', tags: 'Tags', description: 'Description', legalName: 'Legal name', contactRecipient: 'Recipient', controllerName: 'Name', controllerAddress: 'Address', controllerEmail: 'Email', changeSummary: 'What changed', effectiveAt: 'Effective date' } as Record<string, string>,
   errors: {
     tooLong: (max: number) => `Too long: at most ${max}.`,
     tooLongBytes: (kb: number) => `Too long for one post: at most ${kb} KB of Markdown. Split it into two posts.`,
@@ -673,8 +675,10 @@ const tr: AdminText = {
     'other-locales-live': 'Başka diller yayında.',
     'published-before': 'Bir kez yayınlanmış yazı yalnız arşivlenebilir.',
     'render-limit': 'Metin çok derin iç içe ya da çok büyük çıkıyor. Liste ve alıntıları sadeleştir ya da yazıyı böl.',
+    'no-controller': 'Önce Ayarlar\u2019da veri sorumlusunu tanımla.',
+    'draft-marker': 'Önce TASLAK notunu ve her [[KARAR]] maddesini kaldır (hukuki incelemeden sonra).',
   },
-  fields: { name: 'Görünen ad', sameAs: 'Profiller', alt: 'Alt metin', slug: 'Slug', title: 'Başlık', excerpt: 'Özet', contentMd: 'Metin', metaTitle: 'Meta başlık', metaDescription: 'Meta açıklama', keywords: 'Anahtar kelimeler', coverAlt: 'Alt metin', category: 'Kategori', tags: 'Etiketler', description: 'Açıklama', legalName: 'Resmî ad', contactRecipient: 'Alıcı', controllerName: 'Ad', controllerAddress: 'Adres', controllerEmail: 'E-posta' },
+  fields: { name: 'Görünen ad', sameAs: 'Profiller', alt: 'Alt metin', slug: 'Slug', title: 'Başlık', excerpt: 'Özet', contentMd: 'Metin', metaTitle: 'Meta başlık', metaDescription: 'Meta açıklama', keywords: 'Anahtar kelimeler', coverAlt: 'Alt metin', category: 'Kategori', tags: 'Etiketler', description: 'Açıklama', legalName: 'Resmî ad', contactRecipient: 'Alıcı', controllerName: 'Ad', controllerAddress: 'Adres', controllerEmail: 'E-posta', changeSummary: 'Ne değişti', effectiveAt: 'Yürürlük tarihi' },
   errors: {
     tooLong: (max) => `Çok uzun: en çok ${max}.`,
     tooLongBytes: (kb) => `Tek yazı için çok uzun: en çok ${kb} KB Markdown. Yazıyı ikiye böl.`,

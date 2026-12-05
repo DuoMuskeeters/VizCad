@@ -74,6 +74,11 @@ export interface HeadInput {
   readonly jsonLd?: ReadonlyArray<JsonLd>
   /** Preview, old legal versions: `noindex, nofollow` (the Worker adds the header for app routes). */
   readonly noindex?: boolean
+  /**
+   * `false`: no hreflang and no `og:locale:alternate` (a page that exists in one locale only, like the Turkish-only KVKK
+   * notice, or an archived legal version). The canonical is still the page's own URL when it is in `alternates`.
+   */
+  readonly hreflang?: boolean
   /** Extra `<link>`s (RSS alternate, LCP image preload). */
   readonly links?: ReadonlyArray<HeadLink>
 }
@@ -99,9 +104,9 @@ export const canonicalUrl = (input: Pick<HeadInput, 'siteUrl' | 'locale' | 'alte
 export const buildHead = (input: HeadInput): Head => {
   const live = input.alternates[input.locale] !== undefined
   const canonical = canonicalUrl(input)
-  const locales = liveLocales(input.alternates)
+  const locales = input.hreflang === false ? [] : liveLocales(input.alternates)
 
-  const hreflang: Array<HeadLink> = live
+  const hreflang: Array<HeadLink> = live && input.hreflang !== false
     ? [
         ...locales.map((locale) => ({ rel: 'alternate', hrefLang: locale, href: absolute(input.siteUrl, input.alternates[locale] ?? input.alternates.en) })),
         { rel: 'alternate', hrefLang: 'x-default', href: absolute(input.siteUrl, input.alternates.en) },

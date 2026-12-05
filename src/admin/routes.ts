@@ -13,6 +13,8 @@ export type AdminRoute =
   | { readonly screen: 'texts' }
   | { readonly screen: 'settings' }
   | { readonly screen: 'messages' }
+  | { readonly screen: 'legal' }
+  | { readonly screen: 'legalDraft'; readonly draftId: string }
   | { readonly screen: 'post'; readonly postId: string }
   | { readonly screen: 'preview'; readonly postId: string; readonly locale: Locale }
   | { readonly screen: 'home' }
@@ -35,11 +37,15 @@ export const parseAdminPath = (splat: string): AdminRoute => {
   if (parts[0] !== 'cms') return { screen: 'missing' }
   const [, section, ...rest] = parts
   if (section === 'posts' && rest.length === 0) return { screen: 'posts' }
-  if ((section === 'authors' || section === 'assets' || section === 'cache' || section === 'messages' || section === 'pages' || section === 'texts' || section === 'settings') && rest.length === 0)
+  if ((section === 'authors' || section === 'assets' || section === 'cache' || section === 'messages' || section === 'pages' || section === 'texts' || section === 'settings' || section === 'legal') && rest.length === 0)
     return { screen: section }
   if (section === 'pages' && rest.length === 1) {
     const pageKey = rest[0] ?? ''
     return (SEO_PAGES as ReadonlyArray<string>).includes(pageKey) ? { screen: 'page', pageKey: pageKey as SeoPage } : { screen: 'missing' }
+  }
+  if (section === 'legal' && rest.length === 1) {
+    const draftId = decode(rest[0] ?? '')
+    return draftId === null || draftId === '' ? { screen: 'missing' } : { screen: 'legalDraft', draftId }
   }
   if (section === 'posts' && rest.length === 1) {
     const postId = decode(rest[0] ?? '')
@@ -69,6 +75,8 @@ export const adminPaths = {
   },
   settings: () => '/admin/cms/settings',
   messages: () => '/admin/cms/messages',
+  legal: () => '/admin/cms/legal',
+  legalDraft: (draftId: string) => `/admin/cms/legal/${encodeURIComponent(draftId)}`,
   post: (postId: string, locale?: Locale) => `/admin/cms/posts/${encodeURIComponent(postId)}${locale === undefined || locale === 'en' ? '' : `?locale=${locale}`}`,
   preview: (postId: string, locale: Locale) => `/admin/cms/preview/post/${encodeURIComponent(postId)}/${locale}`,
 }

@@ -4,6 +4,7 @@
  * production builds. It imitates the answers the editor needs, not the server's rules (programs/cms/posts.ts has those).
  */
 import { LOCALES, type Locale } from '#/i18n/locales'
+import { legalFixture } from './fixtureLegal'
 import { siteFixture } from './fixtureSite'
 import type { AdminAsset, AdminAuthor, AdminPost, AdminPostRow, LocaleState, PreviewResult, TranslationFields } from '#/shared/cmsTypes'
 
@@ -123,6 +124,7 @@ export const fixtureCmsFetch = (scenario: AdminScenario): typeof fetch => {
   const authors = scenario === 'admin-empty' ? [] : seedAuthors()
   let purges = scenario === 'admin-empty' ? [] : seedPurges()
   const site = siteFixture(scenario !== 'admin-empty', scenario !== 'admin-nopurge')
+  const legal = legalFixture(scenario !== 'admin-empty')
   return async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const operation = url.split('/api/cms/')[1] ?? ''
@@ -140,6 +142,11 @@ export const fixtureCmsFetch = (scenario: AdminScenario): typeof fetch => {
     const locale = body['locale'] as Locale
     const siteAnswer = site(operation, body, ok, fail)
     if (siteAnswer !== null) return siteAnswer
+    if (operation.includes('Legal')) {
+      const current = (await site('getSettings', {}, ok, fail)?.json()) as { data?: { settings?: { legalController?: unknown } } } | undefined
+      const legalAnswer = legal(operation, body, ok, fail, current?.data?.settings?.legalController != null)
+      if (legalAnswer !== null) return legalAnswer
+    }
     switch (operation) {
       case 'listPurges':
         return ok({ configured: scenario !== 'admin-nopurge', total: queued + purges.length, failed: purges.filter((p) => p.failed).length, rows: body['limit'] === 1 ? purges.slice(0, 1) : purges })

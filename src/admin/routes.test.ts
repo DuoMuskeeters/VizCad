@@ -18,12 +18,17 @@ describe('admin splat routing', () => {
     expect(parseAdminPath('cms/cache/x')).toEqual({ screen: 'missing' })
     expect(parseAdminPath('cms/messages')).toEqual({ screen: 'messages' })
     expect(parseAdminPath('cms/messages/x')).toEqual({ screen: 'missing' })
+    expect(parseAdminPath('cms/legal')).toEqual({ screen: 'legal' })
+    expect(parseAdminPath('cms/legal/d1')).toEqual({ screen: 'legalDraft', draftId: 'd1' })
+    expect(parseAdminPath('cms/legal/d1/x')).toEqual({ screen: 'missing' })
+    expect(parseAdminPath('cms/legal/%E0%A4%A')).toEqual({ screen: 'missing' })
   })
 
   it('builds the paths it parses', () => {
     expect(parseAdminPath(adminPaths.post('a b').slice('/admin/'.length))).toEqual({ screen: 'post', postId: 'a b' })
     expect(adminPaths.post('p', 'tr')).toBe('/admin/cms/posts/p?locale=tr')
     expect(adminPaths.post('p', 'en')).toBe('/admin/cms/posts/p')
+    expect(parseAdminPath(adminPaths.legalDraft('a/b').slice('/admin/'.length))).toEqual({ screen: 'legalDraft', draftId: 'a/b' })
     expect(localeOfSearch('?locale=de')).toBe('de')
     expect(localeOfSearch('?locale=xx')).toBe('en')
   })

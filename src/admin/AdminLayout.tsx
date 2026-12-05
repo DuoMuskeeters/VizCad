@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from '@tanstack/react-router'
-import { ArrowLeft, DatabaseZap, FileText, Image, Inbox, Languages, LayoutTemplate, Settings, UserRound } from 'lucide-react'
+import { ArrowLeft, DatabaseZap, FileText, Image, Inbox, Languages, LayoutTemplate, Scale, Settings, UserRound } from 'lucide-react'
 import { AppShell, SidebarNav, SidebarNavItem, SidebarSection } from '#/components/ui/AppShell'
 import { Button } from '#/components/ui/Button'
 import { Logo } from '#/components/ui/Logo'
@@ -8,6 +8,7 @@ import { InlineAlert } from '#/components/ui/Notice'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { AdminLink } from './AdminLink'
 import { cmsCall } from './api'
+import { legalText } from './legalText'
 import { messagesText } from './messagesText'
 import { adminPaths } from './routes'
 import { useAdminText } from './text'
@@ -93,6 +94,9 @@ export const AdminLayout = ({ children }: { children: ReactNode }) => {
         </SidebarNavItem>
         <SidebarNavItem asChild icon={<Inbox />} current={pathname.startsWith('/admin/cms/messages')}>
           <AdminLink href={adminPaths.messages()}>{messagesText(locale).nav}</AdminLink>
+        </SidebarNavItem>
+        <SidebarNavItem asChild icon={<Scale />} current={pathname.startsWith('/admin/cms/legal')}>
+          <AdminLink href={adminPaths.legal()}>{legalText(locale).nav}</AdminLink>
         </SidebarNavItem>
         <SidebarNavItem asChild icon={<Settings />} current={pathname.startsWith('/admin/cms/settings')}>
           <AdminLink href={adminPaths.settings()}>{text.nav.settings}</AdminLink>

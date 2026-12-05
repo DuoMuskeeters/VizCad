@@ -6,6 +6,7 @@ import { AdminLayout } from './AdminLayout'
 import { AssetsPage } from './AssetsPage'
 import { AuthorsPage } from './AuthorsPage'
 import { CachePage } from './CachePage'
+import { LegalDraftPage, LegalPage } from './LegalPage'
 import { PageDetail, PagesPage } from './PagesPage'
 import { MessagesPage } from './MessagesPage'
 import { PostEditor } from './PostEditor'
@@ -49,6 +50,10 @@ export const AdminApp = () => {
         <SettingsPage />
       ) : route.screen === 'messages' ? (
         <MessagesPage />
+      ) : route.screen === 'legal' ? (
+        <LegalPage />
+      ) : route.screen === 'legalDraft' ? (
+        <LegalDraftPage key={route.draftId} draftId={route.draftId} />
       ) : route.screen === 'missing' ? (
         <Missing />
       ) : null}

@@ -65,7 +65,9 @@ import { Route as ApiFilesFileIdModelRouteImport } from './routes/api/files/$fil
 import { Route as ApiFilesFileIdSceneRouteImport } from './routes/api/files/$fileId/scene'
 import { Route as ApiFilesFileIdThumbnailRouteImport } from './routes/api/files/$fileId/thumbnail'
 import { Route as Char123LocaleChar125BlogPagePageRouteImport } from './routes/{-$locale}/blog/page.$page'
+import { Route as Char123LocaleChar125LegalKindIndexRouteImport } from './routes/{-$locale}/legal/$kind/index'
 import { Route as ApiFilesFileIdDerivativeStepRouteImport } from './routes/api/files/$fileId/derivative/$step'
+import { Route as Char123LocaleChar125LegalKindVVersionRouteImport } from './routes/{-$locale}/legal/$kind/v.$version'
 
 const AppRoute = AppRouteImport.update({
   id: '/app',
@@ -359,11 +361,23 @@ const Char123LocaleChar125BlogPagePageRoute =
     path: '/blog/page/$page',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
+const Char123LocaleChar125LegalKindIndexRoute =
+  Char123LocaleChar125LegalKindIndexRouteImport.update({
+    id: '/legal/$kind/',
+    path: '/legal/$kind/',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 const ApiFilesFileIdDerivativeStepRoute =
   ApiFilesFileIdDerivativeStepRouteImport.update({
     id: '/api/files/$fileId/derivative/$step',
     path: '/api/files/$fileId/derivative/$step',
     getParentRoute: () => rootRouteImport,
+  } as any)
+const Char123LocaleChar125LegalKindVVersionRoute =
+  Char123LocaleChar125LegalKindVVersionRouteImport.update({
+    id: '/legal/$kind/v/$version',
+    path: '/legal/$kind/v/$version',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -423,7 +437,9 @@ export interface FileRoutesByFullPath {
   '/api/files/$fileId/scene': typeof ApiFilesFileIdSceneRoute
   '/api/files/$fileId/thumbnail': typeof ApiFilesFileIdThumbnailRoute
   '/{-$locale}/blog/page/$page': typeof Char123LocaleChar125BlogPagePageRoute
+  '/{-$locale}/legal/$kind/': typeof Char123LocaleChar125LegalKindIndexRoute
   '/api/files/$fileId/derivative/$step': typeof ApiFilesFileIdDerivativeStepRoute
+  '/{-$locale}/legal/$kind/v/$version': typeof Char123LocaleChar125LegalKindVVersionRoute
 }
 export interface FileRoutesByTo {
   '/email-verified': typeof EmailVerifiedRoute
@@ -480,7 +496,9 @@ export interface FileRoutesByTo {
   '/api/files/$fileId/scene': typeof ApiFilesFileIdSceneRoute
   '/api/files/$fileId/thumbnail': typeof ApiFilesFileIdThumbnailRoute
   '/{-$locale}/blog/page/$page': typeof Char123LocaleChar125BlogPagePageRoute
+  '/{-$locale}/legal/$kind': typeof Char123LocaleChar125LegalKindIndexRoute
   '/api/files/$fileId/derivative/$step': typeof ApiFilesFileIdDerivativeStepRoute
+  '/{-$locale}/legal/$kind/v/$version': typeof Char123LocaleChar125LegalKindVVersionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -540,7 +558,9 @@ export interface FileRoutesById {
   '/api/files/$fileId/scene': typeof ApiFilesFileIdSceneRoute
   '/api/files/$fileId/thumbnail': typeof ApiFilesFileIdThumbnailRoute
   '/{-$locale}/blog/page/$page': typeof Char123LocaleChar125BlogPagePageRoute
+  '/{-$locale}/legal/$kind/': typeof Char123LocaleChar125LegalKindIndexRoute
   '/api/files/$fileId/derivative/$step': typeof ApiFilesFileIdDerivativeStepRoute
+  '/{-$locale}/legal/$kind/v/$version': typeof Char123LocaleChar125LegalKindVVersionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -601,7 +621,9 @@ export interface FileRouteTypes {
     | '/api/files/$fileId/scene'
     | '/api/files/$fileId/thumbnail'
     | '/{-$locale}/blog/page/$page'
+    | '/{-$locale}/legal/$kind/'
     | '/api/files/$fileId/derivative/$step'
+    | '/{-$locale}/legal/$kind/v/$version'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/email-verified'
@@ -658,7 +680,9 @@ export interface FileRouteTypes {
     | '/api/files/$fileId/scene'
     | '/api/files/$fileId/thumbnail'
     | '/{-$locale}/blog/page/$page'
+    | '/{-$locale}/legal/$kind'
     | '/api/files/$fileId/derivative/$step'
+    | '/{-$locale}/legal/$kind/v/$version'
   id:
     | '__root__'
     | '/{-$locale}'
@@ -717,7 +741,9 @@ export interface FileRouteTypes {
     | '/api/files/$fileId/scene'
     | '/api/files/$fileId/thumbnail'
     | '/{-$locale}/blog/page/$page'
+    | '/{-$locale}/legal/$kind/'
     | '/api/files/$fileId/derivative/$step'
+    | '/{-$locale}/legal/$kind/v/$version'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1154,12 +1180,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125BlogPagePageRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
+    '/{-$locale}/legal/$kind/': {
+      id: '/{-$locale}/legal/$kind/'
+      path: '/legal/$kind'
+      fullPath: '/{-$locale}/legal/$kind/'
+      preLoaderRoute: typeof Char123LocaleChar125LegalKindIndexRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
     '/api/files/$fileId/derivative/$step': {
       id: '/api/files/$fileId/derivative/$step'
       path: '/api/files/$fileId/derivative/$step'
       fullPath: '/api/files/$fileId/derivative/$step'
       preLoaderRoute: typeof ApiFilesFileIdDerivativeStepRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/{-$locale}/legal/$kind/v/$version': {
+      id: '/{-$locale}/legal/$kind/v/$version'
+      path: '/legal/$kind/v/$version'
+      fullPath: '/{-$locale}/legal/$kind/v/$version'
+      preLoaderRoute: typeof Char123LocaleChar125LegalKindVVersionRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
     }
   }
 }
@@ -1176,6 +1216,8 @@ interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125BlogIndexRoute: typeof Char123LocaleChar125BlogIndexRoute
   Char123LocaleChar125ContactIndexRoute: typeof Char123LocaleChar125ContactIndexRoute
   Char123LocaleChar125BlogPagePageRoute: typeof Char123LocaleChar125BlogPagePageRoute
+  Char123LocaleChar125LegalKindIndexRoute: typeof Char123LocaleChar125LegalKindIndexRoute
+  Char123LocaleChar125LegalKindVVersionRoute: typeof Char123LocaleChar125LegalKindVVersionRoute
 }
 
 const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChildren =
@@ -1195,6 +1237,10 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
       Char123LocaleChar125ContactIndexRoute,
     Char123LocaleChar125BlogPagePageRoute:
       Char123LocaleChar125BlogPagePageRoute,
+    Char123LocaleChar125LegalKindIndexRoute:
+      Char123LocaleChar125LegalKindIndexRoute,
+    Char123LocaleChar125LegalKindVVersionRoute:
+      Char123LocaleChar125LegalKindVVersionRoute,
   }
 
 const Char123LocaleChar125RouteRouteWithChildren =
