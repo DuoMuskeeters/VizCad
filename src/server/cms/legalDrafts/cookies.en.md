@@ -13,7 +13,16 @@ VizCad uses only the cookies it needs to work. We use no advertising, tracking o
 
 All of them are first-party, `HttpOnly` (scripts cannot read them) and sent only over HTTPS.
 
-[[TO DECIDE: check whether Cloudflare adds strictly necessary security cookies on our domain (for example `__cf_bm` or `cf_clearance`) and list them here.]]
+## Security cookies from Cloudflare
+
+Cloudflare, which hosts VizCad, sets no cookies on our pages in normal use. Only when its bot protection checks a request (for example during an attack, or for a browser that looks automated) can it set one of these strictly necessary security cookies on our domain:
+
+| Cookie | Why | How long |
+|---|---|---|
+| `__cf_bm` | Tells people and bots apart, to protect the site from automated abuse. | 30 minutes |
+| `cf_clearance` | Remembers that your browser passed a Cloudflare security check, so it is not shown again on every page. | usually 30 minutes |
+
+They contain no information about who you are and are not used for tracking or advertising.
 
 ## Storage in your browser
 

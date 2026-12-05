@@ -88,6 +88,12 @@ export function MarketingShell({ children, alternates, texts, livePages, content
             <a href="/legal/terms" className={link}>
               {t('shared.footer.terms')}
             </a>
+            <a href="/legal/cookies" className={link}>
+              {t('shared.footer.cookies')}
+            </a>
+            <a href={paths.legal('tr', 'kvkk')} hrefLang="tr" className={link}>
+              {t('shared.footer.kvkk')}
+            </a>
           </div>
         </div>
       </footer>

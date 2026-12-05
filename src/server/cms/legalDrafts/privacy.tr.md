@@ -50,7 +50,10 @@ Güncel liste [alt işleyenler sayfasında](/tr/legal/subprocessors). Verileri y
 
 ## 5. Yurt dışına aktarım
 
-Cloudflare küresel bir ağ işletir; verilerin ABD dahil bulunduğun ülke dışında işlenebilir. [[KARAR: aktarım mekanizması (ör. Cloudflare'in veri işleme ekindeki AB Standart Sözleşme Maddeleri), D1 ve R2 verisinin konumu; Türkiye için KVKK md. 9 kapsamındaki aktarım dayanağı.]]
+Veritabanı (Cloudflare D1) ve dosya depolama (Cloudflare R2) Cloudflare'in Doğu Avrupa bölgesinde tutulur. Cloudflare küresel bir ağ işletir; istekler ve içerdikleri veriler sana en yakın Cloudflare noktasında karşılanır ve ABD dahil başka ülkelerde işlenebilir. Google ile giriş, yine ABD'de, Google tarafından işlenir.
+
+- **AB, AEA ve Birleşik Krallık'tan:** bu aktarımlar, AB Standart Sözleşme Maddelerini (ve Birleşik Krallık ekini) içeren Cloudflare veri işleme ekiyle güvence altındadır.
+- **Türkiye'den:** yurt dışına aktarım, KVKK md. 9 uyarınca Kişisel Verileri Koruma Kurulu'nun yayımladığı standart sözleşmeye dayanır. [[KARAR: KVKK standart sözleşmelerinin işletmeci şirketçe (Q9) imzalanması ve 5 iş günü içinde Kurul'a bildirilmesi.]]
 
 ## 6. Saklama süreleri
 
@@ -61,8 +64,9 @@ Cloudflare küresel bir ağ işletir; verilerin ABD dahil bulunduğun ülke dı�
 | Aktivite kaydı | 365 gün |
 | Güvenlik kaydı (IP adresi, tarayıcı) | 90 gün |
 | İletişim mesajları | 365 gün |
-| Oturumlar | süresi dolana ya da çıkış yapana kadar [[KARAR: süresi dolan oturum kayıtları (IP ve tarayıcı bilgisiyle) henüz silinmiyor; temizlik işi eklenmeli ya da gerçek süre yazılmalı]] |
-| Yedekler | [[KARAR: D1 ve R2 yedek süresi]] |
+| Oturumlar (IP adresi ve tarayıcı bilgisiyle) | çıkış yapınca silinir; çıkış yapılmazsa oturum süresi dolduktan 30 gün sonra silinir |
+| Veritabanı kurtarma geçmişi | Cloudflare D1 veritabanının 7 günlük bir zamana dönük kurtarma geçmişini tutar; silinen kayıtlar 7 güne kadar geri getirilebilir, sonra tamamen gider |
+| Dosyalar | yedek yok: çöp süresi bitince depodan kaldırılan dosya kalıcı olarak silinir |
 
 ## 7. Hakların
 
@@ -74,11 +78,11 @@ Hesap silme henüz uygulamada bir düğme değil: bize yaz, hesabını ve kişis
 
 ## 8. Güvenlik
 
-Bağlantılar şifrelidir (HTTPS). Parolalar yalnız tuzlanmış özet olarak saklanır; Google belirteçleri ve bağlantı parolaları şifreli ya da özet olarak tutulur. Dosya erişimi her istekte denetlenir. Sistemlere yalnız birkaç yönetici erişebilir. [[KARAR: yöneticilerin veritabanı ve depolama erişimi bugün VizCad tarafından kaydedilmiyor; eklenmeli ya da bu iddia çıkarılmalı]]
+Bağlantılar şifrelidir (HTTPS). Parolalar yalnız tuzlanmış özet olarak saklanır; Google belirteçleri ve bağlantı parolaları şifreli ya da özet olarak tutulur. Dosya erişimi her istekte denetlenir. Veritabanına ve dosya depolamaya erişim birkaç yöneticiyle sınırlıdır.
 
 ## 9. Çocuklar
 
-VizCad 16 yaşından küçükler için değildir; bilerek onların verisini toplamayız. [[KARAR: yaş sınırı (16, ya da Türkiye'de sözleşme ehliyeti için 18)]]
+VizCad yalnız 18 yaşını doldurmuş kişiler içindir; daha küçüklerin verisini bilerek toplamayız. Reşit olmayan birinin hesap açtığını düşünüyorsan {{controller.email}} adresine yaz, hesabı sileriz.
 
 ## 10. Değişiklikler
 

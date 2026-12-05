@@ -483,6 +483,20 @@ Görüntülenme sayacı (K7): legacy `views` artık artırılmaz, yalnız admin 
 - Mesafeli satış sözleşmesi, ön bilgilendirme formu ve iade koşulları ödeme sağlayıcısına bağlıdır (Q9; merchant of record bunların bir kısmını üstlenir); Faz 8'de aynı tabloyla eklenir.
 - Sayfa: başlık, "Yürürlük: 1 Aralık 2026 · Sürüm 3", içindekiler, metin, önceki sürümler listesi (`/legal/privacy/v/2`, salt okunur, `noindex`).
 
+**Taslak kararları (6e-2, 5 Aralık 2026; sahip bu kararları bize bıraktı).** Taslaklar (`server/cms/legalDrafts/*.md`) buna göre düzenlendi, en/tr eşit:
+
+- **Yaş sınırı 18** (şartlar ve gizlilik). Türkiye'de sözleşme ehliyeti 18; tek bir sınır.
+- **Oturumlar:** çıkışta satır hemen silinir (better-auth `signOut`), çıkış yapılmazsa süresi dolduktan **30 gün** sonra günlük cron siler (`programs/sessionCleanup.ts`, `SESSION_RETENTION_DAYS`, 500'lük `DELETE … WHERE id IN (SELECT … LIMIT)` turları, çalıştırma başına en çok 20 tur; transaction yok, 2 bağlı parametre).
+- **Yönetici erişimi:** "kaydedilir" iddiası çıkarıldı; yalnız doğru olan yazılı: veritabanı ve depolamaya erişim birkaç yöneticiyle sınırlı.
+- **Şartlar §1 ve §6:** dosyalara erişim yalnız iki durumda kalkar: hizmet kapanırsa (30 gün önceden haber, §9) ya da §6/§9 uyarınca kural ihlali veya kanun gereği. Mümkünse önce haber; haber vermeden yalnız kanun, acil güvenlik riski ya da diğer kullanıcıların korunması gerektirince.
+- **Sorumluluk (§10):** kast, ağır ihmal, ölüm/bedensel zarar ve kanunun sınırlamaya izin vermediği hâllerde sınırsız; diğer hâllerde öngörülebilir tipik zarar, dolaylı zarar yok, yıllık toplam tavan = son 12 ayda ödenen tutar ile 100 avrodan yüksek olanı. 6502 sayılı Kanun ve kullanıcının ülkesindeki emredici tüketici hakları saklı.
+- **Cloudflare çerezleri:** `curl -sI` ile staging ve üretim ana sayfa ve giriş sayfasında hiç `set-cookie` yok (5 Aralık 2026). Politika bunu ve bot koruması devreye girerse konabilecek zorunlu `__cf_bm` (30 dk) ve `cf_clearance` (genellikle 30 dk) çerezlerini anlatır.
+- **Konum ve yedek:** `wrangler d1 info` ve `wrangler r2 bucket info` (salt okunur): üretim ve staging D1 ile R2 `EEUR` (Doğu Avrupa) bölgesinde, `jurisdiction` yok. D1 Time Travel Workers Free'de 7 gün (bugünkü plan; Paid'e geçilirse 30 gün, metin o zaman güncellenmeli); R2'nin yedeği yok, metinde açıkça yazılı. Şartlar §4'teki "yedekleriz" ifadesi buna göre düzeltildi.
+- **Aktarım:** AB/AEA/BK için Cloudflare veri işleme ekindeki AB Standart Sözleşme Maddeleri (ve BK eki); Türkiye için KVKK md. 9 standart sözleşmesi.
+- **Kalan işaretler yalnız işletmeci şirkete (Q9) bağlı olanlar:** MERSİS/KEP/VERBİS (kvkk), uygulanacak hukuk ve mahkemeler (terms), AB/BK temsilcisi (privacy), KVKK md. 9 standart sözleşmelerinin imzalanması ve 5 iş günü içinde Kurul'a bildirimi (privacy, kvkk, subprocessors), Google ile giriş için geçerli veri işleme şartları (subprocessors). DRAFT notu her metinde kalır (hukukçu incelemesi yine önerilir), bu yüzden yayın kapalı kalır; bu bilerek böyle. Test (`server/cms/legal.test.ts`): kalan her açık madde `Q9` içerir, çerez politikasında açık madde yok, 18 yaş ve 30 gün iki dilde.
+- **Alt bilgi:** pazarlama alt bilgisinde Gizlilik ve Koşullar'ın yanında Çerezler (`/legal/cookies`) ve her dilde KVKK aydınlatma metni (`/tr/legal/kvkk`, `hrefLang="tr"`); metin anahtarları `shared.footer.cookies` ve `shared.footer.kvkk`, beş dil kodda.
+- **Toast koruması:** `components/marketing/noToast.test.ts`, kök rota, `/{-$locale}` altındaki her rota (`size:marketing`'in ölçtüğü dal) ve `components/marketing` dosyalarının statik import kapanışında `useToast`/`ui/Toast.tsx` olmadığını doğrular (dinamik `import()` ve `import type` izlenmez).
+
 ### 8.3 Kabul kaydı
 
 Kayıt formundaki "hesap oluşturarak kabul edersin" cümlesi (`auth.signUp.termsAgreement`) yürürlükteki `terms` ve `privacy` sürümlerine bağlanır. Kayıt başarılı olunca yürürlükte olan her belge için `legal_acceptances`'a bir satır yazılır (sürüm, dil, zaman): ikisi de yayındaysa iki satır. `privacy` Q9 gelene kadar yayınlanamadığı için o dönemde yalnız `terms` satırı yazılır. Google ile kayıtta aynı. Bu Faz 3 kayıt akışına küçük bir ektir (`Auth` hook'u, aynı batch değil; kayıt sonrası program). Mevcut kullanıcılar için kayıt yok: kabul tarihi bilinmez, yeni sürümde kabul isteme akışı Faz 8'de (ödeme şartlarıyla) gelir.
@@ -1324,7 +1338,7 @@ Kapsam: yasal belgelerin sürümlü taslak/yayın akışı, genel `/legal/{belge
 - **Açık kalanlar.**
   - Metinlerin hukuki incelemesi ve `[[KARAR]]` maddeleri sahibin ve avukatın işi; veri sorumlusu (Q9) gelince `privacy`/`kvkk` yayınlanabilir.
   - Çerçeve metinleri CMS'in `legal` grubuna taşınmadı (kodda, 5 dil). Gerekirse küçük bir ek PR.
-  - Alt bilgi hâlâ yalnız gizlilik ve şartlara bağlanıyor; `tr` alt bilgisine KVKK bağlantısı ve "Çerezler" bağlantısı 6f'de (landing tasarımı) eklenir.
+  - ~~Alt bilgi hâlâ yalnız gizlilik ve şartlara bağlanıyor~~: 6e-2'de Çerezler ve KVKK bağlantıları eklendi (§8.2 taslak kararları).
   - Web Analytics'in gerçekten çerezsiz olduğu ve Google state çerezlerinin adları staging'de tarayıcıdan doğrulanmalı (taslakta `[[TO DECIDE]]`).
   - Mevcut kullanıcılar için kabul satırı yok (§8.3); yeni sürümde yeniden kabul akışı Faz 8.
 - **Staging kabulü için** (yayın kullanıcı onayıyla; yayınlanan sürüm silinemez, staging'de de kalıcıdır).
