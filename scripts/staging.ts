@@ -1,7 +1,11 @@
 /**
  * The only way to run remote commands against staging (D18: the orchestrator deploys by hand).
  *   node scripts/staging.ts migrate   apply drizzle/ migrations to D1 vizcad-staging
- *   node scripts/staging.ts deploy    build and deploy Worker vizcad-rewrite
+ *   node scripts/staging.ts deploy    build and deploy Worker vizcad-rewrite (Wrangler)
+ *   node scripts/staging.ts plan [--adopt]
+ *                                     build, then `alchemy plan` for the staging stack (alchemy.run.ts; nothing applied)
+ *   node scripts/staging.ts alchemy [--adopt] [--yes]
+ *                                     build, then `alchemy deploy` for the staging stack (docs/13-infra-alchemy.md)
  *   node scripts/staging.ts backfill  personal workspace backfill on D1 vizcad-staging (docs/08 §3 step 2), then
  *                                     print the verification counts (all must be 0)
  *   node scripts/staging.ts materialize [--source-wins]
@@ -17,11 +21,15 @@ import { dirname, resolve } from 'node:path'
 import { backfillStatements, verifyQueries } from './backfillPersonalWorkspaces.ts'
 import { finish, materializeVia } from './materializeLegacyTranslations.ts'
 import { checkStagingConfig, STAGING } from './stagingGuard.ts'
+import { STAGING_STACK } from './stagingStack.ts'
 
 const childEnv = { ...process.env }
 delete childEnv['CLOUDFLARE_ENV']
 // Public Turnstile site key of the staging widget ("vizcad staging", hosts staging.viz-cad.com and vizcad-rewrite…workers.dev); not a secret.
 childEnv['VITE_TURNSTILE_SITE_KEY'] ??= '0x4AAAAAAGRHCReriMa9b6dW'
+// Alchemy: no usage telemetry, and the stage is always passed explicitly below.
+childEnv['ALCHEMY_TELEMETRY_DISABLED'] = '1'
+delete childEnv['ALCHEMY_STAGE']
 
 const run = (args: ReadonlyArray<string>) => {
   const result = spawnSync('pnpm', ['exec', ...args], { stdio: 'inherit', env: childEnv })
@@ -47,19 +55,38 @@ const verify = (path: string) => {
   if (problems.length > 0) stop(`refusing to continue, ${path} does not target staging:\n  - ${problems.join('\n  - ')}`)
 }
 
-const command = process.argv[2]
-if (command === 'migrate') {
-  const target = redirectTarget()
-  if (target) verify(target)
-  run(['wrangler', 'd1', 'migrations', 'apply', STAGING.d1Name, '--remote'])
-} else if (command === 'deploy') {
+/** Builds the Worker and checks the config the build produced targets staging (shared by Wrangler and Alchemy deploys). */
+const buildStaging = () => {
   run(['vite', 'build'])
   run(['node', 'scripts/checkMarketingJs.ts'])
   const target = redirectTarget()
   const expected = resolve('dist/server/wrangler.json')
   if (target !== expected) stop(`build redirect points to ${String(target)}, expected ${expected}`)
   verify(expected)
+}
+
+/** Flags passed through to the Alchemy CLI; anything else is refused so a typo cannot change the target. */
+const ALCHEMY_FLAGS = new Set(['--adopt', '--yes', '--detailed'])
+const alchemyFlags = () => {
+  const flags = process.argv.slice(3)
+  const unknown = flags.filter((flag) => !ALCHEMY_FLAGS.has(flag))
+  if (unknown.length > 0) stop(`unsupported flag(s) ${unknown.join(' ')}; allowed: ${[...ALCHEMY_FLAGS].join(' ')}`)
+  return flags
+}
+
+const command = process.argv[2]
+if (command === 'migrate') {
+  const target = redirectTarget()
+  if (target) verify(target)
+  run(['wrangler', 'd1', 'migrations', 'apply', STAGING.d1Name, '--remote'])
+} else if (command === 'deploy') {
+  buildStaging()
   run(['wrangler', 'deploy'])
+} else if (command === 'plan' || command === 'alchemy') {
+  const flags = alchemyFlags()
+  if (command === 'plan' && flags.includes('--yes')) stop('--yes has no meaning for plan')
+  buildStaging()
+  run(['alchemy', command === 'plan' ? 'plan' : 'deploy', 'alchemy.run.ts', '--stage', STAGING_STACK.stage, ...flags])
 } else if (command === 'backfill') {
   const target = redirectTarget()
   if (target) verify(target)
@@ -94,5 +121,5 @@ if (command === 'migrate') {
     }),
   )
 } else {
-  stop('usage: node scripts/staging.ts <migrate|deploy|backfill|materialize>')
+  stop('usage: node scripts/staging.ts <migrate|deploy|plan|alchemy|backfill|materialize>')
 }

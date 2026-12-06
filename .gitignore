@@ -18,3 +18,5 @@ __unconfig*
 .agent/
 count.txt
 dist-production/
+# Alchemy state and local dev data (docs/13-infra-alchemy.md)
+.alchemy/
