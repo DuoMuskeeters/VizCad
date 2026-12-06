@@ -50,3 +50,6 @@ Effect 4 API: services are `class X extends Context.Service<X, Shape>()('vizcad/
 
 ## Skills
 Project skills live in `.claude/skills` (pinned in `skills-lock.json`): Effect, Cloudflare (workers, wrangler, email, turnstile, web-perf), TanStack Start/Router, React best practices, web design guidelines. Use them.
+
+## pstack (agent workflow skills)
+pstack (Lauren Tan / poteto, `cursor/plugins`, MIT) is installed as project skills in `.claude/skills/` (`poteto-mode`, `principle-*`, `architect`, `blast-radius`, `tdd`, `statechart`, `why`, `how`, …) plus agents in `.claude/agents/` (`poteto-agent`, `comment-sicko`). Skills use Cursor names: read `.claude/docs/harness/claude-code.md` once per session and map them (`<pstack>` = `.claude/`). Guide: `.claude/docs/guide/`. Core idea (the talk "All Code Is Slop (Except Mine)"): enforce quality with deterministic checks (types, lint rules, tests, runtime verification) instead of prose rules; turn each repeated agent mistake into a check.
