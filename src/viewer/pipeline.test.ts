@@ -87,6 +87,18 @@ describe('parse pipeline', () => {
     expect(worker.terminated).toBe(1)
   })
 
+  it('a postMessage that throws settles at once: timer cleared, Worker terminated (V-F10)', async () => {
+    vi.useFakeTimers()
+    const worker = new FakeWorker()
+    worker.postMessage = () => {
+      throw new DOMException('detached', 'DataCloneError')
+    }
+    const job = parseInWorker({ format: 'stl', name: 'a.stl', bytes: new ArrayBuffer(1), thumbnail: false, spawn: () => worker })
+    expect(await job.result).toEqual({ ok: false, code: 'network' })
+    expect(worker.terminated).toBe(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('cancel terminates once and ignores later answers', async () => {
     const worker = new FakeWorker()
     const job = thumbnailInWorker({ format: 'obj', name: 'a.obj', bytes: new ArrayBuffer(1), spawn: () => worker })

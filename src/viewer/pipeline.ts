@@ -91,7 +91,14 @@ const run = <T>(input: JobInput, request: (id: number) => WorkerRequest, settle:
     finish(failed(heard ? 'corrupt' : 'network'))
   }
   worker.onmessageerror = () => finish(failed('corrupt'))
-  worker.postMessage(request(id), [input.bytes])
+  // A synchronous throw (a detached buffer, a DataCloneError) would otherwise leave the Worker and the timer alive until
+  // the timeout. The bytes never reached the Worker, so nothing is known about the file: `network`, never recorded as the
+  // file's failure, and Retry downloads fresh bytes.
+  try {
+    worker.postMessage(request(id), [input.bytes])
+  } catch {
+    finish(failed('network'))
+  }
   return { result, cancel: () => finish(failed('canceled')) }
 }
 
