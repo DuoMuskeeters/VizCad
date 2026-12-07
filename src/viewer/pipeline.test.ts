@@ -161,11 +161,21 @@ describe('download', () => {
     expect([...new Uint8Array(result.bytes)]).toEqual([1, 1, 1, 2, 2, 2, 2, 2, 3, 3])
   })
 
-  it('falls back to joining when more bytes arrive than declared, and trims when fewer do', async () => {
-    const more = await download('/x', new AbortController().signal, () => {}, (async () => new Response(streamOf(3, 5), { headers: { 'content-length': '4' } })) as unknown as typeof fetch)
-    expect(more.ok && more.bytes.byteLength).toBe(8)
-    const fewer = await download('/x', new AbortController().signal, () => {}, (async () => new Response(streamOf(3), { headers: { 'content-length': '6' } })) as unknown as typeof fetch)
-    expect(fewer.ok && fewer.bytes.byteLength).toBe(3)
+  it('falls back to joining when more bytes arrive than declared, and trims when fewer do: every byte in order', async () => {
+    // Each chunk counts on from the one before, so a lost, doubled or reordered byte shows.
+    let next = 1
+    const counting = (...sizes: number[]) =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          sizes.forEach((n) => controller.enqueue(Uint8Array.from({ length: n }, () => next++)))
+          controller.close()
+        },
+      })
+    const more = await download('/x', new AbortController().signal, () => {}, (async () => new Response(counting(3, 5), { headers: { 'content-length': '4' } })) as unknown as typeof fetch)
+    expect(more.ok && [...new Uint8Array(more.bytes)]).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    next = 1
+    const fewer = await download('/x', new AbortController().signal, () => {}, (async () => new Response(counting(2, 1), { headers: { 'content-length': '6' } })) as unknown as typeof fetch)
+    expect(fewer.ok && [...new Uint8Array(fewer.bytes)]).toEqual([1, 2, 3])
   })
 
   it('has no ratio without a length, and fails on an error status or a network error', async () => {
