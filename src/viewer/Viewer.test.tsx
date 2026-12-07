@@ -210,6 +210,26 @@ describe('Viewer', () => {
     expect(mocks.parseInWorker).toHaveBeenCalledWith(expect.objectContaining({ derive: true }))
   })
 
+  it('after a rebuild is on screen, a later reload loads the stored model; a failed rebuild retries the rebuild', async () => {
+    const { ParseFailure } = await import('./worker/protocol')
+    mocks.download.mockResolvedValueOnce({ ok: true, bytes: new ArrayBuffer(16), contentType: 'model/gltf-binary' })
+    mocks.loadGlb.mockRejectedValueOnce(new ParseFailure('corrupt'))
+    // The first rebuild does not download (network), its retry does.
+    mocks.download.mockResolvedValueOnce({ ok: false, canceled: false })
+    render(wrap(<Viewer {...props} name="Pump.step" extension="step" source="derivative" rebuildUrl="/api/files/f1/content" onDerivative={vi.fn()} />))
+    const rebuild = await screen.findByRole('button', { name: 'Rebuild 3D copy' })
+    await act(async () => rebuild.click())
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    await act(async () => retry.click())
+    await waitFor(() => expect(mocks.setModel).toHaveBeenCalledTimes(1))
+    expect(mocks.download.mock.calls.map((call) => call[0])).toEqual(['/api/files/f1/model', '/api/files/f1/content', '/api/files/f1/content'])
+
+    await act(async () => mocks.sceneOptions[0]!.onContextLost!())
+    await act(async () => screen.getByRole('button', { name: 'Reload view' }).click())
+    await waitFor(() => expect(mocks.setModel).toHaveBeenCalledTimes(2))
+    expect(mocks.download).toHaveBeenLastCalledWith('/api/files/f1/model', expect.anything(), expect.any(Function))
+  })
+
   it('no rebuild without rebuildUrl, and none for a GLB that only failed to download', async () => {
     mocks.download.mockResolvedValueOnce({ ok: true, bytes: new ArrayBuffer(16), contentType: 'model/gltf-binary' })
     const { ParseFailure } = await import('./worker/protocol')

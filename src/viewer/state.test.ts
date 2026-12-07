@@ -81,4 +81,24 @@ describe('viewerReducer', () => {
     expect(run(ready, { type: 'fail', code: 'context_lost' }).phase).toEqual({ status: 'error', code: 'context_lost' })
     expect(run(ready, { type: 'fail', code: 'corrupt' }).phase.status).toBe('ready')
   })
+
+  it('a rebuild sticks to its retries until a model is on screen; later starts load the stored model', () => {
+    const stats = { triangles: 1, nodes: 1, parts: 1, bbox: { min: [0, 0, 0], max: [1, 1, 1] }, ms: 1 } as const
+    const broken = run(initialViewerState('auto'), { type: 'fail', code: 'corrupt' })
+    expect(broken.rebuild).toBe(false)
+    const rebuilding = run(broken, { type: 'start', rebuild: true })
+    expect(rebuilding.rebuild).toBe(true)
+    // [actions after the rebuild started, whether the next plain start reads the source]
+    const table: Array<[ViewerAction[], boolean]> = [
+      [[{ type: 'fail', code: 'network' }], true],
+      [[{ type: 'cancel' }], true],
+      [[{ type: 'ready', stats }, { type: 'fail', code: 'context_lost' }], false],
+      [[{ type: 'ready', stats }], false],
+    ]
+    for (const [actions, rebuild] of table) {
+      const next = run(rebuilding, ...actions, { type: 'start' })
+      expect(next.phase.status).toBe('loading')
+      expect(next.rebuild, JSON.stringify(actions)).toBe(rebuild)
+    }
+  })
 })

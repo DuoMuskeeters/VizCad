@@ -323,7 +323,6 @@ const Viewer = ({
   const [sceneKey, setSceneKey] = useState(0)
   const phaseRef = useRef(state.phase)
   phaseRef.current = state.phase
-  const fromSource = useRef(false)
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<SceneHandle | null>(null)
   const tools = useRef<{ scene: SceneHandle; loading: Promise<ToolsApi | null>; live: ToolsApi | null } | null>(null)
@@ -338,6 +337,10 @@ const Viewer = ({
   // does not download again.
   const rebuildRef = useRef(rebuildUrl)
   rebuildRef.current = rebuildUrl
+  // Whether this attempt converts the source again: set with the attempt, read by the load for it. `ready` clears it
+  // without restarting the open model, hence a ref and not a dependency.
+  const rebuildAttempt = useRef(state.rebuild)
+  rebuildAttempt.current = state.rebuild
   // A rename changes the name, not the model: the load reads it from a ref and does not restart.
   const nameRef = useRef(name)
   nameRef.current = name
@@ -379,7 +382,7 @@ const Viewer = ({
     // The source of a STEP/IGES/3MF: the Worker converts it, and writes the GLB when the page can store it. A rebuild
     // reads the source from `rebuildUrl` even though `model` would answer with the (broken) GLB.
     const rebuildFrom = rebuildRef.current
-    const rebuilding = fromSource.current && rebuildFrom !== undefined
+    const rebuilding = rebuildAttempt.current && rebuildFrom !== undefined
     const converting = (source === 'source' || rebuilding) && isConvertFormat(format)
     const deriving = converting && derivativeSink.current !== undefined
     const failed = (code: ErrorCode) => {
@@ -568,9 +571,8 @@ const Viewer = ({
                 dispatch({ type: 'start' })
               }}
               onRebuild={glbBroken && rebuildUrl !== undefined && state.phase.status === 'error' ? () => {
-                fromSource.current = true
                 setGlbBroken(false)
-                dispatch({ type: 'start' })
+                dispatch({ type: 'start', rebuild: true })
               } : undefined}
               onUploadVersion={onUploadVersion}
               downloadAction={downloadAction}

@@ -38,10 +38,15 @@ export type ViewerState = {
   readonly edges: boolean
   /** Bumped on every start: effects key the load on it, so a retry reloads. */
   readonly attempt: number
+  /**
+   * The load reads the source (`rebuildUrl`) and converts it again in place of the stored GLB. Set by "Rebuild 3D copy",
+   * kept by a retry of a rebuild that failed, cleared once a model is on screen: later starts load the stored model.
+   */
+  readonly rebuild: boolean
 }
 
 export type ViewerAction =
-  | { readonly type: 'start' }
+  | { readonly type: 'start'; readonly rebuild?: boolean }
   | { readonly type: 'progress'; readonly stage: LoadStage; readonly ratio: number | null }
   | { readonly type: 'ready'; readonly stats: Stats }
   | { readonly type: 'fail'; readonly code: ViewerError }
@@ -62,7 +67,7 @@ export const initialViewerState = (start: ViewerStart): ViewerState => {
   const phase: Phase = mode === 'auto' ? { status: 'loading', stage: 'download', ratio: null }
     : mode === 'phone' || mode === 'tap' ? { status: 'idle', reason: mode }
     : { status: 'error', code: mode.failed }
-  return { phase, tool: 'orbit', wireframe: false, edges: false, attempt: mode === 'auto' ? 1 : 0 }
+  return { phase, tool: 'orbit', wireframe: false, edges: false, attempt: mode === 'auto' ? 1 : 0, rebuild: false }
 }
 
 export const edgesAvailable = (state: ViewerState) => state.phase.status === 'ready' && state.phase.stats.triangles <= EDGES_TRIANGLE_LIMIT
@@ -73,13 +78,16 @@ export const viewerReducer = (state: ViewerState, action: ViewerAction): ViewerS
   switch (action.type) {
     case 'start':
       if (state.phase.status === 'loading' && state.attempt > 0) return state
-      return { ...state, phase: { status: 'loading', stage: 'download', ratio: null }, wireframe: false, edges: false, attempt: state.attempt + 1 }
+      return {
+        ...state, phase: { status: 'loading', stage: 'download', ratio: null }, wireframe: false, edges: false, attempt: state.attempt + 1,
+        rebuild: action.rebuild === true || state.rebuild,
+      }
     case 'progress':
       if (state.phase.status !== 'loading') return state
       return { ...state, phase: { status: 'loading', stage: action.stage, ratio: clamp(action.ratio) } }
     case 'ready':
       if (state.phase.status !== 'loading') return state
-      return { ...state, phase: { status: 'ready', stats: action.stats } }
+      return { ...state, phase: { status: 'ready', stats: action.stats }, rebuild: false }
     case 'fail':
       if (state.phase.status !== 'loading' && action.code !== 'webgl' && action.code !== 'context_lost') return state
       return { ...state, phase: { status: 'error', code: action.code } }
