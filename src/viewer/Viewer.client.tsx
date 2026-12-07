@@ -363,6 +363,8 @@ const Viewer = ({
         onContextLost: () => {
           const status = phaseRef.current.status
           if (status === 'idle' || status === 'error') return setSceneKey((key) => key + 1)
+          // A load in flight would build into the lost scene (and keep the Worker busy): stopped first.
+          if (status === 'loading') cancelJob.current?.()
           dispatch({ type: 'fail', code: 'context_lost' })
         },
         onContextRestored: () => dispatch({ type: 'restored' }),

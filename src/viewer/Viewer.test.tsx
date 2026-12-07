@@ -300,6 +300,16 @@ describe('Viewer', () => {
     expect(mocks.download).not.toHaveBeenCalled()
   })
 
+  it('a lost context during a load stops the running job before saying so', async () => {
+    const cancel = vi.fn()
+    mocks.parseInWorker.mockImplementationOnce(() => ({ result: new Promise(() => {}), cancel }))
+    render(wrap(<Viewer {...props} />))
+    await waitFor(() => expect(mocks.parseInWorker).toHaveBeenCalledTimes(1))
+    await act(async () => mocks.sceneOptions[0]!.onContextLost!())
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Reload view' })).toBeInTheDocument()
+  })
+
   it('a lost context before anything is shown only builds a new scene: no message, no download', async () => {
     render(wrap(<Viewer {...props} start="tap" source="derivative" modelBytes={6_200_000} />))
     await act(async () => mocks.sceneOptions[0]!.onContextLost!())
