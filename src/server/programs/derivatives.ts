@@ -8,7 +8,7 @@ import { and, eq, lt, sql } from 'drizzle-orm'
 import { Effect, Option } from 'effect'
 import * as schema from '../db/schema'
 import {
-  type DerivativeFailureCode, type DerivativeStats, failedMetaText, readyMetaText,
+  type DerivativeFailureCode, type DerivativeStats, failedMetaText, isDeviceFailureCode, readyMetaText,
 } from '../derivative'
 import {
   FileTooLarge, InvalidDerivative, UnsupportedFileType, UploadIncomplete, UploadLimitReached, UploadMismatch, UploadUnavailable,
@@ -213,12 +213,15 @@ export const completeDerivative = Effect.fn('completeDerivative')(function* (
  * `too_large` and `glb_too_large` become the `too_large` state, every other code `failed` with the code kept for the text (§8). `edit`
  * only. Never overwrites a stored derivative, and a new version since the attempt is `VersionChanged`. `failed` is not
  * final: an edit user's retry starts a new conversion; it only stops automatic retries on every desktop open.
+ * `timeout` and `out_of_memory` are the device's limits, not the file's: checked like the rest, never stored (`none`).
  */
 export const failDerivative = Effect.fn('failDerivative')(function* (
   caller: Caller,
   input: { readonly fileId: string; readonly version: number; readonly code: DerivativeFailureCode },
 ) {
   const { file, role, still, workspaceId } = yield* openForDerivative(caller, input.fileId, input.version)
+  // A device's limit (V-F9): checked like any report, never stored, so another device converts the file again.
+  if (isDeviceFailureCode(input.code)) return { state: file.derivativeR2Key === null ? ('none' as const) : ('ready' as const) }
   const state = input.code === 'too_large' || input.code === 'glb_too_large' ? 'too_large' : 'failed'
   yield* runBatch((d) => [
     guard(d, sql.join([stillRole(workspaceId, caller.userId, [role]), still(false), onSource(file.id, file.r2Key)], sql` AND `)),

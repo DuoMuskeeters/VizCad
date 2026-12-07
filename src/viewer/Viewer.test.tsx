@@ -150,7 +150,7 @@ describe('Viewer', () => {
     await waitFor(() => expect(mocks.parseInWorker).toHaveBeenLastCalledWith(expect.objectContaining({ derive: false })))
   })
 
-  it('reports conversion failures that are the file’s: the code, too_large before any download; never network', async () => {
+  it('reports conversion failures that are the file’s: the code, too_large before any download; never network or the device', async () => {
     const onConvertFailed = vi.fn()
     mocks.parseInWorker.mockImplementationOnce(() => ({ result: Promise.resolve({ ok: false, code: 'corrupt' }), cancel: vi.fn() }))
     const first = render(wrap(<Viewer {...props} extension="step" onDerivative={vi.fn()} onConvertFailed={onConvertFailed} />))
@@ -161,6 +161,14 @@ describe('Viewer', () => {
     await screen.findByRole('button', { name: 'Try again' })
     expect(onConvertFailed).toHaveBeenCalledTimes(1)
     second.unmount()
+    // This device's limits (V-F9): shown with a retry, never recorded as the file's failure.
+    for (const code of ['timeout', 'out_of_memory'] as const) {
+      mocks.parseInWorker.mockImplementationOnce(() => ({ result: Promise.resolve({ ok: false, code }), cancel: vi.fn() }))
+      const view = render(wrap(<Viewer {...props} extension="step" onDerivative={vi.fn()} onConvertFailed={onConvertFailed} />))
+      await screen.findByRole('button', { name: 'Try again' })
+      expect(onConvertFailed, code).toHaveBeenCalledTimes(1)
+      view.unmount()
+    }
     render(wrap(<Viewer {...props} extension="3mf" size={2000} maxConvertBytes={1000} onDerivative={vi.fn()} onConvertFailed={onConvertFailed} />))
     expect(await screen.findByText('This file is too large to open in the browser (over 0 MB).', { selector: 'p:not([role=status])' })).toBeInTheDocument()
     expect(onConvertFailed).toHaveBeenLastCalledWith('too_large')

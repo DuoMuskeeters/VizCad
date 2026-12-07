@@ -46,11 +46,14 @@ describe('uploadDerivative over the GLB cap', () => {
 })
 
 describe('reportDerivativeFailure', () => {
-  it('records codes about the file, never network or a cancel', async () => {
+  it('records codes about the file, never network, the device or a cancel', async () => {
     const fetcher = vi.fn(async () => json(200, { ok: true, data: { state: 'failed' } })) as unknown as typeof fetch
     expect(await reportDerivativeFailure({ fileId: 'f', version: 3, code: 'corrupt', fetcher })).toBe('failed')
     expect(vi.mocked(fetcher)).toHaveBeenCalledWith('/api/files/f/derivative/failed', expect.objectContaining({ method: 'POST', body: JSON.stringify({ version: 3, code: 'corrupt' }) }))
     expect(await reportDerivativeFailure({ fileId: 'f', version: 3, code: 'network', fetcher })).toBe('error')
+    // The device's limits (V-F9): another device may convert it.
+    expect(await reportDerivativeFailure({ fileId: 'f', version: 3, code: 'timeout', fetcher })).toBe('error')
+    expect(await reportDerivativeFailure({ fileId: 'f', version: 3, code: 'out_of_memory', fetcher })).toBe('error')
     expect(vi.mocked(fetcher)).toHaveBeenCalledTimes(1)
   })
 })

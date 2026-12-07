@@ -21,7 +21,7 @@ import type { ToolsApi } from './tools/types'
 import {
   edgesAvailable, errorActions, errorTextKey, initialViewerState, viewerReducer, type LoadStage, type ViewerError, type ViewerStart, type ViewerState,
 } from './state'
-import { classifyError, formatOfExtension, isConvertFormat, ParseFailure, type ErrorCode, type Stats } from './worker/protocol'
+import { classifyError, formatOfExtension, isConvertFormat, isFileFailure, ParseFailure, type ErrorCode, type Stats } from './worker/protocol'
 
 /** GLTFLoader loads only when `model` answers with a GLB; a source file never pulls it in. */
 const loadGlbModule = () => import('./scene/loadGlb')
@@ -104,7 +104,7 @@ export type ViewerProps = {
    * while parsing the source and this receives it once the model is on screen.
    */
   readonly onDerivative?: ((glb: ArrayBuffer, stats: Stats) => void) | undefined
-  /** With `onDerivative`: the conversion failed for a reason that is the file's (not the network, not a cancel). */
+  /** With `onDerivative`: the conversion failed for a reason that is the file's (not the network, the device or a cancel). */
   readonly onConvertFailed?: ((code: ErrorCode) => void) | undefined
   /** Offer "Try again" on every error (an edit user's retry of a failed derivative). */
   readonly retryAlways?: boolean | undefined
@@ -369,8 +369,9 @@ const Viewer = ({
     const deriving = converting && derivativeSink.current !== undefined
     const failed = (code: ErrorCode) => {
       dispatch({ type: 'fail', code })
-      // A failure that is the file's (not the network) is recorded once, so the next open does not convert it again.
-      if (deriving && code !== 'network') failureSink.current?.(code)
+      // A failure that is the file's (not the network, not this device's memory or time) is recorded once, so the next
+      // open does not convert it again.
+      if (deriving && isFileFailure(code)) failureSink.current?.(code)
     }
     if (converting && size > maxConvertBytes) return failed('too_large')
     const controller = new AbortController()
