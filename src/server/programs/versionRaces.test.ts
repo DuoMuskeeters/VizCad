@@ -14,7 +14,7 @@ import { MemoryStorageControl, Storage } from '../services/Storage'
 import { glb } from '../testing/glb'
 import { png } from '../testing/images'
 import { caller, programLayer, rows, seedStoredFile, seedUser, seedWorkspace, T0 } from '../testing/fixtures'
-import { beforeFirstBatch } from '../testing/races'
+import { beforeFirstBatch, beforeGuardedBatch } from '../testing/races'
 import { putThumbnail } from './delivery'
 import { completeDerivative, startDerivative } from './derivatives'
 import { drainStorageDeletions } from './storageCleanup'
@@ -217,7 +217,7 @@ describe('a thumbnail that lands while a new version or another thumbnail is bei
       yield* world
       const put = (size: number) => putThumbnail(caller('bob'), { fileId: 'f1', version: 'current', expectedVersion: 1, contentType: 'image/png', bytes: png(size, size) })
       yield* put(4)
-      yield* put(6).pipe(Effect.provideService(Db, yield* beforeFirstBatch(put(8))))
+      yield* put(6).pipe(Effect.provideService(Db, yield* beforeGuardedBatch(put(8))))
       const { orphans, dangling } = yield* audit
       assert.deepStrictEqual([orphans, dangling], [[], []])
       assert.strictEqual((yield* MemoryStorageControl.use((c) => c.keys)).filter((k) => k.endsWith('.thumb')).length, 1)
@@ -231,7 +231,7 @@ describe('a thumbnail that lands while a new version or another thumbnail is bei
       // R2 refuses the immediate delete: only the queue row can bring the object back to the cron.
       const control = yield* MemoryStorageControl
       yield* control.failDeletes(true)
-      const failed = yield* Effect.flip(stale.pipe(Effect.provideService(Db, yield* beforeFirstBatch(next.complete))))
+      const failed = yield* Effect.flip(stale.pipe(Effect.provideService(Db, yield* beforeGuardedBatch(next.complete))))
       assert.strictEqual(failed._tag, 'WriteConflict')
       const thumbs = (yield* control.keys).filter((k) => k.endsWith('.thumb'))
       assert.strictEqual(thumbs.length, 1, 'the delete failed, the object is still there')

@@ -10,6 +10,7 @@ import { glb } from '../testing/glb'
 import { png, webpX } from '../testing/images'
 import { caller, programLayer, rows, seedDerivative, seedFile, seedFileGrant, seedMember, seedStoredFile, seedUser, seedWorkspace, T0 } from '../testing/fixtures'
 import { deliverContent, deliverModel, deliverThumbnail, type Delivery, putThumbnail } from './delivery'
+import { drainStorageDeletions } from './storageCleanup'
 
 const run = <A, E, R>(body: Effect.Effect<A, E, R>) => TestClock.setTime(T0 * 1000).pipe(Effect.andThen(body), Effect.provide(programLayer(defaultPlan)))
 
@@ -402,14 +403,46 @@ describe('putThumbnail', () => {
       assert.match(file?.thumbnailR2Key ?? '', /^w\/acme\/f\/f1\/[0-9A-Z]{26}\.thumb$/)
       const stored = Option_get(yield* (yield* Storage).head(file?.thumbnailR2Key ?? ''))
       assert.strictEqual(stored.contentType, 'image/png')
+      const firstKey = file?.thumbnailR2Key ?? ''
+      // Reserved before the put (S-F2): the drain finds it referenced and only drops the row.
+      assert.deepStrictEqual((yield* rows('storageDeletions')).map((r) => r.key), [firstKey])
+      yield* TestClock.adjust('16 minutes')
+      assert.deepStrictEqual(yield* drainStorageDeletions(), { deleted: 0, skipped: 1, failed: 0 })
       assert.strictEqual(rowsOf(yield* rows('storageDeletions')), 0)
 
-      const firstKey = file?.thumbnailR2Key ?? ''
       yield* put('bob', 'f1', webpX(), 'image/webp')
       const [after] = yield* rows('files')
       assert.notStrictEqual(after?.thumbnailR2Key, firstKey)
-      assert.deepStrictEqual((yield* rows('storageDeletions')).map((r) => r.key), [firstKey])
+      assert.deepStrictEqual((yield* rows('storageDeletions')).map((r) => r.key).sort(), [firstKey, after?.thumbnailR2Key ?? ''].sort())
       assert.strictEqual((yield* thumbnailGet('max', 'f1')).headers['content-type'], 'image/webp')
+    })),
+  )
+
+  it.effect('S-F2: the key is queued before the object exists, so a request that dies right after the put leaves no orphan', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      yield* seedStoredFile('f1', 'bob', 'acme', CONTENT)
+      const real = yield* Storage
+      const queuedAtPut: Array<boolean> = []
+      // The isolate dies after R2 stored the object: the put succeeds, then the request is gone (a defect, no error handler runs).
+      const dying = Storage.of({
+        ...real,
+        put: (key, body, options) =>
+          rows('storageDeletions').pipe(
+            Effect.tap((queued) => Effect.sync(() => queuedAtPut.push(queued.some((r) => r.key === key)))),
+            Effect.andThen(real.put(key, body, options)),
+            Effect.andThen(Effect.die('isolate evicted')),
+          ),
+      })
+      const exit = yield* put('bob', 'f1', png()).pipe(Effect.provideService(Storage, dying), Effect.exit)
+      assert.isTrue(exit._tag === 'Failure')
+      assert.deepStrictEqual(queuedAtPut, [true])
+      const orphan = (yield* (yield* MemoryStorageControl).keys).filter((k) => k.endsWith('.thumb'))
+      assert.strictEqual(orphan.length, 1)
+      assert.isNull((yield* rows('files'))[0]?.thumbnailR2Key ?? null)
+      yield* TestClock.adjust('16 minutes')
+      assert.deepStrictEqual(yield* drainStorageDeletions(), { deleted: 1, skipped: 0, failed: 0 })
+      assert.deepStrictEqual((yield* (yield* MemoryStorageControl).keys).filter((k) => k.endsWith('.thumb')), [])
     })),
   )
 

@@ -15,6 +15,18 @@ type DeletionReason = (typeof schema.storageDeletionReasons)[number]
 export const enqueueDeletion = (d: Database, key: string, reason: DeletionReason, now: number, notBefore: number = now) =>
   d.insert(schema.storageDeletions).values({ key, reason, createdAt: toDate(now), attempts: 0, notBefore: toDate(notBefore) }).onConflictDoNothing()
 
+/** How long a reserved key waits before the drain looks at it: far longer than one request lives. */
+export const RESERVATION_SECONDS = 15 * 60
+
+/**
+ * Queues `key` BEFORE the Worker writes it to R2 (review 2026-12-07 S-F2). If the request dies between the put and the
+ * batch that points D1 at the key, the drain finds the row after `RESERVATION_SECONDS` and deletes the orphan; if the
+ * batch committed, the drain sees the key referenced and only drops the row. Every Worker-side `storage.put` of a
+ * workspace object goes through here (storagePut.test.ts checks the source).
+ */
+export const reserveKey = (key: string, now: number) =>
+  runBatch((d) => [enqueueDeletion(d, key, 'purged', now, now + RESERVATION_SECONDS)])
+
 /** Keys under this prefix are blog images; the worker never deletes them (docs/09 §5.3). */
 const PROTECTED_PREFIX = 'blog/'
 const MAX_ATTEMPTS = 10

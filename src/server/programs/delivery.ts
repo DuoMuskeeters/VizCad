@@ -12,7 +12,7 @@ import { readBytes, Storage } from '../services/Storage'
 import { objectKey } from './uploads'
 import { recordDenied, recordDelivery } from './audit'
 import { can, currentVersionOf, openFile } from './fileContext'
-import { drainStorageDeletions, enqueueDeletion } from './storageCleanup'
+import { drainStorageDeletions, reserveKey } from './storageCleanup'
 import { authorize, type Caller, guard, newUlid, opt, runBatch, stillRole, toDate, traceOf, type Trace } from './shared'
 
 /** What the HTTP layer sends: a status, headers, and the bytes (a stream for content, bytes for a thumbnail). */
@@ -264,6 +264,7 @@ export const putThumbnail = Effect.fn('putThumbnail')(function* (
 
   const key = `${objectKey(workspaceId, file.id, yield* newUlid)}.thumb`
   const storage = yield* Storage
+  yield* reserveKey(key, base.now)
   yield* storage.put(key, input.bytes, { contentType: imageContentType(kind) })
   const at = toDate(base.now)
   yield* runBatch((d) => [
@@ -274,13 +275,9 @@ export const putThumbnail = Effect.fn('putThumbnail')(function* (
       WHERE id = ${file.id} AND r2Key = ${file.r2Key} AND thumbnailR2Key IS NOT NULL`).onConflictDoNothing(),
     d.update(schema.files).set({ thumbnailR2Key: key, updatedAt: at }).where(and(eq(schema.files.id, file.id), eq(schema.files.r2Key, file.r2Key))),
   ]).pipe(
-    // The new object is unreferenced if the batch did not run: queue it (D1 first), then try the deletion now. A failed
-    // try leaves the queue row for the cron.
-    Effect.tapError(() =>
-      runBatch((d) => [enqueueDeletion(d, key, 'purged', base.now)]).pipe(
-        Effect.andThen(drainStorageDeletions({ keys: [key] })),
-        Effect.ignore,
-      )),
+    // The new object is unreferenced if the batch did not run: it is already queued, so try the deletion now. A failed try
+    // (or a request that died before this line) leaves the reservation for the drain.
+    Effect.tapError(() => drainStorageDeletions({ keys: [key] }).pipe(Effect.ignore)),
   )
   return { thumbnailAvailable: true }
 })
