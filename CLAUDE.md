@@ -42,6 +42,7 @@ Effect 4 API: services are `class X extends Context.Service<X, Shape>()('vizcad/
 ## Data safety
 - Production D1 `vizcad_auth` and R2 `vizcad-files-bucket` hold live user data. Never run remote migrations, `wrangler d1 execute --remote`, or R2 deletes without asking.
 - Schema changes must be backward compatible until the cutover; never rename R2 keys.
+- Alchemy (`alchemy.run.ts`, staging only, docs/13-infra-alchemy.md): never run `alchemy destroy` or `alchemy unsafe nuke` (nuke scans the whole account, production included). Deploy only through `pnpm infra:plan` / `pnpm deploy:staging:alchemy`.
 
 ## UI non-negotiables
 - Screen priority (D14): the app (`/app`, `/dashboard`, `/file/*`, team, billing, `/admin/*`) is desktop first but must fully work on mobile; the shared file page (`/shared/$token`), landing, marketing, blog and auth pages are mobile first (design at 320–430px before desktop). Everywhere: no horizontal scroll at 320px, tap targets ≥ 44px on touch, never disable zoom, contrast ≥ 4.5:1.

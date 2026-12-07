@@ -34,6 +34,13 @@ export type DerivativeStats = typeof DerivativeStats.Type
 export const derivativeFailureCodes = ['empty', 'unsupported', 'too_large', 'glb_too_large', 'too_complex', 'out_of_memory', 'corrupt', 'timeout'] as const
 export type DerivativeFailureCode = (typeof derivativeFailureCodes)[number]
 
+/**
+ * `timeout` and `out_of_memory` describe the device that converted, not the file (V-F9). Still accepted from older
+ * clients and still readable in stored rows, but never stored again, and a stored one reads as no record, so the next
+ * capable device converts the file again.
+ */
+export const isDeviceFailureCode = (code: string) => code === 'timeout' || code === 'out_of_memory'
+
 /** `ready`: the client's stats plus what the server measured (size and ETag from HEAD). `failed`: the code. */
 const ReadyMeta = Schema.Struct({ v: Schema.Literal(1), ...DerivativeStats.fields, bytes: Schema.Int.check(Schema.isGreaterThan(0)), etag: Schema.String })
 const FailedMeta = Schema.Struct({ v: Schema.Literal(1), code: Schema.Literals(derivativeFailureCodes) })
@@ -91,7 +98,8 @@ export const modelPreview = (row: DerivativeColumns, canDownload: boolean, maxCo
   const meta = parseMeta(row.derivativeMeta)
   const ready = readyDerivative(row, meta)
   const kind = modelKind(row, canDownload, ready)
-  const state = type !== undefined && hasDerivative(type.id) ? stateOf(row.derivativeState) : null
+  const deviceFailure = Option.isSome(meta) && 'code' in meta.value && isDeviceFailureCode(meta.value.code)
+  const state = type !== undefined && hasDerivative(type.id) && !deviceFailure ? stateOf(row.derivativeState) : null
   return {
     kind,
     bytes: kind === 'derivative' ? (ready?.size ?? null) : kind === 'source' ? row.size : null,

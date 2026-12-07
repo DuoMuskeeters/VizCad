@@ -3,14 +3,17 @@
  * presigned PUT to R2 → `…/complete`, or records why there is none (`…/failed`). No `effect`, no three.js: both the
  * upload flow and the file page use it. Failures are quiet for the person: the file keeps opening from its source.
  */
-import type { ErrorCode, Stats } from '#/viewer/worker/protocol'
+import { ERROR_CODES, isFileFailure, type ErrorCode, type Stats } from '#/viewer/worker/protocol'
 
 /** A source within `maxConvertBytes` whose GLB is over the plan's cap (docs/11 §2.6): kept apart from `too_large`. */
 export const GLB_TOO_LARGE = 'glb_too_large'
 export type RecordedCode = ErrorCode | typeof GLB_TOO_LARGE
 
-/** Worker codes worth recording: they are about the file. `network` and a cancel are not (the next open tries again). */
-export const RECORDED_CODES: ReadonlySet<RecordedCode> = new Set(['empty', 'unsupported', 'too_large', GLB_TOO_LARGE, 'too_complex', 'out_of_memory', 'corrupt', 'timeout'])
+/**
+ * Worker codes worth recording: they are about the file. `network`, `timeout`, `out_of_memory` (the device, V-F9) and a
+ * cancel are not: the next open, maybe on a stronger device, tries again.
+ */
+export const RECORDED_CODES: ReadonlySet<RecordedCode> = new Set([...ERROR_CODES.filter(isFileFailure), GLB_TOO_LARGE])
 
 export type DerivativeResult = 'ready' | 'failed' | 'version_changed' | 'error'
 

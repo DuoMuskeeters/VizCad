@@ -14,6 +14,13 @@ export type ErrorCode = 'empty' | 'unsupported' | 'too_large' | 'too_complex' | 
 
 export const ERROR_CODES: ReadonlyArray<ErrorCode> = ['empty', 'unsupported', 'too_large', 'too_complex', 'out_of_memory', 'corrupt', 'timeout', 'network']
 
+/**
+ * Codes that describe the machine or the connection, not the file (V-F9): a weaker device runs out of memory or time
+ * where a stronger one succeeds, and a chunk that did not load says nothing about the bytes. Never recorded as the
+ * file's derivative failure, so the next device converts again.
+ */
+export const isFileFailure = (code: ErrorCode) => code !== 'network' && code !== 'timeout' && code !== 'out_of_memory'
+
 export type Rgb = readonly [number, number, number]
 
 /** A run of triangles `[first, first + count)` drawn with one colour (b-rep face colours, 3MF materials). */
