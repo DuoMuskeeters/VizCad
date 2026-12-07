@@ -77,6 +77,17 @@ describe('Alchemy staging stack (alchemy.run.ts)', () => {
     ])
   })
 
+  it('declares the Durable Object with `exports` on staging only (Cloudflare refuses `migrations` after an exports deploy)', () => {
+    const staging = unstable_readConfig({ config: 'wrangler.jsonc' })
+    const production = unstable_readConfig({ config: 'wrangler.jsonc', env: 'production' })
+    const { className } = STAGING_STACK.worker.bindings.rateLimiter
+    expect(staging.exports).toEqual({ [className]: { type: 'durable-object', storage: 'sqlite' } })
+    expect(staging.migrations).toEqual([])
+    // `exports` is inherited by environments: production must override it and keep its migrations until the cutover.
+    expect(production.exports).toEqual({})
+    expect(production.migrations).toEqual([{ tag: 'v1-rate-limiter', new_sqlite_classes: [className] }])
+  })
+
   it('runs the same crons as src/server/programs/cron.ts', () => {
     expect(STAGING_STACK.worker.crons).toEqual([HOURLY, DAILY, PURGE])
   })
