@@ -5,6 +5,8 @@
  */
 
 export const STAGING = {
+  /** Cloudflare account that owns the staging resources (public id, shown in dashboard URLs). */
+  accountId: '22f2a4aabc6e389b6aaebc07b906caa4',
   worker: 'vizcad-rewrite',
   d1Name: 'vizcad-staging',
   d1Id: '6c619234-393b-4ef0-b02c-18d7bd814178',

@@ -36,13 +36,27 @@ describe('Alchemy staging stack (alchemy.run.ts)', () => {
     expect(found).toEqual([])
   })
 
+  it.each(Object.entries(sources))('%s cannot reach production indirectly (PRODUCTION constant, domains, routes)', (_file, text) => {
+    const source = code(text)
+    expect(source).not.toMatch(/\bPRODUCTION\b/)
+    expect(source).not.toMatch(/\b(domain|domains|routes|route|zone|zoneId)\s*:/)
+    // Only staging.viz-cad.com and the noreply@ sender may mention the production zone.
+    expect(source.replace(/staging\.viz-cad\.com|noreply@viz-cad\.com/g, '')).not.toMatch(/viz-cad\.com/)
+  })
+
+  it('pins the Durable Object class name (a rename without renamedFrom deletes the namespace and its data)', () => {
+    expect(STAGING_STACK.worker.bindings.rateLimiter).toEqual({ name: 'RATE_LIMITER', className: 'RateLimiter' })
+    expect(code(sources['alchemy.run.ts'])).toContain('Cloudflare.DurableObject(worker.bindings.rateLimiter.className)')
+  })
+
   it('alchemy.run.ts takes every resource name from STAGING_STACK, never a literal', () => {
     // A literal name could drift from the guard; the spec below is the one checked against production.
     expect(code(sources['alchemy.run.ts'])).not.toMatch(/name:\s*['"`]/)
   })
 
   it('protects every resource from replacement and deletion', () => {
-    expect(code(sources['alchemy.run.ts'])).toContain('RemovalPolicy.protect()')
+    // protect() must wrap the whole stack generator, not a single resource.
+    expect(code(sources['alchemy.run.ts'])).toMatch(/\}\)\.pipe\(Alchemy\.RemovalPolicy\.protect\(\)\),\s*\)\s*$/)
   })
 
   it('passes the staging guard used before every Wrangler deploy', () => {

@@ -74,6 +74,23 @@ const alchemyFlags = () => {
   return flags
 }
 
+/**
+ * Alchemy picks the account from the environment and finds D1 by name, so without local state a wrong account or a
+ * missing `vizcad-staging` would create a fresh empty database. Refuse unless both point at the known staging ones.
+ */
+const checkAlchemyTarget = () => {
+  const account = childEnv['CLOUDFLARE_ACCOUNT_ID']
+  if (account !== STAGING.accountId) stop(`CLOUDFLARE_ACCOUNT_ID must be the staging account ${STAGING.accountId}`)
+  const result = spawnSync('pnpm', ['exec', 'wrangler', 'd1', 'info', STAGING.d1Name, '--json'], {
+    env: childEnv,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  if (result.status !== 0) stop(`could not read D1 ${STAGING.d1Name}; refusing to let Alchemy create it`)
+  const info = JSON.parse(result.stdout) as { uuid?: unknown }
+  if (info.uuid !== STAGING.d1Id) stop(`D1 ${STAGING.d1Name} has id ${String(info.uuid)}, expected ${STAGING.d1Id}`)
+}
+
 const command = process.argv[2]
 if (command === 'migrate') {
   const target = redirectTarget()
@@ -85,6 +102,7 @@ if (command === 'migrate') {
 } else if (command === 'plan' || command === 'alchemy') {
   const flags = alchemyFlags()
   if (command === 'plan' && flags.includes('--yes')) stop('--yes has no meaning for plan')
+  checkAlchemyTarget()
   buildStaging()
   run(['alchemy', command === 'plan' ? 'plan' : 'deploy', 'alchemy.run.ts', '--stage', STAGING_STACK.stage, ...flags])
 } else if (command === 'backfill') {
