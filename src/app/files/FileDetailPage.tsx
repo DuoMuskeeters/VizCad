@@ -334,7 +334,7 @@ export const FileDetailPage = () => {
     setActiveComment(null)
     setTab('comments')
     setPanelOpen(true)
-  })
+  }, modelReady)
   // A saved view applied with another isolation (docs/11 §3.1): the viewer fits the camera to the new isolation in its own
   // effect, which runs before this one (a child's effects run first); the view's camera is set after it, not undone by it.
   // Only a change of the isolation sets it off (any other render in between leaves it waiting).
