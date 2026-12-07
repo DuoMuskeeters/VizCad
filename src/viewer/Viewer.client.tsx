@@ -21,7 +21,7 @@ import type { ToolsApi } from './tools/types'
 import {
   edgesAvailable, errorActions, errorTextKey, initialViewerState, viewerReducer, type LoadStage, type ViewerError, type ViewerStart, type ViewerState,
 } from './state'
-import { classifyError, formatOfExtension, isConvertFormat, ParseFailure, type ErrorCode, type Stats } from './worker/protocol'
+import { classifyError, formatOfExtension, isConvertFormat, isFileFailure, ParseFailure, type ErrorCode, type Stats } from './worker/protocol'
 
 /** GLTFLoader loads only when `model` answers with a GLB; a source file never pulls it in. */
 const loadGlbModule = () => import('./scene/loadGlb')
@@ -104,8 +104,10 @@ export type ViewerProps = {
    * while parsing the source and this receives it once the model is on screen.
    */
   readonly onDerivative?: ((glb: ArrayBuffer, stats: Stats) => void) | undefined
-  /** With `onDerivative`: the conversion failed for a reason that is the file's (not the network, not a cancel). */
+  /** With `onDerivative`: the conversion failed for a reason that is the file's (not the network, the device or a cancel). */
   readonly onConvertFailed?: ((code: ErrorCode) => void) | undefined
+  /** A conversion this device could not finish (`timeout`, `out_of_memory`): not the file's, so never recorded with it. */
+  readonly onDeviceFailed?: ((code: ErrorCode) => void) | undefined
   /** Offer "Try again" on every error (an edit user's retry of a failed derivative). */
   readonly retryAlways?: boolean | undefined
   /**
@@ -200,11 +202,13 @@ const announcement = (state: ViewerState, format: string, t: ReturnType<typeof u
 }
 
 /** The panel over the thumbnail while the canvas is not ready. Texts sit on the canvas colour (13.5:1, docs/03 §5). */
-const StatusPanel = ({ state, format, onCancel, onStart, onRebuild, onUploadVersion, downloadAction, errorText, retryAlways, tapLabel }: {
+const StatusPanel = ({ state, format, onCancel, onStart, onReload, onRebuild, onUploadVersion, downloadAction, errorText, retryAlways, tapLabel }: {
   state: ViewerState
   format: string
   onCancel: () => void
   onStart: () => void
+  /** A new scene (the GPU context was lost and not given back), then the model again. */
+  onReload: () => void
   /** The stored GLB did not load and the caller may convert the source again. */
   onRebuild?: (() => void) | undefined
   onUploadVersion?: (() => void) | undefined
@@ -274,7 +278,12 @@ const StatusPanel = ({ state, format, onCancel, onStart, onRebuild, onUploadVers
         <p className="text-md">{errorText(phase.code)}</p>
         {actions(
           <>
-            {can.retry || (retryAlways && phase.code !== 'webgl') ? (
+            {can.reload ? (
+              <Button variant="secondary" onClick={onReload}>
+                {t('viewer.reload')}
+              </Button>
+            ) : null}
+            {can.retry || (retryAlways && phase.code !== 'webgl' && !can.reload) ? (
               <Button variant="secondary" onClick={onStart}>
                 {t('viewer.retry')}
               </Button>
@@ -303,7 +312,7 @@ const StatusPanel = ({ state, format, onCancel, onStart, onRebuild, onUploadVers
 }
 
 const Viewer = ({
-  name, extension, size, url, thumbnailUrl, start, source: sourceProp, modelBytes, maxConvertBytes, onThumbnail, onDerivative, onConvertFailed, retryAlways,
+  name, extension, size, url, thumbnailUrl, start, source: sourceProp, modelBytes, maxConvertBytes, onThumbnail, onDerivative, onConvertFailed, onDeviceFailed, retryAlways,
   rebuildUrl, onUploadVersion, downloadAction, studio, frameClassName, overlay, toolbarStart, toolbar, hidden,
 }: ViewerProps) => {
   const { t, locale } = useI18n()
@@ -312,7 +321,10 @@ const Viewer = ({
   const [source] = useState(sourceProp)
   // The stored GLB failed to load (not the network): an editor may convert the source again (`rebuildUrl`).
   const [glbBroken, setGlbBroken] = useState(false)
-  const fromSource = useRef(false)
+  // Bumped by "Reload view": the scene effect builds a new renderer on a new canvas (V-F11).
+  const [sceneKey, setSceneKey] = useState(0)
+  const phaseRef = useRef(state.phase)
+  phaseRef.current = state.phase
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<SceneHandle | null>(null)
   const tools = useRef<{ scene: SceneHandle; loading: Promise<ToolsApi | null>; live: ToolsApi | null } | null>(null)
@@ -323,10 +335,16 @@ const Viewer = ({
   derivativeSink.current = onDerivative
   const failureSink = useRef(onConvertFailed)
   failureSink.current = onConvertFailed
+  const deviceSink = useRef(onDeviceFailed)
+  deviceSink.current = onDeviceFailed
   // A reload that finds the GLB stored turns `rebuildUrl` on (kind 'derivative'): read through a ref, so the open model
   // does not download again.
   const rebuildRef = useRef(rebuildUrl)
   rebuildRef.current = rebuildUrl
+  // Whether this attempt converts the source again: set with the attempt, read by the load for it. `ready` clears it
+  // without restarting the open model, hence a ref and not a dependency.
+  const rebuildAttempt = useRef(state.rebuild)
+  rebuildAttempt.current = state.rebuild
   // A rename changes the name, not the model: the load reads it from a ref and does not restart.
   const nameRef = useRef(name)
   nameRef.current = name
@@ -342,10 +360,24 @@ const Viewer = ({
   useEffect(() => {
     if (!host.current) return
     try {
-      scene.current = createScene(host.current, canvasLabel, { onPick: (path) => studioRef.current?.onPick(path) })
+      scene.current = createScene(host.current, canvasLabel, {
+        onPick: (path) => studioRef.current?.onPick(path),
+        // No model on screen and none loading (a wait for a tap, an error): a new canvas quietly; the state stays. Over a
+        // load or an open model the person is told and reloads.
+        onContextLost: () => {
+          const status = phaseRef.current.status
+          if (status === 'idle' || status === 'error') return setSceneKey((key) => key + 1)
+          // A load in flight would build into the lost scene (and keep the Worker busy): stopped first.
+          if (status === 'loading') cancelJob.current?.()
+          dispatch({ type: 'fail', code: 'context_lost' })
+        },
+        onContextRestored: () => dispatch({ type: 'restored' }),
+      })
     } catch (error) {
-      if (error instanceof WebGlUnavailable) dispatch({ type: 'fail', code: 'webgl' })
-      else throw error
+      if (!(error instanceof WebGlUnavailable)) throw error
+      // A new scene built quietly (nothing on screen) that the browser refused: tried again on the next start, not
+      // "no 3D support" for good. Only a scene a load needs reports it.
+      if (sceneKey === 0 || phaseRef.current.status === 'loading') dispatch({ type: 'fail', code: 'webgl' })
     }
     return () => {
       tools.current?.live?.dispose()
@@ -355,7 +387,7 @@ const Viewer = ({
     }
     // The label is set once; a language switch while the viewer is open keeps the first text until the next open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [sceneKey])
 
   // One load per attempt: download → (GLB: GLTFLoader | source: Worker) → three objects. Leaving the page or Cancel stops both.
   useEffect(() => {
@@ -364,13 +396,15 @@ const Viewer = ({
     // The source of a STEP/IGES/3MF: the Worker converts it, and writes the GLB when the page can store it. A rebuild
     // reads the source from `rebuildUrl` even though `model` would answer with the (broken) GLB.
     const rebuildFrom = rebuildRef.current
-    const rebuilding = fromSource.current && rebuildFrom !== undefined
+    const rebuilding = rebuildAttempt.current && rebuildFrom !== undefined
     const converting = (source === 'source' || rebuilding) && isConvertFormat(format)
     const deriving = converting && derivativeSink.current !== undefined
     const failed = (code: ErrorCode) => {
       dispatch({ type: 'fail', code })
-      // A failure that is the file's (not the network) is recorded once, so the next open does not convert it again.
-      if (deriving && code !== 'network') failureSink.current?.(code)
+      // A failure that is the file's (not the network, not this device's memory or time) is recorded once, so the next
+      // open does not convert it again.
+      if (deriving && isFileFailure(code)) failureSink.current?.(code)
+      else if (converting && code !== 'network') deviceSink.current?.(code)
     }
     if (converting && size > maxConvertBytes) return failed('too_large')
     const controller = new AbortController()
@@ -545,11 +579,19 @@ const Viewer = ({
                 cancelJob.current?.()
                 dispatch({ type: 'cancel' })
               }}
-              onStart={() => dispatch({ type: 'start' })}
-              onRebuild={glbBroken && rebuildUrl !== undefined && state.phase.status === 'error' ? () => {
-                fromSource.current = true
-                setGlbBroken(false)
+              onStart={() => {
+                // A quiet rebuild that failed left no scene: a new one first (same commit, built before the load).
+                if (scene.current === null) setSceneKey((key) => key + 1)
                 dispatch({ type: 'start' })
+              }}
+              onReload={() => {
+                // One commit: the scene effect (declared first) builds the new scene before the load effect runs.
+                setSceneKey((key) => key + 1)
+                dispatch({ type: 'start' })
+              }}
+              onRebuild={glbBroken && rebuildUrl !== undefined && state.phase.status === 'error' ? () => {
+                setGlbBroken(false)
+                dispatch({ type: 'start', rebuild: true })
               } : undefined}
               onUploadVersion={onUploadVersion}
               downloadAction={downloadAction}

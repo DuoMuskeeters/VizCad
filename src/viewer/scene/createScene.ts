@@ -113,7 +113,14 @@ const materialsOf = (root: Object3D) => {
 export type SceneOptions = {
   /** A click (not a drag) on the canvas: the picked part's node path, or null on empty space. */
   readonly onPick?: ((path: string | null) => void) | undefined
+  /** The context was lost and the browser did not give it back within `CONTEXT_RESTORE_MS` (V-F11): the canvas stays blank. */
+  readonly onContextLost?: (() => void) | undefined
+  /** A context reported lost came back after all: the canvas draws again. */
+  readonly onContextRestored?: (() => void) | undefined
 }
+
+/** How long a lost context may take to come back before the viewer says so (phones drop it in the background). */
+export const CONTEXT_RESTORE_MS = 3000
 
 /** A press that moved less than this many pixels and lasted less than `CLICK_MS` is a click, not an orbit. */
 const CLICK_SLOP = 5
@@ -165,16 +172,35 @@ export const createScene = (container: HTMLElement, label: string, options: Scen
   let frame = 0
   let disposed = false
   // A lost context (GPU reset, driver update, too many contexts) draws nothing; three restores its own state when the
-  // browser gives the context back, and the next frame redraws everything from the geometry still held here.
+  // browser gives the context back, and the next frame redraws everything from the geometry still held here. The wait
+  // runs only while the page is visible: a phone drops the context in the background and gives it back on return.
   let lost = false
+  let reported = false
+  let lostTimer: ReturnType<typeof setTimeout> | undefined
+  const waitForRestore = () => {
+    clearTimeout(lostTimer)
+    lostTimer = undefined
+    if (!lost || reported || disposed || document.visibilityState !== 'visible') return
+    lostTimer = setTimeout(() => {
+      reported = true
+      options.onContextLost?.()
+    }, CONTEXT_RESTORE_MS)
+  }
   const onLost = (event: Event) => {
     event.preventDefault()
     lost = true
+    reported = false
+    waitForRestore()
   }
   const onRestored = () => {
+    clearTimeout(lostTimer)
     lost = false
     dirty = true
+    if (!reported) return
+    reported = false
+    options.onContextRestored?.()
   }
+  document.addEventListener('visibilitychange', waitForRestore)
   canvas.addEventListener('webglcontextlost', onLost)
   canvas.addEventListener('webglcontextrestored', onRestored)
 
@@ -473,8 +499,10 @@ export const createScene = (container: HTMLElement, label: string, options: Scen
       if (disposed) return
       disposed = true
       cancelAnimationFrame(frame)
+      clearTimeout(lostTimer)
       canvas.removeEventListener('webglcontextlost', onLost)
       canvas.removeEventListener('webglcontextrestored', onRestored)
+      document.removeEventListener('visibilitychange', waitForRestore)
       canvas.removeEventListener('pointerdown', onDown)
       canvas.removeEventListener('pointerup', onUp)
       canvas.removeEventListener('pointercancel', onCancel)
