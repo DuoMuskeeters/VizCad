@@ -197,6 +197,9 @@ export const files = sqliteTable("files", {
   uniqueIndex("files_workspace_id_uq").on(t.workspaceId, t.id),
   index("files_workspace_deleted_updated_idx").on(t.workspaceId, t.isDeleted, t.updatedAt, t.id),
   index("files_workspace_project_deleted_updated_idx").on(t.workspaceId, t.projectId, t.isDeleted, t.updatedAt, t.id),
+  // 0020: R2 key reference checks (storage drain, purge) look keys up by every key column (review 2026-12-07 S-F1).
+  index("files_thumbnail_r2key_idx").on(t.thumbnailR2Key).where(sql`${t.thumbnailR2Key} IS NOT NULL`),
+  index("files_derivative_r2key_idx").on(t.derivativeR2Key).where(sql`${t.derivativeR2Key} IS NOT NULL`),
 ]);
 
 // ============================================
@@ -296,6 +299,9 @@ export const fileVersions = sqliteTable("file_versions", {
 }, (t) => [
   // Not unique: legacy races produced duplicate (fileId, versionNumber) rows.
   index("file_versions_file_version_idx").on(t.fileId, t.versionNumber),
+  index("file_versions_r2key_idx").on(t.r2Key),
+  index("file_versions_thumbnail_r2key_idx").on(t.thumbnailR2Key).where(sql`${t.thumbnailR2Key} IS NOT NULL`),
+  index("file_versions_derivative_r2key_idx").on(t.derivativeR2Key).where(sql`${t.derivativeR2Key} IS NOT NULL`),
 ]);
 
 // File comments - discussion on files
@@ -541,6 +547,8 @@ export const shareLinks = sqliteTable("share_links", {
 }, (t) => [
   index("share_links_workspace_file_revoked_idx").on(t.workspaceId, t.fileId, t.revokedAt),
   index("share_links_workspace_creator_revoked_idx").on(t.workspaceId, t.createdByUserId, t.revokedAt),
+  // 0020: trash, purge, move and "shared by me" find a file's links by fileId alone (review 2026-12-07 S-F1).
+  index("share_links_file_idx").on(t.fileId),
   // One active new link per file (docs/09 §4.1); links mapped from legacy (legacyMaxExpiresAt set) are outside the rule.
   uniqueIndex("share_links_one_active_uq").on(t.fileId).where(sql`${t.revokedAt} IS NULL AND ${t.legacyMaxExpiresAt} IS NULL`),
   foreignKey({
