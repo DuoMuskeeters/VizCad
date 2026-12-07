@@ -218,7 +218,7 @@ export const UiShowcase = () => {
           <Group label="E-posta ekleme (Enter, virgül, boşluk ya da odak kaybı ekler; Backspace sonuncuyu siler)" className="max-w-xl">
             <div className="w-full">
               <Field label="Kime" {...(emailError ? { error: emailError } : { hint: 'Birden fazla adresi yapıştırabilirsin.' })}>
-                <ChipsInput removeLabel={(item) => `${item} kaldır`}
+                <ChipsInput placeholder="Add email" removeLabel={(item) => `${item} kaldır`}
                   value={emails}
                   onValueChange={(next) => {
                     setEmails(next)
@@ -385,7 +385,7 @@ export const UiShowcase = () => {
                 }
               >
                 <Field label="Kime">
-                  <ChipsInput removeLabel={(item) => `${item} kaldır`} value={emails} onValueChange={setEmails} />
+                  <ChipsInput placeholder="Add email" removeLabel={(item) => `${item} kaldır`} value={emails} onValueChange={setEmails} />
                 </Field>
                 <div className="grid gap-1.5">
                   <span id="access-l" className="text-md font-medium app:text-base">Erişim</span>

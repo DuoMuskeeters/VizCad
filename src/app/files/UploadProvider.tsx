@@ -109,6 +109,7 @@ const retryable = (reason: UploadFailureReason | undefined) => reason === 'netwo
 
 const UploadRow = ({ item, preparing, onCancel, onRetry }: { item: UploadItem; preparing: boolean; onCancel: () => void; onRetry: () => void }) => {
   const { t, locale } = useI18n()
+  const { active } = useWorkspace()
   const percent = Math.round(progressOf(item) * 100)
   return (
     <li className="grid gap-1.5 border-t border-line px-4 py-3 first:border-t-0">
@@ -127,7 +128,8 @@ const UploadRow = ({ item, preparing, onCancel, onRetry }: { item: UploadItem; p
             <div className="text-sm text-text-3">{item.status === 'queued' ? t('upload.queued') : `${percent}%`}</div>
           )}
         </div>
-        {item.status === 'done' ? (
+        {/* The file page reads the active workspace, so a file of another one (the workspace changed since) has no Open. */}
+        {item.status === 'done' && item.workspaceId === active.id ? (
           <Link to="/app/files/$id" params={{ id: item.fileId }} className="inline-flex min-h-11 items-center rounded-sm px-1 text-md font-medium text-accent hover:text-accent-hover app:min-h-0 app:py-2">
             {t('upload.open')}
           </Link>

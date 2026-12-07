@@ -241,5 +241,7 @@ describe('progress card', () => {
     const requested = calls.filter((c) => c.operation === 'requestUpload')
     expect(requested).toHaveLength(4)
     expect(requested.map((c) => c.body['workspaceId'])).toEqual(['ws-dm', 'ws-dm', 'ws-dm', 'ws-dm'])
+    // The file page reads the active workspace, so files of the previous one offer no Open link.
+    expect(screen.queryByRole('link', { name: 'Open' })).not.toBeInTheDocument()
   })
 })
