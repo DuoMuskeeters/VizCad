@@ -20,17 +20,32 @@ import type { UploadedFile } from './types'
 import { createThumbnailQueue } from './thumbnailQueue'
 import { runUpload, xhrPut, type Put, type UploadFailureReason } from './upload'
 
+/** Where an upload goes, fixed when it is queued: a later workspace switch or project page never moves it (C-H1). */
+export type UploadTarget =
+  | { readonly kind: 'new'; readonly projectId: string | null }
+  | { readonly kind: 'version'; readonly fileId: string }
+
+export type UploadPhase =
+  | { readonly status: 'queued' }
+  | { readonly status: 'uploading'; readonly progress: number }
+  | { readonly status: 'done'; readonly fileId: string }
+  | { readonly status: 'error'; readonly reason: UploadFailureReason }
+
 export type UploadItem = {
   readonly id: number
   readonly file: File
   readonly name: string
-  readonly status: 'queued' | 'uploading' | 'done' | 'error'
-  readonly progress: number
-  readonly reason?: UploadFailureReason
-  readonly fileId?: string
-  readonly targetFileId?: string
-  readonly projectId?: string
-}
+  readonly workspaceId: string
+  readonly target: UploadTarget
+} & UploadPhase
+
+const withPhase = ({ id, file, name, workspaceId, target }: UploadItem, phase: UploadPhase): UploadItem => ({ id, file, name, workspaceId, target, ...phase })
+
+export const progressOf = (item: UploadItem): number => (item.status === 'uploading' ? item.progress : item.status === 'done' ? 1 : 0)
+
+/** A queued or running upload of a new version of `fileId`. */
+export const isPendingVersionOf = (item: UploadItem, fileId: string): boolean =>
+  item.target.kind === 'version' && item.target.fileId === fileId && (item.status === 'queued' || item.status === 'uploading')
 
 type Uploads = {
   readonly items: readonly UploadItem[]
@@ -42,6 +57,8 @@ type Uploads = {
   readonly setProject: (projectId: string | undefined) => void
   /** Counts finished uploads and thumbnails or derivatives stored after them: pages reload their lists when it changes. */
   readonly finished: number
+  /** The same count per file id, so a file page reloads only for its own uploads. */
+  readonly finishedFor: ReadonlyMap<string, number>
   /** Files whose GLB derivative is being made in this tab right now (the card shows "Preparing"). */
   readonly preparing: ReadonlySet<string>
   readonly cancel: (id: number) => void
@@ -118,7 +135,7 @@ const retryable = (reason: UploadFailureReason | undefined) => reason === 'netwo
 
 const UploadRow = ({ item, preparing, onCancel, onRetry }: { item: UploadItem; preparing: boolean; onCancel: () => void; onRetry: () => void }) => {
   const { t, locale } = useI18n()
-  const percent = Math.round(item.progress * 100)
+  const percent = Math.round(progressOf(item) * 100)
   return (
     <li className="grid gap-1.5 border-t border-line px-4 py-3 first:border-t-0">
       <div className="flex items-center gap-3">
@@ -136,7 +153,7 @@ const UploadRow = ({ item, preparing, onCancel, onRetry }: { item: UploadItem; p
             <div className="text-sm text-text-3">{item.status === 'queued' ? t('upload.queued') : `${percent}%`}</div>
           )}
         </div>
-        {item.status === 'done' && item.fileId ? (
+        {item.status === 'done' ? (
           <Link to="/app/files/$id" params={{ id: item.fileId }} className="rounded-sm px-1 py-2 text-md font-medium text-accent hover:text-accent-hover">
             {t('upload.open')}
           </Link>
@@ -147,8 +164,8 @@ const UploadRow = ({ item, preparing, onCancel, onRetry }: { item: UploadItem; p
           </IconButton>
         ) : null}
       </div>
-      {item.status === 'uploading' || item.status === 'queued' ? <Meter value={item.progress} max={1} label={item.name} valueText={`${percent}%`} tone="brand" /> : null}
-      {item.status === 'error' && item.reason ? (
+      {item.status === 'uploading' || item.status === 'queued' ? <Meter value={progressOf(item)} max={1} label={item.name} valueText={`${percent}%`} tone="brand" /> : null}
+      {item.status === 'error' ? (
         <div className="grid justify-items-start gap-1.5">
           <p className="text-sm text-text-2">{t(reasonKey[item.reason], { name: item.name, types: supportedTypesText })}</p>
           {retryable(item.reason) ? (
@@ -175,7 +192,7 @@ const UploadList = ({ className }: { className: string }) => {
   return (
     <ul className={cx('overflow-y-auto border-t border-line', className)}>
       {items.map((item) => (
-        <UploadRow key={item.id} item={item} preparing={item.fileId !== undefined && preparing.has(item.fileId)} onCancel={() => cancel(item.id)} onRetry={() => retry(item.id)} />
+        <UploadRow key={item.id} item={item} preparing={item.status === 'done' && preparing.has(item.fileId)} onCancel={() => cancel(item.id)} onRetry={() => retry(item.id)} />
       ))}
     </ul>
   )
@@ -222,7 +239,7 @@ export const UploadPill = () => {
   }, [empty])
   if (empty) return null
   const failed = items.some((item) => item.status === 'error')
-  const progress = items.reduce((sum, item) => sum + item.progress, 0)
+  const progress = items.reduce((sum, item) => sum + progressOf(item), 0)
   const Icon = failed ? CircleAlert : busy ? UploadCloud : Check
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -278,7 +295,8 @@ export const UploadProvider = ({ children, put = defaultPut }: { children: React
   const { call } = useSession()
   const { active } = useWorkspace()
   const [items, setItems] = useState<readonly UploadItem[]>([])
-  const [finished, setFinished] = useState(0)
+  const [finishes, setFinishes] = useState<{ readonly total: number; readonly perFile: ReadonlyMap<string, number> }>(() => ({ total: 0, perFile: new Map() }))
+  const finishedOne = useCallback((fileId: string) => setFinishes(({ total, perFile }) => ({ total: total + 1, perFile: new Map(perFile).set(fileId, (perFile.get(fileId) ?? 0) + 1) })), [])
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const pickTarget = useRef<string | undefined>(undefined)
@@ -286,7 +304,7 @@ export const UploadProvider = ({ children, put = defaultPut }: { children: React
   const controllers = useRef(new Map<number, AbortController>())
   const nextId = useRef(1)
   const allowed = active.role === 'owner' || active.role === 'admin' || active.role === 'member'
-  const workspaceId = active.id
+  const activeId = active.id
 
   // After an upload (docs/11 §2.5, desktop), from the bytes already in hand, one job at a time in the parse Worker:
   // STEP/IGES/3MF are converted once and their GLB derivative and thumbnail (one scene) are stored; STL/OBJ/PLY get
@@ -299,7 +317,7 @@ export const UploadProvider = ({ children, put = defaultPut }: { children: React
       const glb = result.derivative === null ? null : await uploadDerivative({ fileId, version: result.version, ...result.derivative })
       const image = result.thumbnail === null ? false : await uploadThumbnail(fileId, result.version, result.thumbnail)
       return glb === 'ready' || image
-    }, () => setFinished((count) => count + 1)),
+    }, finishedOne),
   )
   // Jobs per file: a second version of the same file can be converting while the first finishes; the file leaves
   // `preparing` (and stops holding the leave warning) only when its last job ends.
@@ -328,7 +346,7 @@ export const UploadProvider = ({ children, put = defaultPut }: { children: React
       if (phone) return jobs.supersede(fileId)
       if (file.size > maxConvertBytes) {
         jobs.supersede(fileId)
-        void reportDerivativeFailure({ fileId, version, code: 'too_large' }).then(() => setFinished((count) => count + 1))
+        void reportDerivativeFailure({ fileId, version, code: 'too_large' }).then(() => finishedOne(fileId))
         return
       }
       mark(fileId, true)
@@ -348,36 +366,37 @@ export const UploadProvider = ({ children, put = defaultPut }: { children: React
       const outcome = await thumbnailInWorker({ format, name: file.name, bytes }).result
       return outcome.ok ? { version, thumbnail: outcome.blob, derivative: null } : null
     })
-  }, [jobs, mark])
+  }, [jobs, mark, finishedOne])
 
-  const update = useCallback((id: number, change: Partial<UploadItem>) => setItems((current) => current.map((item) => (item.id === id ? { ...item, ...change } : item))), [])
+  const setPhase = useCallback((id: number, phase: UploadPhase, from?: UploadPhase['status']) =>
+    setItems((current) => current.map((item) => (item.id === id && (from === undefined || item.status === from) ? withPhase(item, phase) : item))), [])
 
   const run = useCallback(
     async (item: UploadItem) => {
       const controller = new AbortController()
       controllers.current.set(item.id, controller)
-      update(item.id, { status: 'uploading', progress: 0 })
+      setPhase(item.id, { status: 'uploading', progress: 0 })
+      const { target } = item
       // A new version is on its way: a thumbnail still being made from the previous one must not be posted.
-      if (item.targetFileId !== undefined) jobs.supersede(item.targetFileId)
+      if (target.kind === 'version') jobs.supersede(target.fileId)
       const outcome = await runUpload({
         call,
         put,
-        workspaceId,
+        workspaceId: item.workspaceId,
         file: item.file,
-        ...(item.targetFileId === undefined ? {} : { targetFileId: item.targetFileId }),
-        ...(item.projectId === undefined ? {} : { projectId: item.projectId }),
+        ...(target.kind === 'version' ? { targetFileId: target.fileId } : target.projectId === null ? {} : { projectId: target.projectId }),
         signal: controller.signal,
-        onProgress: (progress) => update(item.id, { progress }),
+        onProgress: (progress) => setPhase(item.id, { status: 'uploading', progress }, 'uploading'),
       })
       controllers.current.delete(item.id)
       if (outcome.ok) {
-        update(item.id, { status: 'done', progress: 1, fileId: outcome.file.fileId })
-        setFinished((count) => count + 1)
+        setPhase(item.id, { status: 'done', fileId: outcome.file.fileId })
+        finishedOne(outcome.file.fileId)
         queueAfterUpload(outcome.file, item.file)
       } else if (outcome.canceled) setItems((current) => current.filter((entry) => entry.id !== item.id))
-      else update(item.id, { status: 'error', reason: outcome.reason })
+      else setPhase(item.id, { status: 'error', reason: outcome.reason })
     },
-    [call, put, workspaceId, update, queueAfterUpload, jobs],
+    [call, put, setPhase, finishedOne, queueAfterUpload, jobs],
   )
 
   // Starts queued items while fewer than CONCURRENCY run.
@@ -393,10 +412,11 @@ export const UploadProvider = ({ children, put = defaultPut }: { children: React
   const start = useCallback(
     (files: readonly File[], targetFileId?: string) => {
       if (!allowed || files.length === 0) return
-      const added = files.map((file): UploadItem => ({ id: nextId.current++, file, name: file.name, status: 'queued', progress: 0, ...(targetFileId === undefined ? {} : { targetFileId }), ...(targetFileId === undefined && projectRef.current !== undefined ? { projectId: projectRef.current } : {}) }))
+      const target: UploadTarget = targetFileId === undefined ? { kind: 'new', projectId: projectRef.current ?? null } : { kind: 'version', fileId: targetFileId }
+      const added = files.map((file): UploadItem => ({ id: nextId.current++, file, name: file.name, workspaceId: activeId, target, status: 'queued' }))
       setItems((current) => [...current, ...added])
     },
-    [allowed],
+    [allowed, activeId],
   )
 
   const cancel = useCallback(
@@ -412,7 +432,7 @@ export const UploadProvider = ({ children, put = defaultPut }: { children: React
     projectRef.current = projectId
   }, [])
 
-  const retry = useCallback((id: number) => update(id, { status: 'queued', progress: 0 }), [update])
+  const retry = useCallback((id: number) => setPhase(id, { status: 'queued' }, 'error'), [setPhase])
 
   const pick = useCallback((targetFileId?: string) => {
     pickTarget.current = targetFileId
@@ -469,7 +489,9 @@ export const UploadProvider = ({ children, put = defaultPut }: { children: React
 
   const dismiss = useCallback(() => setItems([]), [])
 
-  const value = useMemo<Uploads>(() => ({ items, allowed, pick, start, setProject, finished, preparing, cancel, retry, dismiss }), [items, allowed, pick, start, setProject, finished, preparing, cancel, retry, dismiss])
+  const finished = finishes.total
+  const finishedFor = finishes.perFile
+  const value = useMemo<Uploads>(() => ({ items, allowed, pick, start, setProject, finished, finishedFor, preparing, cancel, retry, dismiss }), [items, allowed, pick, start, setProject, finished, finishedFor, preparing, cancel, retry, dismiss])
 
   return (
     <Ctx value={value}>

@@ -38,7 +38,7 @@ import { formatBytes, formatDateTime, tileText } from './format'
 import { ShareDialog } from './ShareDialog'
 import { uploadThumbnail } from './thumbnail'
 import { abilitiesOf, contentUrl, isFullView, modelUrl, thumbnailUrl, type AnyFileView } from './types'
-import { type UploadItem, UploadPill, useUploads } from './UploadProvider'
+import { isPendingVersionOf, type UploadItem, UploadPill, useUploads } from './UploadProvider'
 import { FolderView } from './studio/FolderView'
 import { baseName, counted, formatSize, makeNamer, pathNames } from './studio/names'
 import { CanvasTool, PathBar, SelectionBar } from './studio/Overlays'
@@ -251,7 +251,7 @@ export const FileDetailPage = () => {
   shown.current = { file: state.status === 'ready' ? state.file : null, uploading: uploads.items }
   const saveThumbnail = useCallback((fileId: string, version: number, blob: Blob) => {
     const still = (file: AnyFileView | null) => file !== null && file.id === fileId && file.currentVersion.number === version
-    const pending = shown.current.uploading.some((item) => item.targetFileId === fileId && (item.status === 'queued' || item.status === 'uploading'))
+    const pending = shown.current.uploading.some((item) => isPendingVersionOf(item, fileId))
     if (!still(shown.current.file) || pending) return
     void uploadThumbnail(fileId, version, blob).then((stored) => {
       if (stored) setState((current) => (current.status === 'ready' && still(current.file) ? { status: 'ready', file: { ...current.file, thumbnailAvailable: true } } : current))
@@ -265,7 +265,7 @@ export const FileDetailPage = () => {
   const sceneReload = useRef<() => void>(() => {})
   const saveDerivative = useCallback((fileId: string, version: number, extension: string, glb: ArrayBuffer, stats: Stats) => {
     const format = formatOfExtension(extension)
-    const pending = shown.current.uploading.some((item) => item.targetFileId === fileId && (item.status === 'queued' || item.status === 'uploading'))
+    const pending = shown.current.uploading.some((item) => isPendingVersionOf(item, fileId))
     const still = () => shown.current.file?.id === fileId && shown.current.file.currentVersion.number === version
     if (format === null || pending || !still()) return
     void uploadDerivative({ fileId, version, glb, stats, converter: converterOf(format) }).then((result) => {
