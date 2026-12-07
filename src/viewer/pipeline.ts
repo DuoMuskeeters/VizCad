@@ -161,7 +161,7 @@ export const download = async (url: string, signal: AbortSignal, onProgress: (ra
     // A known length is written into one buffer as it arrives; collecting chunks and joining them would hold the model
     // twice at peak (a 50 MB STEP is 100 MB of main-thread heap before the transfer). More bytes than declared, or no
     // length, fall back to the chunk list.
-    let sized: Uint8Array | null = known ? new Uint8Array(total) : null
+    let sized: Uint8Array<ArrayBuffer> | null = known ? new Uint8Array(total) : null
     const chunks: Uint8Array[] = []
     let received = 0
     for (;;) {
