@@ -26,7 +26,12 @@ export type Phase =
   | { readonly status: 'idle'; readonly reason: IdleReason }
   | { readonly status: 'loading'; readonly stage: LoadStage; readonly ratio: number | null }
   | { readonly status: 'ready'; readonly stats: Stats }
-  | { readonly status: 'error'; readonly code: ViewerError }
+  | {
+    readonly status: 'error'
+    readonly code: ViewerError
+    /** `context_lost` over an open model: the model the scene still holds, shown again if the context comes back. */
+    readonly resume?: Stats
+  }
 
 /** Orbit is the only tool of 5a; section and measure join in 5d. */
 export type Tool = 'orbit'
@@ -51,6 +56,8 @@ export type ViewerAction =
   | { readonly type: 'ready'; readonly stats: Stats }
   | { readonly type: 'fail'; readonly code: ViewerError }
   | { readonly type: 'cancel' }
+  /** The GPU context reported lost came back after all. */
+  | { readonly type: 'restored' }
   | { readonly type: 'setTool'; readonly tool: Tool }
   | { readonly type: 'toggleWireframe' }
   | { readonly type: 'toggleEdges' }
@@ -72,16 +79,17 @@ export const initialViewerState = (start: ViewerStart): ViewerState => {
 
 export const edgesAvailable = (state: ViewerState) => state.phase.status === 'ready' && state.phase.stats.triangles <= EDGES_TRIANGLE_LIMIT
 
+const loadAgain = (state: ViewerState): ViewerState => ({
+  ...state, phase: { status: 'loading', stage: 'download', ratio: null }, wireframe: false, edges: false, attempt: state.attempt + 1,
+})
+
 const clamp = (ratio: number | null) => (ratio === null || !Number.isFinite(ratio) ? null : Math.min(1, Math.max(0, ratio)))
 
 export const viewerReducer = (state: ViewerState, action: ViewerAction): ViewerState => {
   switch (action.type) {
     case 'start':
       if (state.phase.status === 'loading' && state.attempt > 0) return state
-      return {
-        ...state, phase: { status: 'loading', stage: 'download', ratio: null }, wireframe: false, edges: false, attempt: state.attempt + 1,
-        rebuild: action.rebuild === true || state.rebuild,
-      }
+      return { ...loadAgain(state), rebuild: action.rebuild === true || state.rebuild }
     case 'progress':
       if (state.phase.status !== 'loading') return state
       return { ...state, phase: { status: 'loading', stage: action.stage, ratio: clamp(action.ratio) } }
@@ -90,7 +98,10 @@ export const viewerReducer = (state: ViewerState, action: ViewerAction): ViewerS
       return { ...state, phase: { status: 'ready', stats: action.stats }, rebuild: false }
     case 'fail':
       if (state.phase.status !== 'loading' && action.code !== 'webgl' && action.code !== 'context_lost') return state
-      return { ...state, phase: { status: 'error', code: action.code } }
+      return { ...state, phase: { status: 'error', code: action.code, ...(state.phase.status === 'ready' && action.code === 'context_lost' ? { resume: state.phase.stats } : {}) } }
+    case 'restored':
+      if (state.phase.status !== 'error' || state.phase.code !== 'context_lost') return state
+      return state.phase.resume !== undefined ? { ...state, phase: { status: 'ready', stats: state.phase.resume } } : loadAgain(state)
     case 'cancel':
       if (state.phase.status !== 'loading') return state
       return { ...state, phase: { status: 'idle', reason: 'canceled' } }

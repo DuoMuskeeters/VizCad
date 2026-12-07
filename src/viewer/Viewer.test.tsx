@@ -17,18 +17,25 @@ const mocks = vi.hoisted(() => ({
   setModel: vi.fn(),
   dispose: vi.fn(),
   loadGlb: vi.fn(),
-  sceneOptions: [] as Array<{ onContextLost?: () => void }>,
+  sceneOptions: [] as Array<{ onContextLost?: () => void; onContextRestored?: () => void }>,
+  createFails: false,
+  WebGlUnavailable: class extends Error {},
 }))
 
 vi.mock('./pipeline', () => ({ download: mocks.download, parseInWorker: mocks.parseInWorker, GLB_CONTENT_TYPE: 'model/gltf-binary' }))
 vi.mock('./scene/loadGlb', () => ({ loadGlb: mocks.loadGlb }))
 vi.mock('./scene/build', () => ({ buildModel: mocks.buildModel }))
 vi.mock('./scene/createScene', () => ({
-  WebGlUnavailable: class extends Error {},
-  createScene: (_host: unknown, _label: unknown, options: { onContextLost?: () => void }) => (mocks.sceneOptions.push(options), {
-    setModel: mocks.setModel, dispose: mocks.dispose, fit: vi.fn(), view: vi.fn(), setWireframe: vi.fn(), setEdges: vi.fn(),
-    screenshot: vi.fn(async () => null), memory: () => ({ geometries: 0, textures: 0 }),
-  }),
+  WebGlUnavailable: mocks.WebGlUnavailable,
+  createScene: (_host: unknown, _label: unknown, options: { onContextLost?: () => void; onContextRestored?: () => void }) => {
+    // A new context may be refused, like the first one on a browser without WebGL.
+    if (mocks.createFails) throw new mocks.WebGlUnavailable()
+    mocks.sceneOptions.push(options)
+    return {
+      setModel: mocks.setModel, dispose: mocks.dispose, fit: vi.fn(), view: vi.fn(), setWireframe: vi.fn(), setEdges: vi.fn(),
+      screenshot: vi.fn(async () => null), memory: () => ({ geometries: 0, textures: 0 }),
+    }
+  },
 }))
 
 const { default: Viewer } = await import('./Viewer.client')
@@ -46,6 +53,7 @@ const props = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.sceneOptions.length = 0
+  mocks.createFails = false
   mocks.download.mockResolvedValue({ ok: true, bytes: new ArrayBuffer(8), contentType: 'application/octet-stream' })
   mocks.parseInWorker.mockImplementation(() => ({ result: Promise.resolve({ ok: true, model, stats, thumbnail: null, glb: null }), cancel: vi.fn() }))
   mocks.loadGlb.mockResolvedValue({ root: { glb: true }, stats })
@@ -255,6 +263,30 @@ describe('Viewer', () => {
     expect(mocks.sceneOptions).toHaveLength(2)
     expect(mocks.dispose).toHaveBeenCalledTimes(1)
     expect(mocks.download).toHaveBeenCalledTimes(2)
+  })
+
+  it('a context given back after the message clears it: the open model stays, nothing loads again', async () => {
+    render(wrap(<Viewer {...props} />))
+    await waitFor(() => expect(mocks.setModel).toHaveBeenCalledTimes(1))
+    await act(async () => mocks.sceneOptions[0]!.onContextLost!())
+    expect(screen.getByRole('button', { name: 'Reload view' })).toBeInTheDocument()
+    await act(async () => mocks.sceneOptions[0]!.onContextRestored!())
+    expect(screen.queryByRole('button', { name: 'Reload view' })).not.toBeInTheDocument()
+    expect(screen.queryByText('The 3D view stopped because the graphics memory was reset.', { selector: 'p:not([role=status])' })).not.toBeInTheDocument()
+    expect(mocks.download).toHaveBeenCalledTimes(1)
+    expect(mocks.setModel).toHaveBeenCalledTimes(1)
+    expect(mocks.sceneOptions).toHaveLength(1)
+  })
+
+  it('a quiet new scene that the browser refuses is not “no 3D support”: Open tries a new scene again', async () => {
+    render(wrap(<Viewer {...props} start="tap" source="derivative" modelBytes={6_200_000} />))
+    mocks.createFails = true
+    await act(async () => mocks.sceneOptions[0]!.onContextLost!())
+    expect(screen.queryByText('Your browser does not support 3D viewing.', { selector: 'p:not([role=status])' })).not.toBeInTheDocument()
+    mocks.createFails = false
+    await act(async () => screen.getByRole('button', { name: 'Open 3D · 6.2 MB' }).click())
+    await waitFor(() => expect(mocks.setModel).toHaveBeenCalledTimes(1))
+    expect(mocks.sceneOptions).toHaveLength(2)
   })
 
   it('a lost context before anything is shown only builds a new scene: no message, no download', async () => {

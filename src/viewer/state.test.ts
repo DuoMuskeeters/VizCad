@@ -78,8 +78,23 @@ describe('viewerReducer', () => {
 
   it('a lost GPU context is an error from any state, like webgl (V-F11)', () => {
     const ready = run(initialViewerState('auto'), { type: 'ready', stats: { triangles: 1, nodes: 1, parts: 1, bbox: { min: [0, 0, 0], max: [1, 1, 1] }, ms: 1 } })
-    expect(run(ready, { type: 'fail', code: 'context_lost' }).phase).toEqual({ status: 'error', code: 'context_lost' })
+    expect(run(ready, { type: 'fail', code: 'context_lost' }).phase).toMatchObject({ status: 'error', code: 'context_lost' })
     expect(run(ready, { type: 'fail', code: 'corrupt' }).phase.status).toBe('ready')
+  })
+
+  it('a context given back after it was reported lost clears the error: the open model again, or the load again', () => {
+    const ready = run(initialViewerState('auto'), { type: 'ready', stats: stats() }, { type: 'toggleWireframe' })
+    const back = run(ready, { type: 'fail', code: 'context_lost' }, { type: 'restored' })
+    expect(back.phase).toEqual({ status: 'ready', stats: stats() })
+    expect([back.wireframe, back.attempt]).toEqual([true, ready.attempt])
+    const loading = initialViewerState('auto')
+    const reloaded = run(loading, { type: 'fail', code: 'context_lost' }, { type: 'restored' })
+    expect(reloaded.phase).toEqual({ status: 'loading', stage: 'download', ratio: null })
+    expect(reloaded.attempt).toBe(loading.attempt + 1)
+    // Any other state ignores it.
+    const corrupt = run(loading, { type: 'fail', code: 'corrupt' })
+    expect(run(corrupt, { type: 'restored' })).toBe(corrupt)
+    expect(run(ready, { type: 'restored' })).toBe(ready)
   })
 
   it('a rebuild sticks to its retries until a model is on screen; later starts load the stored model', () => {

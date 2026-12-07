@@ -172,6 +172,51 @@ describe('createScene', () => {
     }
   })
 
+  it('the restore wait runs only while the page is visible; a late restore after the report is told too', () => {
+    vi.useFakeTimers()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    try {
+      const onContextLost = vi.fn()
+      const onContextRestored = vi.fn()
+      const container = document.createElement('div')
+      const scene = createScene(container, 'label', { onContextLost, onContextRestored })
+      const canvas = container.querySelector('canvas')!
+      // Lost in the background (a phone drops it there): nothing is reported while hidden, however long.
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+      vi.advanceTimersByTime(CONTEXT_RESTORE_MS * 10)
+      expect(onContextLost).not.toHaveBeenCalled()
+      // Back in front: the wait starts over from there.
+      visibility.mockReturnValue('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      vi.advanceTimersByTime(CONTEXT_RESTORE_MS - 1)
+      expect(onContextLost).not.toHaveBeenCalled()
+      // Hidden again before it ran out: the wait stops, and starts over on the next return.
+      visibility.mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      vi.advanceTimersByTime(CONTEXT_RESTORE_MS)
+      expect(onContextLost).not.toHaveBeenCalled()
+      visibility.mockReturnValue('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      vi.advanceTimersByTime(CONTEXT_RESTORE_MS)
+      expect(onContextLost).toHaveBeenCalledTimes(1)
+      // The browser gives it back after all: the viewer is told, once.
+      canvas.dispatchEvent(new Event('webglcontextrestored'))
+      expect(onContextRestored).toHaveBeenCalledTimes(1)
+      // A restore that was never reported is not.
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+      canvas.dispatchEvent(new Event('webglcontextrestored'))
+      expect(onContextRestored).toHaveBeenCalledTimes(1)
+      scene.dispose()
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+      document.dispatchEvent(new Event('visibilitychange'))
+      vi.advanceTimersByTime(CONTEXT_RESTORE_MS)
+      expect(onContextLost).toHaveBeenCalledTimes(1)
+    } finally {
+      visibility.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
   it('only a main-button click picks: a right or middle click never changes the selection', () => {
     const container = document.createElement('div')
     const onPick = vi.fn()

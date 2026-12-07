@@ -360,10 +360,13 @@ const Viewer = ({
         onPick: (path) => studioRef.current?.onPick(path),
         // Nothing on screen yet (waiting for a tap): a new canvas quietly. Otherwise the person is told and reloads.
         onContextLost: () => (phaseRef.current.status === 'idle' ? setSceneKey((key) => key + 1) : dispatch({ type: 'fail', code: 'context_lost' })),
+        onContextRestored: () => dispatch({ type: 'restored' }),
       })
     } catch (error) {
-      if (error instanceof WebGlUnavailable) dispatch({ type: 'fail', code: 'webgl' })
-      else throw error
+      if (!(error instanceof WebGlUnavailable)) throw error
+      // A new scene built quietly (nothing on screen) that the browser refused: tried again on the next start, not
+      // "no 3D support" for good. Only a scene a load needs reports it.
+      if (sceneKey === 0 || phaseRef.current.status === 'loading') dispatch({ type: 'fail', code: 'webgl' })
     }
     return () => {
       tools.current?.live?.dispose()
@@ -564,7 +567,11 @@ const Viewer = ({
                 cancelJob.current?.()
                 dispatch({ type: 'cancel' })
               }}
-              onStart={() => dispatch({ type: 'start' })}
+              onStart={() => {
+                // A quiet rebuild that failed left no scene: a new one first (same commit, built before the load).
+                if (scene.current === null) setSceneKey((key) => key + 1)
+                dispatch({ type: 'start' })
+              }}
               onReload={() => {
                 // One commit: the scene effect (declared first) builds the new scene before the load effect runs.
                 setSceneKey((key) => key + 1)
