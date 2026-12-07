@@ -3,6 +3,8 @@ import { MarketingShell } from '#/components/marketing/MarketingShell'
 import { AuthorAvatar, BlogMessage, PostCardView } from '#/components/marketing/blog/BlogParts'
 import { pageHeaders } from '#/components/marketing/pageHeaders'
 import { absoluteUrl, blogHead, blogTitle, organizationNode } from '#/components/marketing/blog/head'
+import { BLOG_TEXTS } from '#/components/marketing/blog/texts'
+import { sharedLookup } from '#/i18n/marketingBase'
 import { BLOG_SLUG_MAX, blogLocales, paths } from '#/shared/marketingRoutes'
 import { sameAlternates } from '#/shared/seo/head'
 import { breadcrumbList, profilePage } from '#/shared/seo/jsonld'
@@ -66,7 +68,7 @@ function AuthorRoute() {
   if (!result.ok) {
     return (
       <MarketingShell>
-        <BlogMessage locale={locale} title="Something broke" body="We could not load this page. Try again in a moment." />
+        <BlogMessage locale={locale} title={sharedLookup(undefined, locale)('shared.error.title')} body={sharedLookup(undefined, locale)('shared.error.body')} />
       </MarketingShell>
     )
   }
@@ -82,7 +84,7 @@ function AuthorRoute() {
       </header>
       {author.bio !== null && <p className="mt-4 max-w-[40rem] text-lg text-text-2">{author.bio}</p>}
       {author.sameAs.length > 0 && (
-        <ul aria-label="Profiles" className="mt-2 flex flex-wrap gap-x-4">
+        <ul aria-label={BLOG_TEXTS[locale].profiles} className="mt-2 flex flex-wrap gap-x-4">
           {author.sameAs.map((href) => (
             <li key={href}>
               <a href={href} rel="me noopener" className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">
@@ -92,7 +94,7 @@ function AuthorRoute() {
           ))}
         </ul>
       )}
-      <h2 className="mt-12 text-xl font-heading tracking-heading text-text">Posts</h2>
+      <h2 className="mt-12 text-xl font-heading tracking-heading text-text">{BLOG_TEXTS[locale].posts}</h2>
       <div className="mt-6 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
         {posts.map((post, index) => (
           <PostCardView key={post.slug} post={post} locale={locale} headingLevel={3} priority={index === 0} />

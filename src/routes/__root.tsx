@@ -3,8 +3,7 @@ import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from '@
 import appCss from '../styles.css?url'
 import type { Locale } from '#/i18n/locales'
 import { isMarketingPath, localeOfPath } from '#/shared/marketingRoutes'
-import { EmptyState } from '#/components/ui/EmptyState'
-import { FileQuestionIcon } from '#/components/staticIcons'
+import { NotFound } from '#/components/NotFound'
 
 // App-only providers (text dictionaries, Radix toasts) load lazily: everything this file imports statically is in the
 // client entry chunk of every page, and marketing pages must stay ≤ 120 KB gzip JS (docs/12 §7.5, pnpm size:marketing).
@@ -60,22 +59,8 @@ function RootComponent() {
   )
 }
 
-/** Plain markup on purpose (no Radix button, no providers): it may render on any path, marketing ones included. */
 function RootNotFound() {
-  return (
-    <main className="mx-auto flex min-h-[60vh] max-w-lg items-center justify-center px-4 py-16">
-      <EmptyState
-        icon={<FileQuestionIcon aria-hidden />}
-        title="Bu sayfa yok"
-        description="Aradığın sayfa kaldırılmış, adı değiştirilmiş ya da geçici olarak kullanılamıyor olabilir."
-        actions={
-          <a href="/" className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
-            Ana sayfaya dön
-          </a>
-        }
-      />
-    </main>
-  )
+  return <NotFound pathname={usePathname()} />
 }
 
 function RootDocument({ children }: { children: ReactNode }) {

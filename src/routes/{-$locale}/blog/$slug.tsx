@@ -4,6 +4,8 @@ import { BlogMessage } from '#/components/marketing/blog/BlogParts'
 import { pageHeaders } from '#/components/marketing/pageHeaders'
 import { absoluteUrl, blogHead, blogTitle, organizationNode } from '#/components/marketing/blog/head'
 import { PostArticle } from '#/components/marketing/blog/PostArticle'
+import { BLOG_TEXTS } from '#/components/marketing/blog/texts'
+import { sharedLookup } from '#/i18n/marketingBase'
 import { BLOG_SLUG_MAX, paths } from '#/shared/marketingRoutes'
 import { blogPosting, breadcrumbList, person } from '#/shared/seo/jsonld'
 import { BlogNotFound } from './-list'
@@ -108,9 +110,9 @@ function PostRoute() {
     return (
       <MarketingShell>
         {result.status === 410 ? (
-          <BlogMessage locale={locale} title="This post was removed" body="It is no longer published." />
+          <BlogMessage locale={locale} title={BLOG_TEXTS[locale].removedTitle} body={BLOG_TEXTS[locale].removedBody} />
         ) : (
-          <BlogMessage locale={locale} title="Something broke" body="We could not load this post. Try again in a moment." />
+          <BlogMessage locale={locale} title={sharedLookup(undefined, locale)('shared.error.title')} body={BLOG_TEXTS[locale].postError} />
         )}
       </MarketingShell>
     )

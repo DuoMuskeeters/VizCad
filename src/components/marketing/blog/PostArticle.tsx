@@ -1,7 +1,9 @@
 import type { Locale } from '#/i18n/locales'
 import type { AuthorDetail, PostView } from '#/shared/blogTypes'
 import { paths } from '#/shared/marketingRoutes'
-import { AuthorAvatar, Cover, formatDate, isoDate, PostCardView, readTime } from './BlogParts'
+import { sharedLookup } from '#/i18n/marketingBase'
+import { AuthorAvatar, Cover, formatDate, isoDate, PostCardView } from './BlogParts'
+import { BLOG_TEXTS } from './texts'
 
 /**
  * The post page body. `contentHtml` was rendered and made safe when the post was saved (server/cms/markdown.ts), so it
@@ -10,19 +12,20 @@ import { AuthorAvatar, Cover, formatDate, isoDate, PostCardView, readTime } from
  */
 export function PostArticle({ post, locale }: { post: PostView; locale: Locale }) {
   const updated = post.updatedAt - post.publishedAt > 86_400
+  const t = BLOG_TEXTS[locale]
   return (
     <article className="mx-auto flex max-w-[40rem] flex-col gap-8">
-      <nav aria-label="Breadcrumb" className="text-sm text-text-3">
+      <nav aria-label={sharedLookup(undefined, locale)('shared.breadcrumb')} className="text-sm text-text-3">
         <ol className="flex flex-wrap items-center gap-x-1">
           <li>
             <a href={paths.page(locale, 'landing')} className="-mx-1 inline-flex min-h-11 items-center px-1 hover:text-text hover:underline">
-              Home
+              {t.home}
             </a>
           </li>
           <li aria-hidden>/</li>
           <li>
             <a href={paths.blogList(locale)} className="-mx-1 inline-flex min-h-11 items-center px-1 hover:text-text hover:underline">
-              Blog
+              {t.blog}
             </a>
           </li>
         </ol>
@@ -39,11 +42,11 @@ export function PostArticle({ post, locale }: { post: PostView; locale: Locale }
             <p className="text-text-3">
               <time dateTime={isoDate(post.publishedAt)}>{formatDate(post.publishedAt)}</time>
               <span aria-hidden> · </span>
-              {readTime(post.readTimeMin)}
+              {t.readTime(post.readTimeMin)}
               {updated && (
                 <>
                   <span aria-hidden> · </span>
-                  Updated <time dateTime={isoDate(post.updatedAt)}>{formatDate(post.updatedAt)}</time>
+                  {t.updated} <time dateTime={isoDate(post.updatedAt)}>{formatDate(post.updatedAt)}</time>
                 </>
               )}
             </p>
@@ -55,7 +58,7 @@ export function PostArticle({ post, locale }: { post: PostView; locale: Locale }
 
       {post.showToc && (
         <details className="rounded-lg border border-line bg-surface open:pb-2" open>
-          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-text">Contents</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-text">{t.contents}</summary>
           <ol className="flex flex-col px-4">
             {post.toc.map((item) => (
               <li key={item.id} className={item.depth === 3 ? 'pl-4' : ''}>
@@ -72,7 +75,7 @@ export function PostArticle({ post, locale }: { post: PostView; locale: Locale }
       <div className="blog-prose" dangerouslySetInnerHTML={{ __html: post.contentHtml }} />
 
       {post.tags.length > 0 && (
-        <ul aria-label="Tags" className="flex flex-wrap gap-2">
+        <ul aria-label={t.tags} className="flex flex-wrap gap-2">
           {post.tags.map((tag) => (
             <li key={tag} className="rounded-md bg-surface px-2.5 py-1 text-sm text-text-2">
               {tag}
@@ -86,7 +89,7 @@ export function PostArticle({ post, locale }: { post: PostView; locale: Locale }
       {post.related.length > 0 && (
         <section aria-labelledby="related" className="flex flex-col gap-6 border-t border-line pt-8">
           <h2 id="related" className="text-xl font-heading tracking-heading text-text">
-            Related posts
+            {t.related}
           </h2>
           <div className="grid gap-8">
             {post.related.map((related) => (
@@ -111,7 +114,7 @@ function AuthorName({ author, locale }: { author: AuthorDetail; locale: Locale }
 /** The author box under the post (E-E-A-T, D5): who wrote it, their role, a link to their page. */
 export function AuthorBox({ author, locale }: { author: AuthorDetail; locale: Locale }) {
   return (
-    <aside aria-label="About the author" className="flex gap-4 rounded-lg border border-line p-4">
+    <aside aria-label={BLOG_TEXTS[locale].aboutAuthor} className="flex gap-4 rounded-lg border border-line p-4">
       <AuthorAvatar author={author} size="lg" />
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-md">

@@ -41,6 +41,10 @@ export { formatText } from './format'
 
 export const sharedTexts = {
   // On every marketing page (a change purges the whole host, §7.4).
+  // Landmark names (screen readers announce them in the page's language).
+  'shared.nav.label': { group: 'shared', max: 30, en: 'Main', tr: 'Ana menü', de: 'Hauptmenü', es: 'Menú principal', fr: 'Menu principal' },
+  'shared.footer.label': { group: 'shared', max: 30, en: 'Footer', tr: 'Alt bilgi', de: 'Fußzeile', es: 'Pie de página', fr: 'Pied de page' },
+  'shared.breadcrumb': { group: 'shared', max: 30, en: 'Breadcrumb', tr: 'Konum', de: 'Brotkrumen', es: 'Ruta de navegación', fr: 'Fil d’Ariane' },
   'shared.nav.signIn': { group: 'shared', max: 30, en: 'Sign in', tr: 'Giriş yap' },
   'shared.nav.startFree': { group: 'shared', max: 30, en: 'Start free', tr: 'Ücretsiz başla' },
   'shared.footer.pricing': { group: 'shared', max: 30, en: 'Pricing', tr: 'Fiyatlandırma' },
@@ -53,8 +57,28 @@ export const sharedTexts = {
   // Links to the Turkish-only KVKK notice (/tr/legal/kvkk) from every locale.
   'shared.footer.kvkk': { group: 'shared', max: 40, en: 'KVKK notice', tr: 'KVKK Aydınlatma Metni', de: 'KVKK-Hinweis', es: 'Aviso KVKK', fr: 'Avis KVKK' },
   // A page whose data failed to load (500): only code texts are available then.
-  'shared.error.title': { group: 'shared', max: 60, en: 'Something broke', tr: 'Bir şeyler bozuldu' },
-  'shared.error.body': { group: 'shared', max: 200, en: 'We could not load this page. Try again in a moment.', tr: 'Bu sayfayı yükleyemedik. Birazdan tekrar dene.' },
+  'shared.error.title': { group: 'shared', max: 60, en: 'Something broke', tr: 'Bir şeyler bozuldu', de: 'Etwas ist schiefgelaufen', es: 'Algo salió mal', fr: 'Une erreur est survenue' },
+  'shared.error.body': {
+    group: 'shared',
+    max: 200,
+    en: 'We could not load this page. Try again in a moment.',
+    tr: 'Bu sayfayı yükleyemedik. Birazdan tekrar dene.',
+    de: 'Wir konnten diese Seite nicht laden. Versuche es gleich noch einmal.',
+    es: 'No pudimos cargar esta página. Inténtalo de nuevo en un momento.',
+    fr: 'Nous n’avons pas pu charger cette page. Réessayez dans un instant.',
+  },
+  // The root 404 and the blog's (any path; the URL's locale).
+  'shared.notFound.title': { group: 'shared', max: 60, en: 'This page does not exist', tr: 'Bu sayfa yok', de: 'Diese Seite gibt es nicht', es: 'Esta página no existe', fr: 'Cette page n’existe pas' },
+  'shared.notFound.body': {
+    group: 'shared',
+    max: 200,
+    en: 'It may have been moved or removed.',
+    tr: 'Taşınmış ya da kaldırılmış olabilir.',
+    de: 'Sie wurde vielleicht verschoben oder entfernt.',
+    es: 'Puede que se haya movido o eliminado.',
+    fr: 'Elle a peut-être été déplacée ou supprimée.',
+  },
+  'shared.notFound.home': { group: 'shared', max: 40, en: 'Go to the home page', tr: 'Ana sayfaya dön', de: 'Zur Startseite', es: 'Ir a la página de inicio', fr: 'Aller à l’accueil' },
 } as const satisfies Record<string, TextDef>
 
 export type SharedKey = keyof typeof sharedTexts

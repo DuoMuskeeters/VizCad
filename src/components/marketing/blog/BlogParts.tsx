@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Locale } from '#/i18n/locales'
 import type { AuthorRef, ImageRef, PostCard } from '#/shared/blogTypes'
 import { blogLocales, paths } from '#/shared/marketingRoutes'
+import { BLOG_TEXTS } from './texts'
 
 /**
  * Public blog building blocks (docs/03 §2.17: readable lines ≤ 75 characters, author box, related posts). Mobile
@@ -22,15 +23,12 @@ export const initials = (name: string): string => {
   return `${words[0]?.[0] ?? '?'}${words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : ''}`.toUpperCase()
 }
 
-/** `3 min read` and friends, in one place. */
-export const readTime = (minutes: number) => `${minutes} min read`
-
-export function PostMeta({ post }: { post: Pick<PostCard, 'publishedAt' | 'readTimeMin'> }) {
+export function PostMeta({ post, locale }: { post: Pick<PostCard, 'publishedAt' | 'readTimeMin'>; locale: Locale }) {
   return (
     <p className="text-sm text-text-3">
       <time dateTime={isoDate(post.publishedAt)}>{formatDate(post.publishedAt)}</time>
       <span aria-hidden> · </span>
-      {readTime(post.readTimeMin)}
+      {BLOG_TEXTS[locale].readTime(post.readTimeMin)}
     </p>
   )
 }
@@ -85,7 +83,7 @@ export function PostCardView({ post, locale, headingLevel = 2, priority = false 
           </a>
         </Heading>
         <p className="line-clamp-3 text-md text-text-2">{post.excerpt}</p>
-        <PostMeta post={post} />
+        <PostMeta post={post} locale={locale} />
       </div>
     </article>
   )
@@ -105,21 +103,20 @@ export function BlogHeader({ title, description, children }: { title: string; de
 export function Pagination({ locale, page, pages }: { locale: Locale; page: number; pages: number }) {
   if (pages <= 1) return null
   const link = 'inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm font-medium text-text hover:bg-hover'
+  const t = BLOG_TEXTS[locale]
   return (
-    <nav aria-label="Pages" className="mt-12 flex items-center justify-between gap-3">
+    <nav aria-label={t.pages} className="mt-12 flex items-center justify-between gap-3">
       {page > 1 ? (
         <a href={paths.blogList(locale, page - 1)} rel="prev" className={link}>
-          Newer posts
+          {t.newer}
         </a>
       ) : (
         <span />
       )}
-      <span className="text-sm text-text-3">
-        Page {page} of {pages}
-      </span>
+      <span className="text-sm text-text-3">{t.pageOf(page, pages)}</span>
       {page < pages ? (
         <a href={paths.blogList(locale, page + 1)} rel="next" className={link}>
-          Older posts
+          {t.older}
         </a>
       ) : (
         <span />
@@ -139,7 +136,7 @@ export function BlogMessage({ title, body, locale }: { title: string; body: stri
       <p className="text-lg text-text-2">{body}</p>
       <p>
         <a href={blogHomePath(locale)} className="-mx-1 inline-flex min-h-11 items-center px-1 font-medium text-accent hover:underline">
-          Go to the blog
+          {BLOG_TEXTS[locale].goToBlog}
         </a>
       </p>
     </div>
