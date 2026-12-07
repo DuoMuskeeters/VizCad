@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { Db } from '../services/Db'
 import { defaultPlan, Entitlements } from '../services/Entitlements'
-import { nowSeconds, toDate } from './shared'
+import { isolated, nowSeconds, toDate } from './shared'
 
 const DAY = 24 * 60 * 60
 const PRUNE_BATCH = 1000
@@ -33,18 +33,21 @@ export const pruneAccessLog = Effect.fn('pruneAccessLog')(function* () {
         .where(and(lt(log.createdAt, minCutoff), cursor === null ? undefined : gt(log.workspaceId, cursor)))
         .orderBy(asc(log.workspaceId)).limit(WORKSPACES_PER_PAGE),
     )
+    // Each workspace on its own (S-F3): one that fails is logged and the others are still pruned.
     for (const { workspaceId } of workspaces) {
-      const cutoff = toDate(now - (yield* entitlements.limits(workspaceId)).auditRetentionDays * DAY)
-      while (rounds < MAX_ROUNDS) {
-        rounds++
-        const gone = yield* db.use((d) =>
-          d.delete(log)
-            .where(inArray(log.id, d.select({ id: log.id }).from(log).where(and(sql`${log.workspaceId} = ${workspaceId}`, lt(log.createdAt, cutoff))).limit(PRUNE_BATCH)))
-            .returning({ id: log.id }),
-        )
-        total += gone.length
-        if (gone.length < PRUNE_BATCH) break
-      }
+      yield* isolated('accessLog.prune', workspaceId, Effect.gen(function* () {
+        const cutoff = toDate(now - (yield* entitlements.limits(workspaceId)).auditRetentionDays * DAY)
+        while (rounds < MAX_ROUNDS) {
+          rounds++
+          const gone = yield* db.use((d) =>
+            d.delete(log)
+              .where(inArray(log.id, d.select({ id: log.id }).from(log).where(and(sql`${log.workspaceId} = ${workspaceId}`, lt(log.createdAt, cutoff))).limit(PRUNE_BATCH)))
+              .returning({ id: log.id }),
+          )
+          total += gone.length
+          if (gone.length < PRUNE_BATCH) break
+        }
+      }))
     }
     const last = workspaces[workspaces.length - 1]
     if (workspaces.length < WORKSPACES_PER_PAGE || last === undefined) break

@@ -1,6 +1,6 @@
 import { type AnyColumn, and, eq, gt, or, type SQL, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
-import { Clock, Effect, Option, Predicate } from 'effect'
+import { Cause, Clock, Effect, Option, Predicate } from 'effect'
 import * as schema from '../db/schema'
 import {
   DbError,
@@ -319,3 +319,21 @@ export const notExpired = (column: typeof schema.invitation.expiresAt | typeof s
 export const pendingInvitation = (now: number) =>
   and(eq(schema.invitation.status, 'pending'), notExpired(schema.invitation.expiresAt, now))
 
+
+/** The tag of a failure for logs: the typed error's `_tag`, or `Defect` for a thrown or unexpected one. Never its payload. */
+export const causeTag = (cause: Cause.Cause<unknown>) =>
+  Option.match(Cause.findErrorOption(cause), {
+    onNone: () => 'Defect',
+    onSome: (error) => (Predicate.hasProperty(error, '_tag') && Predicate.isString(error._tag) ? error._tag : 'Unknown'),
+  })
+
+/**
+ * One item of a background loop: any failure of this item, a typed error or a defect, is logged with `label`, the item's
+ * id and the error tag, and the result is `undefined`, so one poisoned row never stops the rest of the loop or the
+ * jobs after it (review 2026-12-07 S-F3). Cron loops run each item through here (cronIsolation.test.ts).
+ */
+export const isolated = <A, E, R>(label: string, id: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A | undefined, never, R> =>
+  effect.pipe(
+    Effect.catchCause((cause) =>
+      Effect.logError('background item failed').pipe(Effect.annotateLogs({ label, id, error: causeTag(cause) }), Effect.as(undefined))),
+  )

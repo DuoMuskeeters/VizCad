@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { Db, type Database } from '../services/Db'
 import { Storage } from '../services/Storage'
-import { runBatch, nowSeconds, toDate, toSeconds } from './shared'
+import { isolated, runBatch, nowSeconds, toDate, toSeconds } from './shared'
 
 type DeletionReason = (typeof schema.storageDeletionReasons)[number]
 
@@ -69,29 +69,33 @@ export const drainStorageDeletions = Effect.fn('drainStorageDeletions')(function
   let skipped = 0
   let failed = 0
   for (const row of rows) {
-    const drop = db.use((d) => d.delete(schema.storageDeletions).where(eq(schema.storageDeletions.key, row.key)))
-    // Not due yet (an immediate `keys` run): the object is deleted as usual but the row stays for the final pass.
-    const notDue = toSeconds(row.notBefore) > now
-    if (row.key.startsWith(PROTECTED_PREFIX) || ((yield* db.use((d) => referenced(d, row.key)))?.referenced ?? 0) === 1) {
-      if (!notDue) yield* drop
-      skipped++
-      continue
-    }
-    const removed = yield* storage.delete([row.key]).pipe(Effect.as(true), Effect.catchTag('StorageError', () => Effect.succeed(false)))
-    if (removed) {
-      if (!notDue) yield* drop
-      deleted++
-      continue
-    }
-    failed++
-    const attempts = row.attempts + 1
-    if (attempts >= MAX_ATTEMPTS) yield* Effect.logError('storage deletion keeps failing').pipe(Effect.annotateLogs({ label: 'storage.deletion.stuck', attempts }))
-    const backoff = Math.min(BACKOFF_BASE_SECONDS * 2 ** attempts, BACKOFF_MAX_SECONDS)
-    yield* db.use((d) =>
-      d.update(schema.storageDeletions)
-        .set({ attempts, lastError: 'StorageError', notBefore: toDate(Math.max(toSeconds(row.notBefore), now + backoff)) })
-        .where(eq(schema.storageDeletions.key, row.key)),
-    )
+    // Each key on its own (S-F3): a D1 error on one row is logged and counted, the rest of the queue still drains.
+    const outcome = yield* isolated('storage.drain', row.key, Effect.gen(function* () {
+      const drop = db.use((d) => d.delete(schema.storageDeletions).where(eq(schema.storageDeletions.key, row.key)))
+      // Not due yet (an immediate `keys` run): the object is deleted as usual but the row stays for the final pass.
+      const notDue = toSeconds(row.notBefore) > now
+      if (row.key.startsWith(PROTECTED_PREFIX) || ((yield* db.use((d) => referenced(d, row.key)))?.referenced ?? 0) === 1) {
+        if (!notDue) yield* drop
+        return 'skipped' as const
+      }
+      const removed = yield* storage.delete([row.key]).pipe(Effect.as(true), Effect.catchTag('StorageError', () => Effect.succeed(false)))
+      if (removed) {
+        if (!notDue) yield* drop
+        return 'deleted' as const
+      }
+      const attempts = row.attempts + 1
+      if (attempts >= MAX_ATTEMPTS) yield* Effect.logError('storage deletion keeps failing').pipe(Effect.annotateLogs({ label: 'storage.deletion.stuck', attempts }))
+      const backoff = Math.min(BACKOFF_BASE_SECONDS * 2 ** attempts, BACKOFF_MAX_SECONDS)
+      yield* db.use((d) =>
+        d.update(schema.storageDeletions)
+          .set({ attempts, lastError: 'StorageError', notBefore: toDate(Math.max(toSeconds(row.notBefore), now + backoff)) })
+          .where(eq(schema.storageDeletions.key, row.key)),
+      )
+      return 'failed' as const
+    }))
+    if (outcome === 'deleted') deleted++
+    else if (outcome === 'skipped') skipped++
+    else failed++
   }
   return { deleted, skipped, failed } satisfies DrainSummary
 })

@@ -287,6 +287,14 @@ export class LegalUnavailable extends Data.TaggedError('LegalUnavailable')<{}> {
 /** A published legal version never changes (docs/12 §1.3): a new text is a new version. */
 export class LegalImmutable extends Data.TaggedError('LegalImmutable')<{}> {}
 
+/**
+ * One or more jobs of a cron invocation failed (review 2026-12-07 S-F3, V-F2). Every job still ran; this only makes the
+ * `scheduled` invocation fail, so the dashboard shows it. Never reaches HTTP, so it is not an `AppError`.
+ */
+export class CronJobsFailed extends Data.TaggedError('CronJobsFailed')<{
+  readonly jobs: ReadonlyArray<string>
+}> {}
+
 /** Every error a route handler may have to map to a response. */
 export type AppError =
   | ValidationError
