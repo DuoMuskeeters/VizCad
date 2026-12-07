@@ -106,6 +106,8 @@ export type ViewerProps = {
   readonly onDerivative?: ((glb: ArrayBuffer, stats: Stats) => void) | undefined
   /** With `onDerivative`: the conversion failed for a reason that is the file's (not the network, the device or a cancel). */
   readonly onConvertFailed?: ((code: ErrorCode) => void) | undefined
+  /** A conversion this device could not finish (`timeout`, `out_of_memory`): not the file's, so never recorded with it. */
+  readonly onDeviceFailed?: ((code: ErrorCode) => void) | undefined
   /** Offer "Try again" on every error (an edit user's retry of a failed derivative). */
   readonly retryAlways?: boolean | undefined
   /**
@@ -310,7 +312,7 @@ const StatusPanel = ({ state, format, onCancel, onStart, onReload, onRebuild, on
 }
 
 const Viewer = ({
-  name, extension, size, url, thumbnailUrl, start, source: sourceProp, modelBytes, maxConvertBytes, onThumbnail, onDerivative, onConvertFailed, retryAlways,
+  name, extension, size, url, thumbnailUrl, start, source: sourceProp, modelBytes, maxConvertBytes, onThumbnail, onDerivative, onConvertFailed, onDeviceFailed, retryAlways,
   rebuildUrl, onUploadVersion, downloadAction, studio, frameClassName, overlay, toolbarStart, toolbar, hidden,
 }: ViewerProps) => {
   const { t, locale } = useI18n()
@@ -333,6 +335,8 @@ const Viewer = ({
   derivativeSink.current = onDerivative
   const failureSink = useRef(onConvertFailed)
   failureSink.current = onConvertFailed
+  const deviceSink = useRef(onDeviceFailed)
+  deviceSink.current = onDeviceFailed
   // A reload that finds the GLB stored turns `rebuildUrl` on (kind 'derivative'): read through a ref, so the open model
   // does not download again.
   const rebuildRef = useRef(rebuildUrl)
@@ -400,6 +404,7 @@ const Viewer = ({
       // A failure that is the file's (not the network, not this device's memory or time) is recorded once, so the next
       // open does not convert it again.
       if (deriving && isFileFailure(code)) failureSink.current?.(code)
+      else if (converting && code !== 'network') deviceSink.current?.(code)
     }
     if (converting && size > maxConvertBytes) return failed('too_large')
     const controller = new AbortController()

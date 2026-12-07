@@ -310,6 +310,16 @@ describe('Viewer', () => {
     expect(screen.getByRole('button', { name: 'Reload view' })).toBeInTheDocument()
   })
 
+  it('a conversion this device could not finish (timeout, out of memory) is told to the page, apart from the file’s failures', async () => {
+    const onDeviceFailed = vi.fn()
+    const onConvertFailed = vi.fn()
+    mocks.parseInWorker.mockImplementationOnce(() => ({ result: Promise.resolve({ ok: false, code: 'timeout' }), cancel: vi.fn() }))
+    render(wrap(<Viewer {...props} extension="step" onDerivative={vi.fn()} onConvertFailed={onConvertFailed} onDeviceFailed={onDeviceFailed} />))
+    await screen.findByRole('button', { name: 'Try again' })
+    expect(onDeviceFailed).toHaveBeenCalledWith('timeout')
+    expect(onConvertFailed).not.toHaveBeenCalled()
+  })
+
   it('a lost context before anything is shown only builds a new scene: no message, no download', async () => {
     render(wrap(<Viewer {...props} start="tap" source="derivative" modelBytes={6_200_000} />))
     await act(async () => mocks.sceneOptions[0]!.onContextLost!())

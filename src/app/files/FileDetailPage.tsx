@@ -19,6 +19,7 @@ import { useI18n } from '#/i18n'
 import { canMakeThumbnail, deferOpen, limitsConversion, readDeviceHints } from '#/viewer/device'
 import type { StudioView } from '#/viewer/scene/studio'
 import type { ViewerStart } from '#/viewer/state'
+import { deviceFailureOf, forgetDeviceFailure, rememberDeviceFailure } from './deviceFailures'
 import type { FileSearch } from './fileSearch'
 import { chainOf, findNode, isUnder, levelOf, namePaths, outlineShape, type OutlineNode } from '#/viewer/tree/outline'
 import type { PinMark } from '#/viewer/tools/types'
@@ -429,7 +430,12 @@ export const FileDetailPage = () => {
       api,
       onOutline: (next: OutlineNode | null) => dispatch({ type: 'outline', outline: next }),
       onPick: (path: string | null) => dispatch({ type: 'select', path }),
-      onReady: (ready: boolean) => dispatch({ type: 'ready', ready }),
+      onReady: (ready: boolean) => {
+        // A model on screen (a retry after a device failure got through): the next open starts by itself again.
+        const file = shown.current.file
+        if (ready && file !== null) forgetDeviceFailure(file.id, file.currentVersion.number)
+        dispatch({ type: 'ready', ready })
+      },
     }),
     [view],
   )
@@ -584,9 +590,12 @@ export const FileDetailPage = () => {
   const rebuilds = converts && model.kind === 'derivative' && can.edit && can.download && !limited
   // A stored too_large counts only while the source is over the limit (`sourceTooLarge`); a conversion that fails on
   // its own (a 3MF past its inflate budget is `too_complex`) is a `failed` record and is never converted again unasked.
+  // This device could not convert it earlier in this session: not started again by itself (V-F9), Try again offered.
+  const deviceFailed = deviceFailureOf(loaded.id, loaded.currentVersion.number)
   const start: ViewerStart = !converts || model.kind !== 'source' ? 'auto'
     : sourceTooLarge(loaded) ? { failed: 'too_large' }
     : derivative?.state === 'failed' ? { failed: storedCode(derivative.code) }
+    : deviceFailed !== null ? { failed: deviceFailed }
     : format !== null && deferOpen(format, limited) ? 'phone'
     : 'auto'
 
@@ -874,6 +883,7 @@ export const FileDetailPage = () => {
           retryAlways={storesDerivative && derivative?.state === 'failed'}
           onDerivative={storesDerivative || rebuilds ? (glb, stats) => saveDerivative(loaded.id, loaded.currentVersion.number, loaded.extension, glb, stats) : undefined}
           onConvertFailed={storesDerivative || rebuilds ? (code) => recordFailure(loaded.id, loaded.currentVersion.number, code) : undefined}
+          onDeviceFailed={(code) => rememberDeviceFailure(loaded.id, loaded.currentVersion.number, code)}
           rebuildUrl={rebuilds ? contentUrl(loaded.id) : undefined}
           onThumbnail={!loaded.thumbnailAvailable && can.edit && format !== null && canMakeThumbnail(format, loaded.size, limited, model.maxConvertBytes) ? (blob) => saveThumbnail(loaded.id, loaded.currentVersion.number, blob) : undefined}
           onUploadVersion={can.edit && uploads.allowed ? () => uploads.pick(loaded.id) : undefined}
