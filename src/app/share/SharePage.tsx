@@ -14,7 +14,7 @@ import { Skeleton } from '#/components/ui/Skeleton'
 import { fileTypeOfExtension } from '#/shared/fileTypes'
 import { sourceTooLarge } from '#/shared/fileViews'
 import { type I18nKey, useI18n } from '#/i18n'
-import { deferOpen, isPhone, readDeviceHints } from '#/viewer/device'
+import { deferOpen, isPhone, limitsConversion, readDeviceHints } from '#/viewer/device'
 import type { ViewerStart } from '#/viewer/state'
 import { ERROR_CODES, formatOfExtension, isConvertFormat } from '#/viewer/worker/protocol'
 import { tileText } from '../files/format'
@@ -199,12 +199,15 @@ const FileCard = ({ token, file }: { token: string; file: LinkFileView }) => {
   const showThumbnail = file.thumbnailAvailable && !thumbnailFailed
   const format = formatOfExtension(file.extension)
   const thumbnail = file.thumbnailAvailable ? `/s/${encodeURIComponent(token)}/thumbnail` : null
-  const phone = useMemo(() => isPhone(readDeviceHints()), [])
-  // Mobile first (D14): on a phone 3D never opens by itself (docs/11 §6); a STEP/IGES source keeps the 5a phone rule.
+  const hints = useMemo(readDeviceHints, [])
+  const phone = isPhone(hints)
+  // Mobile first (D14): on a phone 3D never opens by itself (docs/11 §6); a STEP/IGES source keeps the 5a phone rule,
+  // which a tablet follows too (V-F8: no deviceMemory, OCCT WASM).
+  const deferSource = file.model.kind === 'source' && format !== null && deferOpen(format, limitsConversion(hints))
   const failedCode = ERROR_CODES.find((code) => code === file.model.derivative?.code) ?? 'corrupt'
   const start: ViewerStart = file.model.derivative?.state === 'failed' && file.model.kind === 'source' ? { failed: failedCode }
+    : deferSource ? 'phone'
     : !phone ? 'auto'
-    : file.model.kind === 'source' && format !== null && deferOpen(format, phone) ? 'phone'
     : 'tap'
   const hasDerivativeFormat = format !== null && isConvertFormat(format)
   const shows3d = format !== null && file.model.kind !== 'none'

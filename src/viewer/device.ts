@@ -4,15 +4,30 @@
  */
 import { isConvertFormat, MAX_CONVERT_BYTES, type SourceFormat } from './worker/protocol'
 
-export type DeviceHints = { readonly deviceMemory?: number | undefined; readonly coarsePointer: boolean; readonly shortSide: number }
+export type DeviceHints = {
+  readonly deviceMemory?: number | undefined
+  readonly coarsePointer: boolean
+  readonly shortSide: number
+  /** `navigator.maxTouchPoints`: above 1 on iPads (which report a Mac user agent) and touch laptops. */
+  readonly touchPoints?: number | undefined
+}
 
 export const readDeviceHints = (): DeviceHints => ({
   deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
   coarsePointer: typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches,
   shortSide: Math.min(window.screen.width, window.screen.height),
+  touchPoints: navigator.maxTouchPoints,
 })
 
 export const isPhone = (hints: DeviceHints) => (hints.deviceMemory !== undefined && hints.deviceMemory < 4) || (hints.coarsePointer && hints.shortSide < 600)
+
+/**
+ * Whether STEP/IGES conversion waits for a tap and STEP/IGES/3MF thumbnails and derivatives are skipped (V-F8). A phone,
+ * or a touch device that does not tell its memory: iPadOS Safari has no `deviceMemory`, a short side of 744 px or more
+ * and tab limits below the 1.7 GB the OCCT WASM may need. A touch laptop in Firefox is caught too; that only costs a tap.
+ * `isPhone` stays the layout rule.
+ */
+export const limitsConversion = (hints: DeviceHints) => isPhone(hints) || (hints.deviceMemory === undefined && (hints.touchPoints ?? 0) > 1)
 
 /** Opening STEP/IGES runs the 7 MB OCCT WASM and can need gigabytes: on a phone the person starts it. */
 export const deferOpen = (format: SourceFormat, phone: boolean) => phone && (format === 'step' || format === 'iges')

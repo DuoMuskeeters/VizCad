@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canMakeThumbnail, deferOpen, isPhone } from './device'
+import { canMakeThumbnail, deferOpen, isPhone, limitsConversion } from './device'
 import { MAX_CONVERT_BYTES } from './worker/protocol'
 
 describe('phone rule (docs/11 §2.5)', () => {
@@ -8,6 +8,17 @@ describe('phone rule (docs/11 §2.5)', () => {
     expect(isPhone({ deviceMemory: 8, coarsePointer: true, shortSide: 390 })).toBe(true)
     expect(isPhone({ deviceMemory: 8, coarsePointer: true, shortSide: 820 })).toBe(false)
     expect(isPhone({ coarsePointer: false, shortSide: 390 })).toBe(false)
+  })
+
+  it('limits conversion on phones and on touch devices without deviceMemory (iPadOS, V-F8), not on desktops', () => {
+    // iPad Pro in Safari: no deviceMemory, fine-or-coarse pointer, 1024 px short side, a Mac user agent, 5 touch points.
+    expect(limitsConversion({ coarsePointer: true, shortSide: 1024, touchPoints: 5 })).toBe(true)
+    expect(limitsConversion({ coarsePointer: false, shortSide: 834, touchPoints: 5 })).toBe(true)
+    expect(isPhone({ coarsePointer: true, shortSide: 1024, touchPoints: 5 })).toBe(false)
+    // Phones stay limited; a Mac in Safari (no touch) and a Chrome touch laptop that reports 8 GB are not.
+    expect(limitsConversion({ deviceMemory: 8, coarsePointer: true, shortSide: 390, touchPoints: 5 })).toBe(true)
+    expect(limitsConversion({ coarsePointer: false, shortSide: 900, touchPoints: 0 })).toBe(false)
+    expect(limitsConversion({ deviceMemory: 8, coarsePointer: false, shortSide: 900, touchPoints: 10 })).toBe(false)
   })
 
   it('defers only STEP/IGES opening on phones', () => {
