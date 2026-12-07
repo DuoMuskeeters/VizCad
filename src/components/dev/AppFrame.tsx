@@ -27,7 +27,7 @@ export const AppFrame = ({ current, fab = true, children }: { current: string; f
             value={workspace}
             onValueChange={setWorkspace}
             memberLabel="Workspace’lerin"
-            guestLabel="Misafir olduğun"
+            guestLabel="Misafir olduğun" guestBadge="Misafir"
             footer={
               <>
                 <MenuItem icon={<Plus />}>Yeni workspace oluştur</MenuItem>
@@ -53,7 +53,7 @@ export const AppFrame = ({ current, fab = true, children }: { current: string; f
       }
       mobileBar={
         <>
-          <WorkspaceSwitcher variant="bar" workspaces={workspaces} value={workspace} onValueChange={setWorkspace} memberLabel="Workspace’lerin" guestLabel="Misafir olduğun" />
+          <WorkspaceSwitcher variant="bar" workspaces={workspaces} value={workspace} onValueChange={setWorkspace} memberLabel="Workspace’lerin" guestLabel="Misafir olduğun" guestBadge="Misafir" />
           <IconButton label="Ara">
             <Search aria-hidden className="size-5" />
           </IconButton>

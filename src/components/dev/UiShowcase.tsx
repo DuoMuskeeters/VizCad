@@ -341,7 +341,7 @@ export const UiShowcase = () => {
           </Group>
           <Group label="Workspace değiştirici (statik veri)" className="grid gap-4 app:grid-cols-[var(--sidebar-w)_var(--sidebar-w)]">
             <div className="rounded-lg border border-line bg-surface p-3">
-              <WorkspaceSwitcher memberLabel="Workspace’lerin" guestLabel="Misafir olduğun"
+              <WorkspaceSwitcher memberLabel="Workspace’lerin" guestLabel="Misafir olduğun" guestBadge="Misafir"
                 workspaces={workspaces}
                 value={workspace}
                 onValueChange={setWorkspace}
@@ -353,7 +353,7 @@ export const UiShowcase = () => {
               />
             </div>
             <div className="flex items-center rounded-lg border border-line bg-bg p-1">
-              <WorkspaceSwitcher memberLabel="Workspace’lerin" guestLabel="Misafir olduğun" variant="bar" workspaces={workspaces} value={workspace} onValueChange={setWorkspace} />
+              <WorkspaceSwitcher memberLabel="Workspace’lerin" guestLabel="Misafir olduğun" guestBadge="Misafir" variant="bar" workspaces={workspaces} value={workspace} onValueChange={setWorkspace} />
             </div>
           </Group>
         </Section>

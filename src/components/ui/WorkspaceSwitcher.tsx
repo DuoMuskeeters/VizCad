@@ -40,7 +40,7 @@ export type WorkspaceSwitcherProps = {
   variant?: 'sidebar' | 'bar'
   memberLabel: string
   guestLabel: string
-  guestBadge?: string
+  guestBadge: string
   /** Extra items under a separator (create workspace, settings): <MenuItem>s. */
   footer?: ReactNode
 }
@@ -53,7 +53,7 @@ export const WorkspaceSwitcher = ({
   variant = 'sidebar',
   memberLabel,
   guestLabel,
-  guestBadge = 'Misafir',
+  guestBadge,
   footer,
 }: WorkspaceSwitcherProps) => {
   const current = workspaces.find((w) => w.id === value) ?? workspaces[0]
