@@ -324,7 +324,7 @@ describe('deleteComment', () => {
 
 describe('links cannot comment', () => {
   const link = {
-    id: 'l1', workspaceId: 'acme', fileId: 'f1', level: 'download' as const, expiresAt: null, legacyMaxExpiresAt: null, revokedAt: null, revision: 1, requiresPassword: false,
+    id: 'l1', workspaceId: 'acme', fileId: 'f1', level: 'download' as const, expiresAt: null, legacyMaxExpiresAt: null, revokedAt: null, revision: 1, requiresPassword: false, creatorSuspended: false,
   }
   it('a valid download link is refused for writing and for reading comments (LINK_NO_COMMENTS)', () => {
     const input = {

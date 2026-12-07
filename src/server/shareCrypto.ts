@@ -168,13 +168,17 @@ export const proofSetCookie = (linkId: string, value: string, maxAge: number) =>
   return name === undefined ? undefined : `${name}=${value}; Max-Age=${maxAge}; Path=/; Secure; HttpOnly; SameSite=Lax`
 }
 
-/** The cookie `name` value in a `Cookie` header, or undefined. */
+/** The cookie `name` value in a `Cookie` header, or undefined; two cookies of that name read as none (S-F9). */
 export const cookieValue = (header: string | null, name: string) => {
+  let found: string | undefined
   for (const part of (header ?? '').split(';')) {
     const eq = part.indexOf('=')
-    if (eq > 0 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim()
+    if (eq > 0 && part.slice(0, eq).trim() === name) {
+      if (found !== undefined) return undefined
+      found = part.slice(eq + 1).trim()
+    }
   }
-  return undefined
+  return found
 }
 
 export interface PasswordProof {

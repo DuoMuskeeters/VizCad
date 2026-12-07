@@ -14,10 +14,16 @@ import { handle, type RequestMeta } from './respond'
 
 export type ShareServices = Db | AppConfig | Storage | RateLimit | Turnstile | Entitlements
 
-/** `/s/{token}/content`, `/s/{token}/model`, `/s/{token}/thumbnail`, `/s/{token}/scene`, `POST /api/s/resolve`, `POST /api/s/password`. */
-const DELIVERY_PATH = /^\/s\/([^/]+)\/(content|model|thumbnail)$/
+/**
+ * Every link endpoint: `GET /s/{token}/{get}` and `POST /api/s/{post}`. The routing below is built from this table, and
+ * rateLimitCoverage.test.ts requires each one to hit a rate limit before any D1 or R2 call.
+ */
+const DELIVERIES = ['content', 'model', 'thumbnail'] as const
+export const LINK_ROUTES = { get: [...DELIVERIES, 'scene'], post: ['resolve', 'password'] } as const
+const DELIVERY_PATH = new RegExp(`^/s/([^/]+)/(${DELIVERIES.join('|')})$`)
 const SCENE_PATH = /^\/s\/([^/]+)\/scene$/
 const API_PREFIX = '/api/s/'
+const isPostRoute = (name: string): name is (typeof LINK_ROUTES.post)[number] => (LINK_ROUTES.post as ReadonlyArray<string>).includes(name)
 
 const Token = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))
 const ResolveBody = Schema.Struct({ token: Token })
@@ -77,7 +83,7 @@ export const shareProgram = (request: Request) =>
     }
 
     const name = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : ''
-    if (name !== 'resolve' && name !== 'password') return yield* new ResourceUnavailable()
+    if (!isPostRoute(name)) return yield* new ResourceUnavailable()
     yield* checkMutationRequest(request, trustedOrigins)
     const body = yield* readBody(request)
     if (name === 'resolve') return json(yield* resolveShareLink(visitor, (yield* decode(ResolveBody, body)).token))

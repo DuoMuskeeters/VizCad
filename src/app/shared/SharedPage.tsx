@@ -87,7 +87,7 @@ const WithMe = ({ workspaceId }: { workspaceId: string }) => {
   const list = useShared<SharedWithMeItem>('listSharedWithMe', workspaceId)
   if (list.state.status === 'loading') return <Rows />
   if (list.state.status === 'error') return <Failure title={t('shared.error.title')} onRetry={() => void list.retry()} />
-  if (list.state.items.length === 0) return <EmptyState icon={<Share2 />} title={t('shared.empty.withMe.title')} description={t('shared.empty.withMe.lead')} />
+  if (list.state.items.length === 0 && list.state.nextCursor === null) return <EmptyState icon={<Share2 />} title={t('shared.empty.withMe.title')} description={t('shared.empty.withMe.lead')} />
   return (
     <>
       <DataList columns={withMeColumns} aria-label={t('shared.listLabel')}>
@@ -140,7 +140,7 @@ const ByMe = ({ workspaceId }: { workspaceId: string }) => {
   const [managing, setManaging] = useState<ShareTarget | null>(null)
   if (list.state.status === 'loading') return <Rows />
   if (list.state.status === 'error') return <Failure title={t('shared.error.title')} onRetry={() => void list.retry()} />
-  if (list.state.items.length === 0) return <EmptyState icon={<Share2 />} title={t('shared.empty.byMe.title')} description={t('shared.empty.byMe.lead')} />
+  if (list.state.items.length === 0 && list.state.nextCursor === null) return <EmptyState icon={<Share2 />} title={t('shared.empty.byMe.title')} description={t('shared.empty.byMe.lead')} />
   const peopleText = (count: number) => (count === 0 ? t('shared.peopleNone') : count === 1 ? t('shared.peopleOne') : t('shared.people', { count }))
   return (
     <>

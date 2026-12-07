@@ -15,9 +15,17 @@ import { LOCALES, type Locale } from '#/i18n/locales'
 import { SIGNUP_LOCALE_HEADER } from '#/shared/legalTypes'
 import { recordSignupAcceptances } from '../programs/legalAcceptances'
 import * as DbLive from './Db.live'
-import { dontRememberCookieName, readCookie, SESSION_EXPIRES_IN, SESSION_UPDATE_AGE, sessionCookieName, signCookieValue, verifySignedCookie } from './sessionCookie'
+import { dontRememberCookieName, readCookie, withoutRepeatedCookies, SESSION_EXPIRES_IN, SESSION_UPDATE_AGE, sessionCookieName, signCookieValue, verifySignedCookie } from './sessionCookie'
 
 const fail = (operation: string) => (cause: unknown) => new AuthError({ operation, cause })
+
+/** `request` with its `Cookie` header replaced (or removed when `cookie` is empty); method, body and the rest are kept. */
+const withCookie = (request: Request, cookie: string) => {
+  const headers = new Headers(request.headers)
+  if (cookie === '') headers.delete('cookie')
+  else headers.set('cookie', cookie)
+  return new Request(request, { headers })
+}
 
 /**
  * Auth backed by better-auth 1.4.7 on D1 (the Worker's `vizcad_auth` binding). The SDK is constructed here and
@@ -227,6 +235,9 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
             // A refresh extends the row, so the browser's cookie is renewed here too (otherwise it expires at the old date).
             return Effect.gen(function* () {
               const found = yield* find(request.headers)
+              // A suspended account gets no session here either, as for every app call (review 2026-12-07 S-F11): the
+              // client shows the signed-out shell instead of a signed-in one whose every request is 401.
+              if (Option.isSome(found) && found.value.accountStatus !== 'active') return sessionResponse(Option.none(), null)
               if (Option.isNone(found) || !found.value.refreshed) return sessionResponse(found, null)
               const token = yield* Effect.tryPromise({
                 try: () => verifySignedCookie(readCookie(request.headers.get('cookie'), sessionCookieName(secure)), secret),
@@ -235,7 +246,9 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
               return sessionResponse(found, token === null ? null : yield* refreshedCookie(token, found.value.expiresAt))
             })
           }
-          return sdk.pipe(Effect.flatMap((auth) => Effect.tryPromise({ try: () => auth.handler(request), catch: fail('handler') })))
+          const cleaned = withoutRepeatedCookies(request.headers.get('cookie'))
+          const forSdk = cleaned === undefined ? request : withCookie(request, cleaned)
+          return sdk.pipe(Effect.flatMap((auth) => Effect.tryPromise({ try: () => auth.handler(forSdk), catch: fail('handler') })))
         },
 
         readSession: (headers) =>

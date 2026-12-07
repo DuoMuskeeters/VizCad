@@ -435,3 +435,25 @@ describe('listMembers', () => {
       assert.strictEqual(view.invitations.length, 0)
     })))
 })
+
+/** Review 2026-12-07 S-F6: a suspended inviter's pending invitations stop granting. */
+describe('acceptInvitation and the inviter account', () => {
+  it.effect('a suspended inviter\'s invitation is unavailable; once the ban expires it works again', () =>
+    run(Effect.gen(function* () {
+      yield* acme
+      const { invitationId } = yield* invite('ada', 'new@example.com', 'member')
+      yield* Db.use((db) => db.use((d) => d.update(schema.user).set({ banned: true, banExpires: new Date((T0 + 3600) * 1000) }).where(eq(schema.user.id, 'ada'))))
+      assert.strictEqual((yield* Effect.flip(acceptInvitation(caller('new'), { invitationId })))._tag, 'InvitationUnavailable')
+      assert.strictEqual(yield* roleOf('new'), null)
+      yield* TestClock.adjust('2 hours')
+      yield* acceptInvitation(caller('new'), { invitationId })
+      assert.strictEqual(yield* roleOf('new'), 'member')
+    })))
+  it.effect('an inviter whose address is no longer verified cannot bring anyone in', () =>
+    run(Effect.gen(function* () {
+      yield* acme
+      const { invitationId } = yield* invite('ada', 'new@example.com', 'member')
+      yield* Db.use((db) => db.use((d) => d.update(schema.user).set({ emailVerified: false }).where(eq(schema.user.id, 'ada'))))
+      assert.strictEqual((yield* Effect.flip(acceptInvitation(caller('new'), { invitationId })))._tag, 'InvitationUnavailable')
+    })))
+})

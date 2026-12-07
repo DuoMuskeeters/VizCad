@@ -21,9 +21,13 @@ import { encryptToken, hashPassword, tokenDigest, tokenKeyOf } from '../shareCry
 export const T0 = 1795514400
 
 /** Every layer a product program may need, all in memory (node only). */
-export const programLayer = (limits: Entitlements.WorkspaceLimits = Entitlements.defaultPlan, config: Partial<AppConfig.AppConfig['Service']> = {}) =>
+export const programLayer = (
+  limits: Entitlements.WorkspaceLimits = Entitlements.defaultPlan,
+  config: Partial<AppConfig.AppConfig['Service']> = {},
+  db: Layer.Layer<Db> = DbMemory.memory,
+) =>
   Layer.mergeAll(
-    DbMemory.memory,
+    db,
     Auth.memory,
     Email.memory,
     RateLimit.memory,

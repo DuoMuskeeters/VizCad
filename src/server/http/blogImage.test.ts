@@ -2,7 +2,7 @@ import { assert, describe, it } from '@effect/vitest'
 import { Effect, Layer } from 'effect'
 import * as AppConfig from '../services/AppConfig'
 import * as StorageMemory from '../services/Storage'
-import { Storage } from '../services/Storage'
+import { MemoryStorageControl, Storage } from '../services/Storage'
 import { blogImageKeyOf, blogImageResponse } from './blogImage'
 
 const layer = StorageMemory.memory.pipe(Layer.provideMerge(AppConfig.test()))
@@ -45,6 +45,46 @@ describe('GET /api/blog/image/*', () => {
       const head = yield* get('/api/blog/image/blog%2Fhello%2Fa.png', 'HEAD')
       assert.strictEqual(head.status, 200)
       assert.isNull(head.body)
+    }).pipe(Effect.provide(layer)),
+  )
+
+  // Review 2026-12-07 S-F12: a HEAD or a revalidation never opens an R2 body it would drop (nor pays a body read).
+  const request = (path: string, init: RequestInit) =>
+    Effect.gen(function* () {
+      const context = yield* Effect.context<Storage>()
+      return yield* blogImageResponse(new Request(`https://viz-cad.com${path}`, init), Layer.succeedContext(context), meta)
+    })
+
+  it.effect('HEAD reads only the metadata: the same headers as GET, no get call, 404 when missing', () =>
+    Effect.gen(function* () {
+      const storage = yield* Storage
+      yield* storage.put('blog/hello/a.png', new Uint8Array([137, 80, 78, 71]), { contentType: 'image/png' })
+      const full = yield* get('/api/blog/image/blog%2Fhello%2Fa.png')
+      const control = yield* MemoryStorageControl
+      const before = (yield* control.calls).length
+      const head = yield* get('/api/blog/image/blog%2Fhello%2Fa.png', 'HEAD')
+      assert.deepStrictEqual((yield* control.calls).slice(before), ['head'])
+      assert.deepStrictEqual([...head.headers], [...full.headers])
+      assert.strictEqual((yield* get('/api/blog/image/blog%2Fhello%2Fnone.png', 'HEAD')).status, 404)
+    }).pipe(Effect.provide(layer)),
+  )
+
+  it.effect('If-None-Match with the current ETag is a 304 without a body read; another ETag gets the image', () =>
+    Effect.gen(function* () {
+      const storage = yield* Storage
+      const put = yield* storage.put('blog/hello/a.png', new Uint8Array([137, 80, 78, 71]), { contentType: 'image/png' })
+      const control = yield* MemoryStorageControl
+      for (const tag of [`"${put.etag}"`, `W/"${put.etag}"`, `"old", "${put.etag}"`, '*']) {
+        const before = (yield* control.calls).length
+        const cached = yield* request('/api/blog/image/blog%2Fhello%2Fa.png', { headers: { 'if-none-match': tag } })
+        assert.strictEqual(cached.status, 304, tag)
+        assert.isNull(cached.body)
+        assert.strictEqual(cached.headers.get('etag'), `"${put.etag}"`)
+        assert.deepStrictEqual((yield* control.calls).slice(before), ['head'], tag)
+      }
+      const stale = yield* request('/api/blog/image/blog%2Fhello%2Fa.png', { headers: { 'if-none-match': '"old"' } })
+      assert.strictEqual(stale.status, 200)
+      assert.deepStrictEqual([...new Uint8Array(yield* Effect.promise(() => stale.arrayBuffer()))], [137, 80, 78, 71])
     }).pipe(Effect.provide(layer)),
   )
 

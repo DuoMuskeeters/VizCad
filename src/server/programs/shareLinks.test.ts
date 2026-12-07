@@ -291,12 +291,44 @@ describe('password gate and proof cookie', () => {
     })),
   )
 
-  it.effect('a per-link counter bounds guesses from many addresses, before any hashing', () =>
+  it.effect('S-F4: three addresses that use up their own counters do not lock out a fourth visitor who passes Turnstile', () =>
     run(Effect.gen(function* () {
       yield* world
       const { token } = yield* share({ password: 'correct horse' })
-      for (let i = 0; i < 30; i++) {
-        const error = yield* verifyLinkPassword(visitor(null, `192.0.2.${i + 1}`), { token, password: 'guess guess guess', turnstileToken: 'ok' }).pipe(Effect.flip)
+      for (const ip of ['192.0.2.1', '192.0.2.2', '192.0.2.3']) {
+        let blocked = false
+        for (let i = 0; i < 12 && !blocked; i++) {
+          const error = yield* verifyLinkPassword(visitor(null, ip), { token, password: 'guess guess guess', turnstileToken: 'ok' }).pipe(Effect.flip)
+          blocked = error._tag === 'RateLimitExceeded'
+        }
+        assert.isTrue(blocked, `${ip} used up its own counter`)
+      }
+      const noToken = yield* verifyLinkPassword(visitor(null, '203.0.113.200'), { token, password: 'correct horse' }).pipe(Effect.flip)
+      assert.deepStrictEqual([noToken._tag, 'reason' in noToken ? noToken.reason : ''], ['CaptchaFailed', 'required'], 'past ten failures everyone proves they are human')
+      assert.isNotNull((yield* verifyLinkPassword(visitor(null, '203.0.113.200'), { token, password: 'correct horse', turnstileToken: 'ok' })).setCookie)
+    })),
+  )
+
+  it.effect('S-F4: parallel guesses without Turnstile reach the hashing at most ten times per link', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      const { token } = yield* share({ password: 'correct horse' })
+      const results = yield* Effect.forEach(Array.from({ length: 40 }, (_, i) => i), (i) =>
+        verifyLinkPassword(visitor(null, `192.0.2.${i + 1}`), { token, password: 'guess guess guess' }).pipe(Effect.flip, Effect.map((e) => e._tag)),
+      { concurrency: 'unbounded' })
+      assert.strictEqual(results.filter((tag) => tag === 'LinkPasswordInvalid').length, 10)
+      assert.strictEqual(results.filter((tag) => tag === 'CaptchaFailed').length, 30)
+      assert.strictEqual((yield* accessRows).filter((l) => l.outcome === 'denied').length, 10, 'only ten tries were hashed')
+    })),
+  )
+
+  it.effect('a hard per-link cap still bounds a Turnstile-solving flood from many addresses, before any hashing', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      const { token } = yield* share({ password: 'correct horse' })
+      const ipOf = (i: number) => `10.${Math.floor(i / 250)}.${i % 250}.1`
+      for (let i = 0; i < 300; i++) {
+        const error = yield* verifyLinkPassword(visitor(null, ipOf(i)), { token, password: 'guess guess guess', turnstileToken: 'ok' }).pipe(Effect.flip)
         assert.strictEqual(error._tag, 'LinkPasswordInvalid', `try ${i + 1}`)
       }
       const denied = (yield* accessRows).length
@@ -304,6 +336,19 @@ describe('password gate and proof cookie', () => {
       assert.strictEqual(over._tag, 'RateLimitExceeded')
       assert.strictEqual((yield* accessRows).length, denied, 'nothing was hashed or audited')
       yield* TestClock.adjust('16 minutes')
+      assert.isNotNull((yield* verifyLinkPassword(visitor(null, '203.0.113.200'), { token, password: 'correct horse', turnstileToken: 'ok' })).setCookie)
+    })),
+  )
+
+  it.effect('visitors who need no check (no password, a valid proof, a missing Turnstile token) never use the link-wide cap', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      const { token } = yield* share({ password: 'correct horse' })
+      for (let i = 0; i < 10; i++) yield* verifyLinkPassword(visitor(null, `192.0.2.${i + 1}`), { token, password: 'guess guess guess' }).pipe(Effect.flip)
+      for (let i = 0; i < 400; i++) {
+        const refused = yield* verifyLinkPassword(visitor(null, `10.${Math.floor(i / 250)}.${i % 250}.9`), { token, password: 'guess guess guess' }).pipe(Effect.flip)
+        assert.strictEqual(refused._tag, 'CaptchaFailed')
+      }
       assert.isNotNull((yield* verifyLinkPassword(visitor(null, '203.0.113.200'), { token, password: 'correct horse', turnstileToken: 'ok' })).setCookie)
     })),
   )
@@ -551,6 +596,30 @@ describe('deliverLinkThumbnail', () => {
       yield* world
       const { token } = yield* share({ level: 'view', password: 'correct horse' })
       assert.strictEqual((yield* failure(deliverLinkThumbnail(visitor(), token)))._tag, 'LinkPasswordRequired')
+    })),
+  )
+})
+
+/** Review 2026-12-07 S-F6: a suspended creator's links stop granting (safe default), like a revoked link. */
+describe('links of a suspended creator', () => {
+  it.effect('open, password and delivery answer LinkUnavailable while the ban lasts, and work again after it', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      const { token } = yield* share({ expiresAt: T0 + 7 * 86400 })
+      yield* Db.use((db) => db.use((d) => d.update(schema.user).set({ banned: true, banExpires: new Date((T0 + 3600) * 1000) }).where(eq(schema.user.id, 'bob'))))
+      assert.strictEqual((yield* failure(resolveShareLink(visitor(), token)))._tag, 'LinkUnavailable')
+      assert.strictEqual((yield* failure(deliverLinkContent(visitor(), token, null)))._tag, 'LinkUnavailable')
+      assert.strictEqual((yield* failure(verifyLinkPassword(visitor(), { token, password: 'anything' })))._tag, 'LinkUnavailable')
+      yield* TestClock.adjust('2 hours')
+      assert.strictEqual((yield* resolveShareLink(visitor(), token)).kind, 'file')
+    })),
+  )
+
+  it.effect('a link whose creator account is gone (NULL) keeps working', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      const token = yield* seedLink('22222222-2222-4222-8222-222222222222', 'f1', 'acme', { createdBy: null })
+      assert.strictEqual((yield* resolveShareLink(visitor(), token)).kind, 'file')
     })),
   )
 })

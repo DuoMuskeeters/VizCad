@@ -11,7 +11,7 @@ import { Email } from '../services/Email'
 import { RateLimit } from '../services/RateLimit'
 import { Turnstile } from '../services/Turnstile'
 import { toUnixSeconds } from '../time'
-import { newUlid, nowSeconds, toDate } from './shared'
+import { isolated, newUlid, nowSeconds, toDate } from './shared'
 
 /** Delivery attempts per message: the submit itself plus cron retries. Past this the message stays unsent (docs/12 §3.1). */
 export const MAX_EMAIL_ATTEMPTS = 5
@@ -134,7 +134,7 @@ export const retryContactEmails = Effect.fn('retryContactEmails')(function* () {
   const recipient = yield* contactRecipient.pipe(Effect.catchTag('ConfigError', () => Effect.succeed(null)))
   if (recipient === null) return { skipped: 'no-recipient', sent: 0, failed: 0 }
   let sent = 0
-  for (const row of rows) if (yield* deliver(recipient, row)) sent++
+  for (const row of rows) if ((yield* isolated('contact.retry', row.id, deliver(recipient, row))) === true) sent++
   return { sent, failed: rows.length - sent }
 })
 

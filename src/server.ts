@@ -48,8 +48,8 @@ export default {
   // Staging (any non-production APP_ENV) answers every request with X-Robots-Tag: noindex (docs/12 §6.5).
   fetch: (request: Request, env: Cloudflare.Env, ctx: ExecutionContext): Promise<Response> =>
     serve(request, env, ctx).then((response) => withNoindex(env.APP_ENV, response)),
-  scheduled: (controller: ScheduledController, env: Cloudflare.Env, ctx: ExecutionContext) => {
-    // Loaded on demand: the server code (Effect, Drizzle, services) must not be evaluated on every request.
-    ctx.waitUntil(import('#/server/http/entry.cron').then(({ handleScheduled }) => handleScheduled(controller.cron, env)))
-  },
+  // Loaded on demand: the server code (Effect, Drizzle, services) must not be evaluated on every request. The promise is
+  // returned, not only handed to waitUntil: a failed job then marks the invocation failed in the dashboard (V-F2).
+  scheduled: (controller: ScheduledController, env: Cloudflare.Env): Promise<void> =>
+    import('#/server/http/entry.cron').then(({ handleScheduled }) => handleScheduled(controller.cron, env)),
 }

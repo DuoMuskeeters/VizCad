@@ -5,6 +5,7 @@ import { CaptchaFailed, LinkExpired, LinkPasswordInvalid, LinkPasswordRequired, 
 import { modelPreview } from '../derivative'
 import { decidePermission, type DenialReason, type PermissionInput } from '../permissions'
 import type { LinkFileView, ResolvedLink } from '../../shared/fileViews'
+import { isBanned } from '../services/accountStatus'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { RateLimit } from '../services/RateLimit'
@@ -57,7 +58,7 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
         id: schema.projects.id, workspaceId: schema.projects.workspaceId, accessMode: schema.projects.accessMode, archivedAt: schema.projects.archivedAt,
         createdByUserId: schema.projects.createdByUserId, creatorManagerUserId: schema.projects.creatorManagerUserId,
       },
-      sharerName: schema.user.name,
+      sharer: { name: schema.user.name, banned: schema.user.banned, banExpires: schema.user.banExpires },
     }).from(schema.shareLinks)
       .innerJoin(f, and(eq(f.id, schema.shareLinks.fileId), eq(f.workspaceId, schema.shareLinks.workspaceId)))
       .innerJoin(schema.organization, eq(schema.organization.id, schema.shareLinks.workspaceId))
@@ -83,6 +84,7 @@ const inputFor = (row: Loaded, now: number, proof: PasswordProof | undefined): O
       id: row.link.id, workspaceId: row.link.workspaceId, fileId: row.link.fileId, level: row.link.level, expiresAt: seconds(row.link.expiresAt),
       legacyMaxExpiresAt: seconds(row.link.legacyMaxExpiresAt), revokedAt: seconds(row.link.revokedAt), revision: row.link.revision,
       requiresPassword: row.link.passwordHash !== null,
+      creatorSuspended: row.sharer !== null && isBanned(row.sharer, now * 1000),
     },
     ...(proof === undefined ? {} : { passwordProof: proof }),
   },
@@ -97,7 +99,7 @@ const inputFor = (row: Loaded, now: number, proof: PasswordProof | undefined): O
   now,
 })
 
-const sharerOf = (row: Loaded) => row.sharerName ?? row.link.publicSharerLabel ?? row.workspace.name
+const sharerOf = (row: Loaded) => row.sharer?.name ?? row.link.publicSharerLabel ?? row.workspace.name
 
 /** The one tagged error each denial maps to; `LINK_PROOF_REQUIRED` is handled by the caller (a gate or a 401). */
 const refusal = (reason: DenialReason, row: Loaded) => {
@@ -168,8 +170,8 @@ const recentFailures = Effect.fnUntraced(function* (linkId: string, ip: string |
 })
 
 /**
- * `POST /api/s/password` (docs/09 §4.2). Order: rate limits per visitor and link and per link alone (429 before any hashing), the link, Turnstile once this address
- * failed three times (or the link ten times), then PBKDF2 and a constant-time comparison. A wrong password is audited
+ * `POST /api/s/password` (docs/09 §4.2). Order: the rate limit per visitor and link, the link, Turnstile once this address
+ * failed three times (or the link ten times), the hard cap per link (429), then PBKDF2 and a constant-time comparison. A wrong password is audited
  * (`link.password_failed`, with the IP in the security log) and answers `LinkPasswordInvalid` (`captchaRequired` tells the
  * page to show the widget). A right one returns the `Set-Cookie` value of the proof (`__Host-`, HMAC over link, revision
  * and expiry), good for at most 12 hours and never past the link's own end.
@@ -182,8 +184,6 @@ export const verifyLinkPassword = Effect.fn('verifyLinkPassword')(function* (
   if (input.password.length < 1 || input.password.length > 128) return yield* new ValidationError({ message: 'invalid password' })
   const digest = yield* tokenDigest(input.token)
   yield* (yield* RateLimit).hit({ action: 'linkPassword', ip: request.ip, target: `${request.ip ?? 'none'}|${digest}` })
-  // Every visitor together, before any hashing: the failure log below only informs the hint, this counter is the hard bound.
-  yield* (yield* RateLimit).hit({ action: 'linkPasswordLink', target: digest })
   const row = yield* loadByToken(input.token)
   const { now, decision } = yield* decide(request, row, 'view')
   if (!decision.allowed && decision.reason !== 'LINK_PROOF_REQUIRED') return yield* refusal(decision.reason, row)
@@ -191,12 +191,24 @@ export const verifyLinkPassword = Effect.fn('verifyLinkPassword')(function* (
   // A link without a password, or one this visitor already proved: nothing to verify, no cookie needed.
   if (hash === null || decision.allowed) return { setCookie: null, expiresAt: null }
 
-  // `captchaRequired` is only a hint for the page; the server asks for Turnstile whenever the thresholds say so.
+  // `captchaRequired` is only a hint for the page; the server asks for Turnstile whenever the thresholds say so. Past the
+  // link-wide failure threshold everyone proves they are human, so guessing from many addresses never locks the real
+  // recipient out (review 2026-12-07 S-F4).
+  // The security log is written only after PBKDF2, so parallel guesses all read it below the thresholds; the atomic
+  // per-link counter of tries without Turnstile closes that gap (its exhaustion asks for Turnstile, never a 429).
   const failures = yield* recentFailures(row.link.id, truncateIp(request.ip), now)
-  if (failures.mine >= CAPTCHA_AFTER_IP_FAILURES || failures.total >= CAPTCHA_AFTER_LINK_FAILURES) {
+  const byLog = failures.mine >= CAPTCHA_AFTER_IP_FAILURES || failures.total >= CAPTCHA_AFTER_LINK_FAILURES
+  const captchaRequired = byLog || (yield* (yield* RateLimit).hit({ action: 'linkPasswordFree', target: digest }).pipe(
+    Effect.as(false),
+    Effect.catchTag('RateLimitExceeded', () => Effect.succeed(true)),
+  ))
+  if (captchaRequired) {
     if (input.turnstileToken === undefined || input.turnstileToken === '') return yield* new CaptchaFailed({ reason: 'required' })
     yield* (yield* Turnstile).verify({ token: input.turnstileToken, action: 'share-password', ip: request.ip })
   }
+  // The last-resort bound across every visitor, right before the hashing: only tries that will really be checked count
+  // (not visitors with a proof, links without a password, or tries refused for a missing Turnstile token).
+  yield* (yield* RateLimit).hit({ action: 'linkPasswordLink', target: digest })
 
   if (!(yield* verifyPassword(hash, input.password))) {
     yield* recordDenied({
@@ -204,7 +216,7 @@ export const verifyLinkPassword = Effect.fn('verifyLinkPassword')(function* (
       reason: 'password', security: true, trace: traceOf(request), now,
     })
     return yield* new LinkPasswordInvalid({
-      captchaRequired: failures.mine + 1 >= CAPTCHA_AFTER_IP_FAILURES || failures.total + 1 >= CAPTCHA_AFTER_LINK_FAILURES,
+      captchaRequired: captchaRequired || failures.mine + 1 >= CAPTCHA_AFTER_IP_FAILURES || failures.total + 1 >= CAPTCHA_AFTER_LINK_FAILURES,
     })
   }
   const ends = [seconds(row.link.expiresAt), seconds(row.link.legacyMaxExpiresAt)].filter((end): end is number => end !== null)
@@ -217,9 +229,19 @@ export const verifyLinkPassword = Effect.fn('verifyLinkPassword')(function* (
 
 const LINK_HEADERS = { 'referrer-policy': 'no-referrer' } as const
 
+/**
+ * The link row for a delivery GET, rate limited per IP and per link before the lookup (review 2026-12-07 S-F5): every
+ * delivery costs a D1 read, an audit write and an R2 read, so a loop of Range requests stops at the counter.
+ */
+const loadForDelivery = Effect.fnUntraced(function* (request: LinkRequest, token: string) {
+  if (!isTokenFormat(token)) return yield* new LinkUnavailable()
+  yield* (yield* RateLimit).hit({ action: 'linkDeliver', ip: request.ip, target: yield* tokenDigest(token) })
+  return yield* loadByToken(token)
+})
+
 /** The current version's bytes for a `download` link with its proof, audited under `purpose` before the stream. */
 const deliverLinkSource = Effect.fnUntraced(function* (request: LinkRequest, token: string, range: string | null, purpose: 'download' | 'preview') {
-  const row = yield* loadByToken(token)
+  const row = yield* loadForDelivery(request, token)
   const { now, decision } = yield* decide(request, row, 'download')
   if (!decision.allowed) return yield* refusal(decision.reason, row)
   const trace = traceOf(request)
@@ -250,7 +272,7 @@ export const deliverLinkContent = Effect.fn('deliverLinkContent')(function* (req
  * `file.previewed` (no security-log download event).
  */
 export const deliverLinkModel = Effect.fn('deliverLinkModel')(function* (request: LinkRequest, token: string, range: string | null) {
-  const row = yield* loadByToken(token)
+  const row = yield* loadForDelivery(request, token)
   const { now, decision, input } = yield* decide(request, row, 'preview')
   if (!decision.allowed) return yield* refusal(decision.reason, row)
   const target = modelTarget(row.file, decidePermission({ ...input, action: { kind: 'download' } }).allowed)
@@ -295,7 +317,7 @@ export const getLinkScene = Effect.fn('getLinkScene')(function* (request: LinkRe
 
 /** `GET /s/{token}/thumbnail`: the current thumbnail for any live link (`view` suffices); audited as `file.previewed`. */
 export const deliverLinkThumbnail = Effect.fn('deliverLinkThumbnail')(function* (request: LinkRequest, token: string) {
-  const row = yield* loadByToken(token)
+  const row = yield* loadForDelivery(request, token)
   const { now, decision } = yield* decide(request, row, 'preview')
   if (!decision.allowed) return yield* refusal(decision.reason, row)
   if (row.file.thumbnailR2Key === null) return yield* new PreviewUnavailable()

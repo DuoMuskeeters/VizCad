@@ -256,7 +256,7 @@ describe('purge', () => {
         yield* seedFile(`old${i}`, 'bob', `w${i}`)
         yield* trashAt(`old${i}`, T0 - 40 * DAY)
       }
-      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 3 })
+      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 3, failed: 0 })
       assert.strictEqual((yield* rows('files')).filter((f) => f.id.startsWith('old')).length, 0)
       assert.strictEqual((yield* rows('files')).filter((f) => f.id.startsWith('young')).length, 150)
     })))
@@ -272,7 +272,7 @@ describe('purge', () => {
       yield* trashFile(caller('max'), { ...ref, fileId: 'f1' })
       assert.strictEqual(yield* tag(purgeOne(null, 'acme', 'f1', null, T0, due)), 'WriteConflict')
       assert.strictEqual((yield* file('f1'))?.isDeleted, true)
-      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 0 })
+      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 0, failed: 0 })
     })))
 
   it.effect('the retention floor: trash counts from max(deletion time, floor), in the list and in the daily job', () =>
@@ -283,9 +283,9 @@ describe('purge', () => {
       const floor = T0 + 20 * DAY
       yield* TestClock.adjust(`${31 * DAY} seconds`) // 31 days after deletion, but only 11 after the floor
       assert.deepStrictEqual((yield* listTrash(caller('max'), { ...ref, limit: 5, cursor: null })).items.map((i) => [i.id, i.deletedAt, i.purgeAt]), [['legacy', T0, floor + 30 * DAY]])
-      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 0 })
+      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 0, failed: 0 })
       yield* TestClock.adjust(`${20 * DAY} seconds`)
-      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 1 })
+      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 1, failed: 0 })
     }).pipe(Effect.provide(AppConfig.test({ trashRetentionFloor: T0 + 20 * DAY })))))
 
   it.effect('the daily job purges files past the workspace retention as the system and leaves younger ones', () =>
@@ -298,14 +298,14 @@ describe('purge', () => {
       yield* TestClock.adjust(`${20 * DAY} seconds`)
       yield* trashFile(caller('max'), { ...ref, fileId: 'young' })
       yield* TestClock.adjust(`${11 * DAY} seconds`)
-      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 1 })
+      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 1, failed: 0 })
       assert.deepStrictEqual((yield* rows('files')).map((f) => f.id).sort(), ['live', 'young'])
       const [purged] = (yield* rows('accessLog')).filter((r) => r.action === 'file.purged')
       assert.deepStrictEqual([purged?.actorKind, purged?.actorUserId, purged?.targetId], ['system', null, 'old'])
       yield* drainStorageDeletions()
       assert.deepStrictEqual((yield* bucket).slice().sort(), ['w/acme/f/live/cur', 'w/acme/f/young/cur'])
       yield* TestClock.adjust(`${20 * DAY} seconds`)
-      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 1 })
+      assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 1, failed: 0 })
     })))
 })
 

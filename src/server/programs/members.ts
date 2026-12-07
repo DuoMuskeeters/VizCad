@@ -17,12 +17,14 @@ import { Entitlements } from '../services/Entitlements'
 import { memberRole } from './access'
 import { limitInvites, normalizeEmail, sendInvitation } from './invitationMail'
 import {
+  accountOf,
   activity,
   authorize,
   type Caller,
   guard,
   liveGuestScope,
   newId,
+  notSuspended,
   nowSeconds,
   permissionActor,
   requireMembership,
@@ -156,9 +158,13 @@ export const acceptInvitation = Effect.fn('acceptInvitation')(function* (caller:
   if (ws === undefined) return yield* new WorkspaceUnavailable()
   const workspace = { id: ws.id, kind: ws.kind, archived: false }
 
-  // The inviter must still be allowed to hand out this role.
+  // The inviter must still be allowed to hand out this role, as the account is now: a suspended inviter's invitations stop
+  // granting, and an unverified one is judged unverified (review 2026-12-07 S-F6).
   const inviterRole = yield* memberRole(workspaceId, invitation.inviterId).pipe(Effect.mapError(() => new InvitationUnavailable()))
-  const inviter = { kind: 'member', userId: invitation.inviterId, workspaceId, role: inviterRole, emailVerified: true } as const
+  const account = yield* accountOf(invitation.inviterId, now)
+  // Sending needs a verified address (inviteGuest, inviteMember); accepting holds the inviter to the same rule.
+  if (account === undefined || account.suspended || !account.emailVerified) return yield* new InvitationUnavailable()
+  const inviter = { kind: 'member', userId: invitation.inviterId, workspaceId, role: inviterRole, emailVerified: account.emailVerified } as const
   if (!decidePermission({ actor: inviter, workspace, now, action: { kind: 'inviteMember', role: invitation.role } }).allowed) {
     return yield* new InvitationUnavailable()
   }
@@ -175,6 +181,7 @@ export const acceptInvitation = Effect.fn('acceptInvitation')(function* (caller:
   const conditions = [
     sql`EXISTS (SELECT 1 FROM invitation WHERE id = ${invitation.id} AND status = 'pending' AND expiresAt > ${now})`,
     stillRole(workspaceId, invitation.inviterId, [inviterRole]),
+    notSuspended(invitation.inviterId, now),
     membershipState,
     ...(limits.seats === null ? [] : [seatFree(workspaceId, limits.seats, now, invitation.email)]),
   ]

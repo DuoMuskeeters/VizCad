@@ -213,12 +213,14 @@ Teslim kimliği = `HMAC(proofKey, actor ‖ fileId ‖ r2Key ‖ floor(now / 600
 
 | Durum | Yanıt |
 |---|---|
-| Bulunamadı, iptal, dosya çöpte, workspace arşivli | 404 `LinkUnavailable`. Tek metin: “Bu link artık geçerli değil.” |
+| Bulunamadı, iptal, dosya çöpte, workspace arşivli, linki oluşturan hesap askıda | 404 `LinkUnavailable`. Tek metin: “Bu link artık geçerli değil.” |
 | Süresi doldu (legacy tavanı dahil) | 410 `LinkExpired`. Paylaşanın görünen adı döner (03 §2.4, token sahibi zaten linki bilir). |
 | Parola gerekli, geçerli çerez yok | 200, sayfa parola kapısını gösterir (`LinkPasswordRequired`). İçerik ve dosya adı dönmez. |
 | Geçerli | `LinkFileView`. |
 
 Bütün `/s/*` yanıtları `private, no-store`, `Referrer-Policy: no-referrer`, analitik betiği yok ve edge cache dışında. Uygulama logları URL’yi yazmaz. Token’ın Cloudflare istek günlüklerinde görünmesi kabul edilen kalan risktir (link paylaşımının doğası).
+
+**Askıya alınmış hesap (inceleme 2026-12-07 S-F6, güvenli varsayılan):** platformun askıya aldığı (`user.banned`, süresi geçmemiş `banExpires`) bir hesabın oluşturduğu linkler askı sürdükçe iptal edilmiş gibi davranır (`permissions.ts`, `creatorSuspended` → `LINK_REVOKED`); askı bitince kendiliğinden yeniden çalışır, satır değişmez. Oluşturanı silinmiş (`createdByUserId` NULL) link etkilenmez. Aynı kural davetlerde: askıdaki ya da adresi doğrulanmamış bir davet edenin bekleyen misafir ve üye davetleri kabul edilmez (`InvitationUnavailable`), kontrol yazım anında da (`notSuspended`) yapılır. Linkleri workspace'e ait sayıp çalışır bırakmak istenirse karar burada değişir ve testler (`shareLinks.test.ts`, `guests.test.ts`, `members.test.ts`) ona göre çevrilir.
 
 ### 4.4 Legacy linkler (D19)
 
@@ -229,7 +231,7 @@ Bütün `/s/*` yanıtları `private, no-store`, `Referrer-Policy: no-referrer`, 
 
 ### 4.5 Rate limit
 
-`AppConfig.rateLimitActions`’a eklenir (eşikler `defaultRateLimits`’te): `linkOpen` (IP), `linkPassword` (IP + link), `upload` (kullanıcı + IP, `requestUpload`), `comment` (kullanıcı), `thumbnailPut` (kullanıcı). Sayaç erişilemezse 503 ve işlem çalışmaz (Faz 3b-1 davranışı). İndirme için ayrı sayaç yok, çünkü yetki ve audit zaten her istekte çalışıyor.
+`AppConfig.rateLimitActions`’a eklenir (eşikler `defaultRateLimits`’te): `linkOpen` (IP), `linkPassword` (IP + link), `linkDeliver` (IP + link, `/s/{token}/content|model|thumbnail`), `upload` (kullanıcı + IP, `requestUpload`), `comment` (kullanıcı), `thumbnailPut` (kullanıcı). Sayaç erişilemezse 503 ve işlem çalışmaz (Faz 3b-1 davranışı). Teslim sayacı inceleme 2026-12-07 S-F5 ile eklendi: her teslim bir D1 okuması, bir audit yazımı ve bir R2 okuması demek, Range isteği döngüsü sayaçta durur. `rateLimitCoverage.test.ts` her herkese açık ucun D1/R2'den önce sayaca vurduğunu denetler.
 
 ### 4.6 Erişim kaydı
 
@@ -490,7 +492,7 @@ Teslim (içerik, küçük resim, küçük resim yükleme), link yönetimi, link 
 - **Test kapsamı.** Başlıklar (200/206/416), cross-site ve same-site reddi, `none` ve Origin'siz istek, `view` linkinde içerik kapalı, parola yalnız gövdede (sorguda 400), üç hatadan sonra Turnstile (IP ve link bazında), iptal/revizyon/parola değişimi sonrası çerez, 12 saat sınırı, legacy link bitişi, "Linki kopyala" yetkisiz kullanıcıda kapalı, ETag/boyut/eksik nesne, legacy `NULL` ETag, `UA` kısaltması, token ve IP’nin `access_log`’a girmemesi, `presignDownload` hiç çağrılmaz.
 - **İnceleme düzeltmeleri (PR #18).**
   - `security_log` kimliği IP'yi de içerir (`<amaç>.security`, aktör ve IP üzerinden HMAC): aynı pencerede iki farklı adresten indirme `access_log`'da bir, `security_log`'da iki satır bırakır; aynı adresin Range parçaları yine tek satır. Tüm HMAC'ler alan önekiyle imzalanır (`proof\n…`, `audit\n…`).
-  - **`linkPasswordLink`:** link özeti başına 15 dakikada 30 deneme, IP'siz, PBKDF2'den önce (aşınca 429). `security_log` eşiği yalnız `captchaRequired` ipucunu besler; ipucu Turnstile'ı zorunlu yaptığında doğrulama yine sunucuda yapılır. Not: bu sayaç tüm ziyaretçileri birlikte sınırlar, bir saldırgan 15 dakikalığına gerçek alıcının parola girişini kapatabilir; kabul edilen takas.
+  - **`linkPasswordLink`:** link özeti başına 15 dakikada 300 deneme, IP'siz, son çare tavanı (aşınca 429). Turnstile kontrolünden sonra, PBKDF2'den hemen önce sayılır: kanıtı olan, parolasız linke gelen ya da Turnstile jetonu eksik olduğu için reddedilen istek sayılmaz. Linkte 15 dakikada 10 başarısızlıktan sonra herkes Turnstile geçer; böylece birkaç IP gerçek alıcıyı dışarıda bırakamaz (inceleme 2026-12-07 S-F4, eski 30 denemelik tavan bunu mümkün kılıyordu).
   - `Sec-Fetch-Site: none` yalnız `Sec-Fetch-Mode: navigate` ve `Sec-Fetch-User: ?1` ile kabul edilir. Eski dosya adlarındaki kontrol ve yön karakterleri `_` olur. Süresi dolmuş linkin bitişi ileri alınırken `activeShareLinks` tavanı yeniden denetlenir. WebCrypto hataları `ConfigError` (500) olur.
   - **`LinkExpired.sharer` kararı (kabul):** süresi dolmuş linkte paylaşanın adı ve workspace etiketi gösterilir; link sahibi zaten alıcıya o adla bildirmiştir ve "yeni link iste" yönlendirmesi için gerekir.
   - **Cutover uyarısı:** legacy `file_shares.password` düz metni eşlemede `p1` biçiminde **hash'lenir**, asla `NULL` yapılmaz (aksi halde parolalı link açık kalır).

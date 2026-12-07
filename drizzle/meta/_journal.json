@@ -141,6 +141,13 @@
       "when": 1796480134861,
       "tag": "0019_cache_purge_log",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796604256908,
+      "tag": "0020_r2key_indexes",
+      "breakpoints": true
     }
   ]
 }

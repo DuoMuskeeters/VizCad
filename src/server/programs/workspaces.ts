@@ -2,7 +2,7 @@ import { and, eq, isNull, ne, or, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { EmailUnverified, SlugTaken, WorkspaceLimitReached, WorkspaceUnavailable } from '../errors'
-import { Auth } from '../services/Auth'
+import { Auth, type SelectableWorkspaceId } from '../services/Auth'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { RateLimit } from '../services/RateLimit'
@@ -117,17 +117,21 @@ export const listMyWorkspaces = Effect.fn('listMyWorkspaces')(function* (caller:
   return rows satisfies ReadonlyArray<WorkspaceSummary>
 })
 
-/** Whether the caller may select `workspaceId` right now (internal member, or guest with a live grant). */
+/**
+ * `workspaceId` as a selectable id when the caller may select it right now (internal member, or guest with a live
+ * grant), else undefined. The only place a `SelectableWorkspaceId` is made.
+ */
 const canSelect = Effect.fnUntraced(function* (caller: Caller, workspaceId: string) {
   const all = yield* listMyWorkspaces(caller)
-  return all.some((w) => w.id === workspaceId)
+  return all.some((w) => w.id === workspaceId) ? (workspaceId as SelectableWorkspaceId) : undefined
 })
 
 /** Stores the selection on the session after checking access. The workspace is still re-resolved per request. */
 export const switchWorkspace = Effect.fn('switchWorkspace')(function* (caller: Caller, headers: Headers, workspaceId: string) {
-  if (!(yield* canSelect(caller, workspaceId))) return yield* new WorkspaceUnavailable()
+  const selectable = yield* canSelect(caller, workspaceId)
+  if (selectable === undefined) return yield* new WorkspaceUnavailable()
   const auth = yield* Auth
-  const result = yield* auth.setActiveWorkspace(headers, workspaceId)
+  const result = yield* auth.setActiveWorkspace(headers, selectable)
   return { workspaceId, headers: result.headers }
 })
 
@@ -136,7 +140,7 @@ export const switchWorkspace = Effect.fn('switchWorkspace')(function* (caller: C
  * workspace (created on first need). A removed membership, archived workspace or expired guest grant falls back.
  */
 export const selectWorkspace = Effect.fn('selectWorkspace')(function* (caller: Caller, activeWorkspaceId: string | null) {
-  if (activeWorkspaceId !== null && (yield* canSelect(caller, activeWorkspaceId))) return activeWorkspaceId
+  if (activeWorkspaceId !== null && (yield* canSelect(caller, activeWorkspaceId)) !== undefined) return activeWorkspaceId
   return yield* ensurePersonalWorkspace(caller)
 })
 
