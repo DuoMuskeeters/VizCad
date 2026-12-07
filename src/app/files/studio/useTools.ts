@@ -11,6 +11,7 @@ import type { SceneView } from '#/shared/scene'
 import { sectionFromPlane, sectionPlane } from '#/viewer/tools/math'
 import { SCREENSHOT_DEFAULTS, type CoveredRect, type MeasureState, type ScreenshotOptions, type SectionSettings, type ToolsApi, type Vec3 } from '#/viewer/tools/types'
 import { formatLength, formatPlace, type LengthUnit } from './units'
+import { useEscape } from '../../useEscape'
 
 /** `pin`: the next click on the model places a comment pin (no card; the Comments tab writes the comment). */
 export type ToolName = 'section' | 'measure' | 'shot' | 'pin'
@@ -143,15 +144,8 @@ export const useTools = (
     })
   }, [tools, unit, locale, t])
 
-  // Escape closes the open card (the section stays on; its own card turns it off).
-  useEffect(() => {
-    if (tool === null) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setTool(null)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [tool])
+  // Escape closes the open card (the section stays on; its own card turns it off), unless it closed a menu or dialog first.
+  useEscape(tool !== null, () => setTool(null))
 
   return {
     tool,

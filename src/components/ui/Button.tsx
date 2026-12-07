@@ -1,7 +1,8 @@
-import { useId, useState, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
+import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 import { Slot } from 'radix-ui'
 import { Loader2 } from 'lucide-react'
 import { controlHeight, cx, fastTransition } from './cx'
+import { useDisabledReason } from './DisabledReason'
 import { Tooltip } from './Tooltip'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-quiet'
@@ -46,20 +47,15 @@ export const Button = ({
   children,
   ...rest
 }: ButtonProps) => {
-  const reasonId = useId()
-  const [tipOpen, setTipOpen] = useState(false)
-  const soft = loading || Boolean(disabledReason)
+  // Touch has no hover or focus tooltip: a tap on a blocked button shows the reason.
+  const reason = useDisabledReason(disabledReason)
+  const soft = loading || reason.blocked
   const blocked = soft || Boolean(disabled)
 
-  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
-    if (soft || disabled) {
-      event.preventDefault()
-      // Touch has no hover or focus tooltip: a tap on a blocked button shows the reason.
-      if (disabledReason) setTipOpen(true)
-      return
-    }
+  const handleClick = reason.guard((event: MouseEvent<HTMLButtonElement>) => {
+    if (loading || disabled) return event.preventDefault()
     onClick?.(event)
-  }
+  })
 
   const classes = cx(base, variants[variant], blocked && blockedClass, className)
   const common = {
@@ -67,7 +63,7 @@ export const Button = ({
     onClick: handleClick,
     'aria-busy': loading || undefined,
     'aria-disabled': soft || undefined,
-    'aria-describedby': disabledReason ? reasonId : undefined,
+    ...reason.props,
     ...rest,
   }
 
@@ -84,17 +80,7 @@ export const Button = ({
     </button>
   )
 
-  if (!disabledReason) return element
-  return (
-    <>
-      <Tooltip content={disabledReason} open={tipOpen} onOpenChange={setTipOpen}>
-        {element}
-      </Tooltip>
-      <span id={reasonId} className="sr-only">
-        {disabledReason}
-      </span>
-    </>
-  )
+  return reason.wrap(element)
 }
 
 export type IconButtonProps = Omit<ButtonProps, 'children' | 'aria-label'> & {

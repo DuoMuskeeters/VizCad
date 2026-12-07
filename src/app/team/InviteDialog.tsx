@@ -32,7 +32,7 @@ export const InviteDialog = ({
   initialEmails?: readonly string[]
   onDone: () => void
 }) => {
-  const { t, locale } = useI18n()
+  const { t, chosen } = useI18n()
   const { toast } = useToast()
   const roles = assignableRoles(actorRole)
   const [emails, setEmails] = useState<string[]>([...initialEmails])
@@ -56,7 +56,7 @@ export const InviteDialog = ({
         left.push(email)
         continue
       }
-      const result = await call('inviteMember', { workspaceId, email, role, locale })
+      const result = await call('inviteMember', { workspaceId, email, role, locale: chosen })
       if (result.ok) sent += 1
       else {
         failed.push({ email, message: t(failureKey(result)) })

@@ -308,10 +308,10 @@ export const FilesPage = ({ project }: { project?: { readonly id: string } }) =>
           clearLabel={t('files.bulk.clear')}
           onClear={() => setSelected(new Set())}
         >
-          <SelectionBarAction icon={<FolderInput />} disabled={!canMoveAll} onClick={() => setMoving(chosen)} {...(canMoveAll ? {} : { title: t('files.reason.moveNoProject') })}>
+          <SelectionBarAction icon={<FolderInput />} onClick={() => setMoving(chosen)} {...(canMoveAll ? {} : { disabledReason: t('files.reason.moveNoProject') })}>
             {t('files.bulk.move')}
           </SelectionBarAction>
-          <SelectionBarAction icon={<Trash2 />} disabled={!canTrashAll} onClick={() => void trash(chosen)} {...(canTrashAll ? {} : { title: t('files.reason.trash') })}>
+          <SelectionBarAction icon={<Trash2 />} onClick={() => void trash(chosen)} {...(canTrashAll ? {} : { disabledReason: t('files.reason.trash') })}>
             {t('files.bulk.trash')}
           </SelectionBarAction>
         </SelectionBar>

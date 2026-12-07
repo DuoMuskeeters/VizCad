@@ -468,6 +468,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
 
       <Dialog open={confirmUnpublish !== null} onOpenChange={(open) => (open ? null : setConfirmUnpublish(null))}>
         <DialogContent
+          closeLabel={text.dialog.close}
           title={text.editor.unpublish}
           footer={
             <DialogFooter>
@@ -593,6 +594,7 @@ const Lifecycle = ({ post, onChanged, onDeleted }: { post: AdminPost; onChanged:
       </Button>
       <Dialog open={ask !== null} onOpenChange={(open) => (open ? null : setAsk(null))}>
         <DialogContent
+          closeLabel={text.dialog.close}
           title={ask === 'delete' ? text.editor.delete : text.editor.archive}
           footer={
             <DialogFooter>

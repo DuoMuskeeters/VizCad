@@ -38,9 +38,9 @@ export type WorkspaceSwitcherProps = {
   onValueChange: (id: string) => void
   /** `sidebar`: name + subtitle (≥ 900px). `bar`: name only, for the mobile top bar. */
   variant?: 'sidebar' | 'bar'
-  memberLabel?: string
-  guestLabel?: string
-  guestBadge?: string
+  memberLabel: string
+  guestLabel: string
+  guestBadge: string
   /** Extra items under a separator (create workspace, settings): <MenuItem>s. */
   footer?: ReactNode
 }
@@ -51,9 +51,9 @@ export const WorkspaceSwitcher = ({
   value,
   onValueChange,
   variant = 'sidebar',
-  memberLabel = 'Workspace’lerin',
-  guestLabel = 'Misafir olduğun',
-  guestBadge = 'Misafir',
+  memberLabel,
+  guestLabel,
+  guestBadge,
   footer,
 }: WorkspaceSwitcherProps) => {
   const current = workspaces.find((w) => w.id === value) ?? workspaces[0]

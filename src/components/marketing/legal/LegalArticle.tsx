@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import type { Locale } from '#/i18n/locales'
+import { sharedLookup } from '#/i18n/marketingBase'
 import { type LegalDocumentView, legalLocalesOf } from '#/shared/legalTypes'
 import { localeOfPath, paths } from '#/shared/marketingRoutes'
 import { MarketingShell } from '../MarketingShell'
@@ -22,7 +23,7 @@ export function LegalArticle({ doc }: { doc: LegalDocumentView }) {
   return (
     <MarketingShell alternates={switcher} contentLocale={doc.contentLocale}>
       <article className="mx-auto flex max-w-[40rem] flex-col gap-8">
-        <nav aria-label="Breadcrumb" className="text-sm text-text-3">
+        <nav aria-label={sharedLookup(undefined, doc.locale)('shared.breadcrumb')} className="text-sm text-text-3">
           <ol className="flex flex-wrap items-center gap-x-1">
             <li>
               <a href={paths.page(doc.locale, 'landing')} className="-mx-1 inline-flex min-h-11 items-center px-1 hover:text-text hover:underline">

@@ -89,6 +89,20 @@ describe('selection', () => {
     await waitFor(() => expect(calls.filter((c) => c.operation === 'trashFile')).toHaveLength(2))
     expect(await screen.findByText('2 files moved to trash')).toBeInTheDocument()
   })
+
+  it('keeps a blocked bulk action focusable and shows its reason when tapped (C-M6)', async () => {
+    const { calls, user } = renderApp(<UploadProvider><FilesPage /></UploadProvider>, 'files-commenter')
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Konveyör_şase.iges' }))
+    const bar = await screen.findByRole('region', { name: 'Selected files' })
+    const trash = within(bar).getByRole('button', { name: 'Move to trash' })
+    expect(trash).not.toBeDisabled()
+    expect(trash.getAttribute('aria-disabled')).toBe('true')
+    expect(trash.getAttribute('title')).toBeNull()
+    expect(trash).toHaveAccessibleDescription('No permission to trash this file. Ask the owner of the file.')
+    await user.click(trash)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('No permission to trash this file. Ask the owner of the file.')
+    expect(calls.some((c) => c.operation === 'trashFile')).toBe(false)
+  })
 })
 
 describe('grid on a device that limits conversion', () => {

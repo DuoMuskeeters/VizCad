@@ -6,6 +6,7 @@ import { FilesPage } from './FilesPage'
 import { renderApp } from './testApp'
 import { UploadPill, UploadProvider } from './UploadProvider'
 import { checkBeforeUpload, runUpload, type Put } from './upload'
+import { useWorkspaceState } from '../workspace'
 
 vi.mock('@tanstack/react-router', async () => (await import('./routerMock')).routerMock)
 
@@ -151,8 +152,13 @@ describe('progress card', () => {
     )
     await screen.findByRole('link', { name: 'Flanş_DN100_rev3.step' })
     await user.upload(screen.getByLabelText('Choose files to upload'), [step('Mil.step')])
-    await user.click(await screen.findByRole('button', { name: 'Try again' }))
+    const retryButton = await screen.findByRole('button', { name: 'Try again' })
+    // L5: the button's own 44 px touch height (h-11 below the app breakpoint), not a 36 px override.
+    expect(retryButton.className.split(' ')).toContain('h-11')
+    expect(retryButton.className.split(' ')).not.toContain('h-9')
+    await user.click(retryButton)
     expect(await screen.findByText(/^Uploaded · /)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open' }).className.split(' ')).toEqual(expect.arrayContaining(['min-h-11', 'app:min-h-0']))
   })
 
   it('keeps the mobile pill collapsed until it is tapped, then collapses again', async () => {
@@ -188,5 +194,54 @@ describe('progress card', () => {
     )
     const buttons = await screen.findAllByRole('button', { name: /Upload/ })
     expect(buttons.some((button) => button.getAttribute('aria-disabled') === 'true')).toBe(true)
+  })
+
+  it('keeps queued and retried uploads in the workspace they were queued in after a switch', async () => {
+    const held: (() => void)[] = []
+    let failFirst = true
+    const put: Put = ({ onProgress }) =>
+      new Promise((resolve, reject) => {
+        held.push(() => {
+          if (failFirst) {
+            failFirst = false
+            return reject(new Error('network'))
+          }
+          onProgress(1)
+          resolve({ status: 200, etag: '"abc"' })
+        })
+      })
+    const Switch = () => {
+      const { switchTo } = useWorkspaceState()
+      return (
+        <button type="button" onClick={() => void switchTo('ws-personal')}>
+          switch
+        </button>
+      )
+    }
+    const { calls, user } = renderApp(
+      <UploadProvider put={put}>
+        <Switch />
+        <FilesPage />
+      </UploadProvider>,
+      'admin',
+    )
+    await screen.findByRole('link', { name: 'Flanş_DN100_rev3.step' })
+    fireEvent.change(screen.getByLabelText('Choose files to upload'), { target: { files: [step('a.step'), step('b.step'), step('c.step')] } })
+    await waitFor(() => expect(held).toHaveLength(2))
+    await user.click(screen.getByRole('button', { name: 'switch' }))
+    await waitFor(() => expect(calls.some((c) => c.operation === 'switchWorkspace')).toBe(true))
+    while (held.length > 0 || calls.filter((c) => c.operation === 'requestUpload').length < 3) {
+      held.shift()?.()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+    await user.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(held).toHaveLength(1))
+    held.shift()?.()
+    await waitFor(() => expect(screen.getAllByText(/^Uploaded · /)).toHaveLength(3))
+    const requested = calls.filter((c) => c.operation === 'requestUpload')
+    expect(requested).toHaveLength(4)
+    expect(requested.map((c) => c.body['workspaceId'])).toEqual(['ws-dm', 'ws-dm', 'ws-dm', 'ws-dm'])
+    // The file page reads the active workspace, so files of the previous one offer no Open link.
+    expect(screen.queryByRole('link', { name: 'Open' })).not.toBeInTheDocument()
   })
 })

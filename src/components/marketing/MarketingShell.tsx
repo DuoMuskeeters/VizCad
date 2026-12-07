@@ -42,7 +42,7 @@ export function MarketingShell({ children, alternates, texts, livePages, content
   return (
     <div className="flex min-h-dvh flex-col bg-bg text-text">
       <header className="border-b border-line">
-        <nav aria-label="Main" className="mx-auto flex max-w-5xl items-center justify-between gap-1 px-4 py-2 sm:gap-2">
+        <nav aria-label={t('shared.nav.label')} className="mx-auto flex max-w-5xl items-center justify-between gap-1 px-4 py-2 sm:gap-2">
           <a href={home} className="inline-flex min-h-11 items-center">
             <Logo />
           </a>
@@ -62,7 +62,7 @@ export function MarketingShell({ children, alternates, texts, livePages, content
         {children}
       </main>
       <footer className="border-t border-line">
-        <nav aria-label="Footer" className="mx-auto flex max-w-5xl flex-wrap gap-x-1 px-4 pt-4 text-sm">
+        <nav aria-label={t('shared.footer.label')} className="mx-auto flex max-w-5xl flex-wrap gap-x-1 px-4 pt-4 text-sm">
           <a href={pageHref('pricing')} className={link}>
             {t('shared.footer.pricing')}
           </a>

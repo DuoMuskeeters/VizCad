@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '../components/ui/test-utils'
 import { I18nProvider } from '#/i18n'
+import { paths } from '#/shared/marketingRoutes'
 import { mapAuthFailure } from './api'
 import { CheckEmail, ForgotPasswordForm, ResetPasswordForm, SignInForm, SignUpForm } from './forms'
 import { signInMessage } from './messages'
@@ -93,6 +94,12 @@ describe('SignInForm', () => {
 })
 
 describe('SignUpForm', () => {
+  it('links the legal pages of the chosen language, even when the app is shown in English', () => {
+    render(<I18nProvider initialLocale="de"><SignUpForm onSuccess={() => {}} fetcher={vi.fn()} google={false} /></I18nProvider>)
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(expect.arrayContaining([paths.legal('de', 'terms'), paths.legal('de', 'privacy')]))
+  })
+
   it('validates name, email, password before sending', async () => {
     const fetcher = vi.fn()
     wrap(<SignUpForm onSuccess={() => {}} fetcher={fetcher} google={false} />)
@@ -165,5 +172,27 @@ describe('CheckEmail', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Resend' }))
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(await screen.findByText(/Too many requests/)).toBeInTheDocument()
+  })
+})
+
+describe('Google keeps the page to return to (C-M9)', () => {
+  const socialBody = (fetcher: ReturnType<typeof vi.fn>) => {
+    const call = fetcher.mock.calls.find(([url]) => String(url).endsWith('/sign-in/social')) as [string, RequestInit] | undefined
+    return call ? (JSON.parse(String(call[1].body)) as Record<string, unknown>) : undefined
+  }
+
+  it.each([
+    ['sign-in', (fetcher: typeof fetch, next?: string) => <SignInForm onSuccess={() => {}} fetcher={fetcher} next={next} google />],
+    ['sign-up', (fetcher: typeof fetch, next?: string) => <SignUpForm onSuccess={() => {}} fetcher={fetcher} next={next} google />],
+  ])('%s sends the invitation path as the callback, and /app without one', async (_, form) => {
+    const fetcher = vi.fn(async () => json(200, {}))
+    const { unmount } = wrap(form(fetcher as unknown as typeof fetch, '/invite/inv-1'))
+    await userEvent.click(screen.getByRole('button', { name: /Google/ }))
+    await waitFor(() => expect(socialBody(fetcher)?.['callbackURL']).toBe('/invite/inv-1'))
+    unmount()
+    fetcher.mockClear()
+    wrap(form(fetcher as unknown as typeof fetch))
+    await userEvent.click(screen.getByRole('button', { name: /Google/ }))
+    await waitFor(() => expect(socialBody(fetcher)?.['callbackURL']).toBe('/app'))
   })
 })

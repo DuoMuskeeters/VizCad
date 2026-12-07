@@ -31,6 +31,7 @@ import { reportDerivativeFailure, uploadDerivative } from './derivative'
 import { failureKey } from '../errors'
 import { useSession } from '../session'
 import { useWorkspace } from '../workspace'
+import { useEscape } from '../useEscape'
 import { MoveDialog, RenameDialog } from './FileDialogs'
 import { FileMenu } from './FileMenu'
 import { ActivityTab, CommentsTab, useComments, VersionsTab, type CommentPins } from './FileTabs'
@@ -39,7 +40,8 @@ import { formatBytes, formatDateTime, tileText } from './format'
 import { ShareDialog } from './ShareDialog'
 import { uploadThumbnail } from './thumbnail'
 import { abilitiesOf, contentUrl, isFullView, modelUrl, thumbnailUrl, type AnyFileView } from './types'
-import { type UploadItem, UploadPill, useUploads } from './UploadProvider'
+import { UploadPill, useUploads } from './UploadProvider'
+import { isPendingVersionOf, type UploadItem } from './uploadItem'
 import { FolderView } from './studio/FolderView'
 import { baseName, counted, formatSize, makeNamer, pathNames } from './studio/names'
 import { CanvasTool, PathBar, SelectionBar } from './studio/Overlays'
@@ -228,23 +230,31 @@ export const FileDetailPage = () => {
   const api = useRef<ViewerApi | null>(null)
   const [thumbnails] = useState(createThumbnailStore)
 
-  const load = useCallback(async () => {
-    const result = await call<AnyFileView>('getFile', { workspaceId: active.id, fileId: id })
-    if (result.ok) setState({ status: 'ready', file: result.data })
-    else if (result.error === 'Unauthenticated') expire()
-    else setState({ status: result.error === 'ResourceUnavailable' || result.error === 'PermissionDenied' ? 'missing' : 'error' })
+  // Latest wins (C-M11): the page stays mounted when `$id` changes (back/forward, the upload card's Open link), so an
+  // answer for the previous file, or an older read of this one, must never land after a newer one.
+  // A superseded read resolves only when the newest one has: callers that wait for "the file was read again" (the
+  // Preparing hold) must wait for the answer that is actually applied, not for an older one that was dropped.
+  const reads = useRef(0)
+  const latest = useRef<Promise<void>>(Promise.resolve())
+  const read = useCallback((onError: 'show' | 'keep'): Promise<void> => {
+    const mine = ++reads.current
+    const done: Promise<void> = call<AnyFileView>('getFile', { workspaceId: active.id, fileId: id }).then((result) => {
+      if (mine !== reads.current) return latest.current
+      if (result.ok) setState({ status: 'ready', file: result.data })
+      else if (result.error === 'Unauthenticated') expire()
+      else if (onError === 'show') setState({ status: result.error === 'ResourceUnavailable' || result.error === 'PermissionDenied' ? 'missing' : 'error' })
+    })
+    latest.current = done
+    return done
   }, [call, expire, active.id, id])
+  const load = useCallback(() => read('show'), [read])
 
   useEffect(() => {
     setState({ status: 'loading' })
     void load()
   }, [load])
   // A reload while the page is in use (a pin met a newer version): a failure keeps the page and what is typed in it.
-  const refresh = useCallback(async () => {
-    const result = await call<AnyFileView>('getFile', { workspaceId: active.id, fileId: id })
-    if (result.ok) setState({ status: 'ready', file: result.data })
-    else if (result.error === 'Unauthenticated') expire()
-  }, [call, expire, active.id, id])
+  const refresh = useCallback(() => read('keep'), [read])
 
   // The viewer rendered a thumbnail for a file without one (lazy path, docs/11 §9 5a): store it, then show it. The
   // endpoint stores on whatever is current when it lands, so a thumbnail of a version that is no longer current (or
@@ -253,7 +263,7 @@ export const FileDetailPage = () => {
   shown.current = { file: state.status === 'ready' ? state.file : null, uploading: uploads.items }
   const saveThumbnail = useCallback((fileId: string, version: number, blob: Blob) => {
     const still = (file: AnyFileView | null) => file !== null && file.id === fileId && file.currentVersion.number === version
-    const pending = shown.current.uploading.some((item) => item.targetFileId === fileId && (item.status === 'queued' || item.status === 'uploading'))
+    const pending = shown.current.uploading.some((item) => isPendingVersionOf(item, fileId))
     if (!still(shown.current.file) || pending) return
     void uploadThumbnail(fileId, version, blob).then((stored) => {
       if (stored) setState((current) => (current.status === 'ready' && still(current.file) ? { status: 'ready', file: { ...current.file, thumbnailAvailable: true } } : current))
@@ -267,7 +277,7 @@ export const FileDetailPage = () => {
   const sceneReload = useRef<() => void>(() => {})
   const saveDerivative = useCallback((fileId: string, version: number, extension: string, glb: ArrayBuffer, stats: Stats) => {
     const format = formatOfExtension(extension)
-    const pending = shown.current.uploading.some((item) => item.targetFileId === fileId && (item.status === 'queued' || item.status === 'uploading'))
+    const pending = shown.current.uploading.some((item) => isPendingVersionOf(item, fileId))
     const still = () => shown.current.file?.id === fileId && shown.current.file.currentVersion.number === version
     if (format === null || pending || !still()) return
     void uploadDerivative({ fileId, version, glb, stats, converter: converterOf(format) }).then((result) => {
@@ -297,14 +307,16 @@ export const FileDetailPage = () => {
     }
   }, [held, preparingHere, load])
 
-  // A new version finished uploading: the file card and the version list change.
+  // A new version of this file finished uploading (or its thumbnail or GLB was stored): the file card and the version
+  // list change. Uploads of other files in this tab do not touch the page.
+  const finishedHere = uploads.finishedFor.get(id) ?? 0
   useEffect(() => {
-    if (uploads.finished > 0) {
+    if (finishedHere > 0) {
       void load()
       setVersionKey((key) => key + 1)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uploads.finished])
+  }, [finishedHere])
 
   // Another model (a new version, another file) or Preparing (no viewer, so no model): the studio starts over at once
   // (during render, so no frame shows the old tree) and the old thumbnails are freed.
@@ -523,15 +535,8 @@ export const FileDetailPage = () => {
     if (folderShown) openTool(null)
   }, [folderShown, openTool])
 
-  // The phone sheet closes with Escape.
-  useEffect(() => {
-    if (sheet === null) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSheet(null)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [sheet, setSheet])
+  // The phone sheet closes with Escape (one layer at a time: a dialog over it closes first).
+  useEscape(sheet !== null, () => setSheet(null))
 
   if (state.status === 'loading')
     return (

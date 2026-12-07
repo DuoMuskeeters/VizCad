@@ -20,7 +20,7 @@ export type Call = { operation: string; body: Record<string, unknown> }
 export const failure = (status: number, error: string, reason?: string) =>
   new Response(JSON.stringify({ ok: false, error, ...(reason ? { reason } : {}) }), { status, headers: { 'content-type': 'application/json' } })
 
-/** Renders `ui` with session + workspace loaded from the in-memory fixture; every product call is recorded. `override` may answer an operation itself. */
+/** Renders `ui` with session + workspace loaded from the in-memory fixture; every product call is recorded. `override` may answer an operation (or an `/api/auth/…` path) itself. */
 export const renderApp = (ui: ReactNode, scenario: string, override?: (operation: string, body: Record<string, unknown>) => Response | Promise<Response> | undefined) => {
   const calls: Call[] = []
   const inner = fixtureFetch(scenario)
@@ -31,6 +31,11 @@ export const renderApp = (ui: ReactNode, scenario: string, override?: (operation
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
       calls.push({ operation, body })
       const answer = await override?.(operation, body)
+      if (answer) return answer
+    }
+    // Auth endpoints reach the override by path, e.g. `/api/auth/sign-out`.
+    if (url.startsWith('/api/auth/')) {
+      const answer = await override?.(url, {})
       if (answer) return answer
     }
     return inner(input, init)

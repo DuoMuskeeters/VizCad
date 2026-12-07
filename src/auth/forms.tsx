@@ -61,8 +61,9 @@ const OrDivider = ({ children }: { children: ReactNode }) => (
   <div className="flex items-center gap-3 text-sm text-text-3 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{children}</div>
 )
 
-const startGoogle = async (callbackURL: string): Promise<AuthFailure | null> => {
-  const result = await postAuth('/sign-in/social', { provider: 'google', callbackURL, disableRedirect: true })
+/** Google returns to `next` (already a safe same-site path, `safeNext`), so an invitation survives the round trip (C-M9). */
+const startGoogle = async (next: string | undefined, fetcher: typeof fetch | undefined): Promise<AuthFailure | null> => {
+  const result = await postAuth('/sign-in/social', { provider: 'google', callbackURL: next ?? '/app', disableRedirect: true }, { fetcher })
   if (!result.ok) return result.failure
   const url = (result.data as { url?: unknown } | undefined)?.url
   if (typeof url !== 'string') return 'generic'
@@ -107,7 +108,7 @@ export const SignInForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 
   const google_ = () =>
     void run(async () => {
-      const failure = await startGoogle('/app')
+      const failure = await startGoogle(next, fetcher)
       if (failure) setFormError(signInMessage(failure))
     })
 
@@ -176,7 +177,7 @@ export const SignInForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 // ---------------------------------------------------------------- sign up
 
 export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() }: FormDeps & { google?: boolean }) => {
-  const { t, locale } = useI18n()
+  const { t, chosen } = useI18n()
   const { pending, run } = useSubmitGuard()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -205,7 +206,7 @@ export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
         '/sign-up/email',
         { name: name.trim(), email: normalizeEmail(email), password, callbackURL: VERIFIED_PATH },
         // The language the legal links were shown in: the acceptance rows record that version (docs/12 §8.3).
-        { headers: { [TURNSTILE_HEADER]: token, [SIGNUP_LOCALE_HEADER]: locale }, fetcher },
+        { headers: { [TURNSTILE_HEADER]: token, [SIGNUP_LOCALE_HEADER]: chosen }, fetcher },
       )
       if (result.ok) {
         rememberPendingEmail(normalizeEmail(email))
@@ -221,7 +222,7 @@ export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 
   const google_ = () =>
     void run(async () => {
-      const failure = await startGoogle('/app')
+      const failure = await startGoogle(next, fetcher)
       if (failure) setFormError(signUpMessage(failure))
     })
 
@@ -293,11 +294,11 @@ export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
       </Button>
       <p className="text-sm leading-normal text-text-3">
         {t('auth.signUp.termsAgreement')}{' '}
-        <TextLink href={paths.legal(locale, 'terms')} className="font-regular text-text-2">
+        <TextLink href={paths.legal(chosen, 'terms')} className="font-regular text-text-2">
           {t('auth.signUp.termsLink')}
         </TextLink>{' '}
         {t('auth.signUp.and')}{' '}
-        <TextLink href={paths.legal(locale, 'privacy')} className="font-regular text-text-2">
+        <TextLink href={paths.legal(chosen, 'privacy')} className="font-regular text-text-2">
           {t('auth.signUp.privacyLink')}
         </TextLink>
         {t('auth.signUp.termsSuffix')}

@@ -336,6 +336,7 @@ const en = {
       [`${purged} purged`, pending > 0 ? `${pending} waiting` : '', failed > 0 ? `${failed} failed` : '', dropped > 0 ? `${dropped} cleared unpurged` : ''].filter(Boolean).join(' · '),
   },
   picker: { close: 'Close' },
+  dialog: { close: 'Close' },
   toolbar: { heading: 'Heading', bold: 'Bold', link: 'Link', image: 'Image', code: 'Code' },
   blocked: {
     'locale-closed': 'This language is not open on the blog yet (D9).',
@@ -702,6 +703,7 @@ const tr: AdminText = {
       [`${purged} temizlendi`, pending > 0 ? `${pending} bekliyor` : '', failed > 0 ? `${failed} başarısız` : '', dropped > 0 ? `${dropped} temizlenmeden kaldırıldı` : ''].filter(Boolean).join(' · '),
   },
   picker: { close: 'Kapat' },
+  dialog: { close: 'Kapat' },
   toolbar: { heading: 'Başlık', bold: 'Kalın', link: 'Bağlantı', image: 'Görsel', code: 'Kod' },
   blocked: {
     'locale-closed': 'Bu dil blogda henüz açık değil (D9).',

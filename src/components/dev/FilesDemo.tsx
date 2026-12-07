@@ -88,6 +88,8 @@ export const FilesDemo = () => {
         <SelectionBar
           label={`${selected.size} dosya seçildi`}
           onClear={() => setSelected(new Set())}
+          clearLabel="Seçimi kaldır"
+          regionLabel="Seçili öğeler"
         >
           <SelectionBarAction icon={<Share2 />}>Paylaş</SelectionBarAction>
           <SelectionBarAction icon={<Download />}>İndir</SelectionBarAction>

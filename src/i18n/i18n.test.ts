@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LOCALES, LOCALE_NAMES } from './locales'
-import { en, tr, translations, type I18nKey } from './dict'
+import { dictionaries, en, servedLocale, tr, type I18nKey } from './dict'
 
 describe('i18n dict and locales', () => {
   it('defines 5 product locales with native names', () => {
@@ -20,9 +20,9 @@ describe('i18n dict and locales', () => {
 
   it('all locales provide entries falling back to English when needed', () => {
     for (const loc of LOCALES) {
-      const dict = translations[loc]
-      expect(dict).toBeDefined()
+      const dict = dictionaries[servedLocale(loc)]
       expect(dict['auth.signIn.title']).toBeDefined()
     }
+    expect(LOCALES.map(servedLocale)).toEqual(['en', 'tr', 'en', 'en', 'en'])
   })
 })

@@ -189,7 +189,7 @@ const PinTag = ({ comment, pins }: { comment: CommentView; pins: CommentPins }) 
       {hidden ? (
         <>
           <span className="text-text-3">· {t('comments.pin.hidden')}</span>
-          <Button variant="ghost" onClick={() => pins.onShow(anchor.path)} className="h-9 px-2 text-sm">
+          <Button variant="ghost" onClick={() => pins.onShow(anchor.path)} className="px-2 text-sm">
             {t('studio.show')}
           </Button>
         </>
@@ -223,13 +223,13 @@ const CommentItem = ({ comment, onReply, onDelete, reply = false, pins, active =
         {pins ? <PinTag comment={comment} pins={pins} /> : null}
         <div className="mt-1 flex gap-1">
           {onReply ? (
-            <Button variant="ghost" onClick={onReply} className="h-9 px-2 text-base">
+            <Button variant="ghost" onClick={onReply} className="px-2 text-base">
               <CornerDownRight aria-hidden className="size-4" />
               {t('comments.reply')}
             </Button>
           ) : null}
           {comment.canDelete ? (
-            <Button variant="ghost" onClick={onDelete} className="h-9 px-2 text-base text-danger">
+            <Button variant="ghost" onClick={onDelete} className="px-2 text-base text-danger">
               <Trash2 aria-hidden className="size-4" />
               {t('comments.delete')}
             </Button>

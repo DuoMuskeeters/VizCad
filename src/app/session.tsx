@@ -4,6 +4,7 @@ import { Button } from '#/components/ui/Button'
 import { InlineAlert } from '#/components/ui/Notice'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useI18n } from '#/i18n'
+import { postAuth, type AuthResult } from '#/auth/api'
 import { makeCall, readSessionUser, type Call, type SessionUser } from './api'
 
 export type SessionState =
@@ -12,7 +13,14 @@ export type SessionState =
   | { readonly status: 'error' }
   | { readonly status: 'ready'; readonly user: SessionUser }
 
-type SessionContext = { readonly state: SessionState; readonly call: Call; readonly reload: () => void; readonly expire: () => void }
+type SessionContext = {
+  readonly state: SessionState
+  readonly call: Call
+  readonly reload: () => void
+  readonly expire: () => void
+  /** Ends the session on the server; only `ok` means the cookie is gone. Use `useSignOut`, which handles failure. */
+  readonly endSession: () => Promise<AuthResult>
+}
 const Ctx = createContext<SessionContext | null>(null)
 
 export const useSession = (): SessionContext => {
@@ -69,7 +77,8 @@ export const SessionProvider = ({ fetcher: given, children }: { fetcher?: typeof
 
   const reload = useCallback(() => setAttempt((n) => n + 1), [])
   const expire = useCallback(() => setState({ status: 'anonymous' }), [])
-  const value = useMemo(() => ({ state, call, reload, expire }), [state, call, reload, expire])
+  const endSession = useCallback(() => postAuth('/sign-out', {}, { fetcher: fetcher ?? undefined }), [fetcher])
+  const value = useMemo(() => ({ state, call, reload, expire, endSession }), [state, call, reload, expire, endSession])
   return <Ctx value={value}>{children}</Ctx>
 }
 

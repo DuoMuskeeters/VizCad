@@ -15,9 +15,9 @@ export type DialogContentProps = {
   /** Rendered under the scrolling body; use <DialogFooter>. */
   footer?: ReactNode
   /** Shows a back arrow (multi-step flows such as share → add people). */
-  onBack?: () => void
-  backLabel?: string
-  closeLabel?: string
+  back?: { readonly label: string; readonly onClick: () => void }
+  /** The close button's accessible name, in the page's language (no default: C-M3). */
+  closeLabel: string
   className?: string
   children?: ReactNode
 }
@@ -30,9 +30,8 @@ export const DialogContent = ({
   title,
   description,
   footer,
-  onBack,
-  backLabel = 'Geri',
-  closeLabel = 'Kapat',
+  back,
+  closeLabel,
   className,
   children,
 }: DialogContentProps) => (
@@ -51,8 +50,8 @@ export const DialogContent = ({
         )}
       >
         <header className="flex items-start gap-2 px-4 pb-1 pt-4 app:px-6 app:pt-5">
-          {onBack ? (
-            <IconButton label={backLabel} tooltip={false} onClick={onBack} className="-ml-2">
+          {back ? (
+            <IconButton label={back.label} tooltip={false} onClick={back.onClick} className="-ml-2">
               <ArrowLeft aria-hidden className="size-4.5" />
             </IconButton>
           ) : null}

@@ -14,7 +14,7 @@ export type ThumbnailQueue<T = Blob> = {
   readonly supersede: (fileId: string) => void
 }
 
-export const createThumbnailQueue = <T = Blob>(store: (fileId: string, value: T) => Promise<boolean>, onStored: () => void): ThumbnailQueue<T> => {
+export const createThumbnailQueue = <T = Blob>(store: (fileId: string, value: T) => Promise<boolean>, onStored: (fileId: string) => void): ThumbnailQueue<T> => {
   const latest = new Map<string, number>()
   let ticket = 0
   let chain: Promise<void> = Promise.resolve()
@@ -31,7 +31,7 @@ export const createThumbnailQueue = <T = Blob>(store: (fileId: string, value: T)
           if (!current()) return
           const blob = await render()
           if (blob === null || !current()) return
-          if (await store(fileId, blob)) onStored()
+          if (await store(fileId, blob)) onStored(fileId)
         })
         .catch(() => undefined)
         .finally(() => {

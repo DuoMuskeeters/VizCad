@@ -245,7 +245,7 @@ export const ShareDialog = ({ file, workspaceId, onClose }: { file: ShareTarget;
   const { t } = useI18n()
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent title={t('share.title')} description={file.name} className="app:max-w-140">
+      <DialogContent title={t('share.title')} closeLabel={t('common.close')} description={file.name} className="app:max-w-140">
         <AccessPanel workspaceId={workspaceId} target={{ kind: 'file', fileId: file.id }} />
         <p className="text-sm text-text-3">{t('share.view3d.people', { text: viewLevelText(t, file.extension) })}</p>
         <hr className="border-line" />

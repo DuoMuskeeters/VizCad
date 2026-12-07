@@ -13,9 +13,9 @@ export type ChipsInputProps = {
   validate?: (item: string) => boolean
   /** Called with the text that was refused (invalid). Show your message in the surrounding <Field error>. */
   onReject?: (text: string) => void
-  placeholder?: string
+  placeholder: string
   /** Accessible name of each remove button. i18n-ready. */
-  removeLabel?: (item: string) => string
+  removeLabel: (item: string) => string
   className?: string
 }
 
@@ -27,8 +27,8 @@ export const ChipsInput = ({
   onValueChange,
   validate = isEmail,
   onReject,
-  placeholder = 'E-posta ekle',
-  removeLabel = (item) => `${item} kaldır`,
+  placeholder,
+  removeLabel,
   className,
 }: ChipsInputProps) => {
   const field = useFieldControl()
