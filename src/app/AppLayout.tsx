@@ -8,7 +8,7 @@ import { MenuItem } from '#/components/ui/Menu'
 import { InlineAlert } from '#/components/ui/Notice'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
-import { Tooltip } from '#/components/ui/Tooltip'
+import { useDisabledReason } from '#/components/ui/DisabledReason'
 import { WorkspaceSwitcher, type WorkspaceOption } from '#/components/ui/WorkspaceSwitcher'
 import { useI18n } from '#/i18n'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
@@ -19,17 +19,18 @@ import { RequireSession, SessionProvider, useUser } from './session'
 import { useSignOut } from './useSignOut'
 import { useWorkspace, useWorkspaceState, WorkspaceProvider } from './workspace'
 
-/** Sidebar entry the role may not open: visible, inert, with the reason (docs/03 §1: never hidden). */
-const DisabledNavItem = ({ icon, label, reason }: { icon: React.ReactNode; label: string; reason: string }) => (
-  <Tooltip content={reason} side="right">
+/** Sidebar entry the role may not open: visible, inert, with the reason shown on tap or focus (docs/03 §1: never hidden; C-M6). */
+export const DisabledNavItem = ({ icon, label, reason }: { icon: React.ReactNode; label: string; reason: string }) => {
+  const blocked = useDisabledReason(reason)
+  return blocked.wrap(
     <SidebarNavItem asChild icon={icon} className="cursor-not-allowed opacity-70 hover:bg-transparent hover:text-text-2">
-      <button type="button" aria-disabled="true" onClick={(e) => e.preventDefault()}>
+      <button type="button" {...blocked.props} onClick={blocked.guard()}>
         {label}
-        <span className="sr-only">{`. ${reason}`}</span>
       </button>
-    </SidebarNavItem>
-  </Tooltip>
-)
+    </SidebarNavItem>,
+    'right',
+  )
+}
 
 const Frame = () => {
   const { t } = useI18n()

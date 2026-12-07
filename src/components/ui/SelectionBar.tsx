@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { cx, fastTransition } from './cx'
+import { useDisabledReason } from './DisabledReason'
 
 export type SelectionBarProps = {
   /** "2 dosya seçildi" */
@@ -46,22 +47,32 @@ export const SelectionBar = ({
   </div>
 )
 
-export type SelectionBarActionProps = ComponentProps<'button'> & { icon: ReactNode }
+export type SelectionBarActionProps = Omit<ComponentProps<'button'>, 'disabled' | 'title'> & {
+  icon: ReactNode
+  /** Blocks the action and says why: focusable, `aria-disabled`, the reason shown on tap or focus (C-M6). */
+  disabledReason?: string
+}
 
 /** Icon-only below 900px (the label stays for screen readers), icon + text above. */
-export const SelectionBarAction = ({ icon, children, className, type = 'button', ...rest }: SelectionBarActionProps) => (
-  <button
-    type={type}
-    className={cx(
-      'inline-flex size-11 items-center justify-center gap-1.5 rounded-md text-base font-medium hover:bg-bg/10 app:h-9 app:w-auto app:px-3',
-      fastTransition,
-      className,
-    )}
-    {...rest}
-  >
-    <span aria-hidden className="grid [&>svg]:size-4.5">
-      {icon}
-    </span>
-    <span className="sr-only app:not-sr-only">{children}</span>
-  </button>
-)
+export const SelectionBarAction = ({ icon, children, className, type = 'button', disabledReason, onClick, ...rest }: SelectionBarActionProps) => {
+  const reason = useDisabledReason(disabledReason)
+  return reason.wrap(
+    <button
+      type={type}
+      className={cx(
+        'inline-flex size-11 items-center justify-center gap-1.5 rounded-md text-base font-medium hover:bg-bg/10 app:h-9 app:w-auto app:px-3',
+        reason.blocked && 'cursor-not-allowed opacity-55 hover:bg-transparent',
+        fastTransition,
+        className,
+      )}
+      {...rest}
+      {...reason.props}
+      onClick={reason.guard(onClick)}
+    >
+      <span aria-hidden className="grid [&>svg]:size-4.5">
+        {icon}
+      </span>
+      <span className="sr-only app:not-sr-only">{children}</span>
+    </button>,
+  )
+}
