@@ -61,8 +61,9 @@ const OrDivider = ({ children }: { children: ReactNode }) => (
   <div className="flex items-center gap-3 text-sm text-text-3 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{children}</div>
 )
 
-const startGoogle = async (callbackURL: string): Promise<AuthFailure | null> => {
-  const result = await postAuth('/sign-in/social', { provider: 'google', callbackURL, disableRedirect: true })
+/** Google returns to `next` (already a safe same-site path, `safeNext`), so an invitation survives the round trip (C-M9). */
+const startGoogle = async (next: string | undefined, fetcher: typeof fetch | undefined): Promise<AuthFailure | null> => {
+  const result = await postAuth('/sign-in/social', { provider: 'google', callbackURL: next ?? '/app', disableRedirect: true }, { fetcher })
   if (!result.ok) return result.failure
   const url = (result.data as { url?: unknown } | undefined)?.url
   if (typeof url !== 'string') return 'generic'
@@ -107,7 +108,7 @@ export const SignInForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 
   const google_ = () =>
     void run(async () => {
-      const failure = await startGoogle('/app')
+      const failure = await startGoogle(next, fetcher)
       if (failure) setFormError(signInMessage(failure))
     })
 
@@ -221,7 +222,7 @@ export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 
   const google_ = () =>
     void run(async () => {
-      const failure = await startGoogle('/app')
+      const failure = await startGoogle(next, fetcher)
       if (failure) setFormError(signUpMessage(failure))
     })
 

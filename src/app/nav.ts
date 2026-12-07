@@ -29,6 +29,15 @@ export const takeNext = (): string | undefined => {
   return value
 }
 
+/**
+ * Where a finished sign-in goes (C-M10): the page named in this URL first, then one stored by a sign-up (verified in
+ * another tab or device), then the app. The stored one is always cleared, so it never wins over a later explicit one.
+ */
+export const nextAfterSignIn = (next: string | undefined): string => {
+  const stored = takeNext()
+  return next ?? stored ?? '/app'
+}
+
 export const teamSuggestionDismissed = (): boolean => store()?.getItem(SUGGESTION_KEY) === '1'
 
 export const dismissTeamSuggestion = () => store()?.setItem(SUGGESTION_KEY, '1')

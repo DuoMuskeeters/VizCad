@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { failureKey } from './errors'
 import { problemFor } from './invite/InvitePage'
-import { safeNext } from './nav'
+import { nextAfterSignIn, rememberNext, safeNext } from './nav'
 import { assignableRoles, canManageMembers, canManageTarget, isDemotion } from './roles'
 import { validateCompanyName } from './validation'
 import { en, tr } from '#/i18n'
@@ -93,5 +93,19 @@ describe('company name', () => {
     expect(validateCompanyName('x'.repeat(81))).toBe('app.workspace.nameInvalid')
     expect(validateCompanyName('Demir\nMakina')).toBe('app.workspace.nameInvalid')
     expect(validateCompanyName('Demir Makina')).toBeNull()
+  })
+})
+
+describe('where sign-in returns to (C-M10)', () => {
+  it('the URL next beats a stored one, and the stored one is cleared either way', () => {
+    const memory = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => memory.set(k, v), removeItem: (k: string) => memory.delete(k) })
+    rememberNext('/invite/old')
+    expect(nextAfterSignIn('/app/files/f1')).toBe('/app/files/f1')
+    expect(nextAfterSignIn(undefined)).toBe('/app')
+    rememberNext('/invite/old')
+    expect(nextAfterSignIn(undefined)).toBe('/invite/old')
+    expect(nextAfterSignIn(undefined)).toBe('/app')
+    vi.unstubAllGlobals()
   })
 })

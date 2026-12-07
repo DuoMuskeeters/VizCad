@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { CircleCheck } from 'lucide-react'
-import { rememberNext, takeNext } from '#/app/nav'
+import { nextAfterSignIn, rememberNext } from '#/app/nav'
 import { Button } from '#/components/ui/Button'
 import { useI18n } from '#/i18n'
 import { readPendingEmail } from './api'
@@ -11,7 +11,7 @@ import { CheckEmail, ExpiredResetLink, ForgotPasswordForm, InvalidLinkNotice, Re
 export const SignInPage = ({ next }: { next?: string | undefined }) => {
   const navigate = useNavigate()
   // Return to the invitation (or other page) that sent the visitor here; a stored path covers a verification in another tab.
-  const done = () => void navigate({ href: takeNext() ?? next ?? '/app' })
+  const done = () => void navigate({ href: nextAfterSignIn(next) })
   return (
     <AuthLayout>
       <SignInForm next={next} onSuccess={done} />
