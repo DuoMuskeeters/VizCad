@@ -10,7 +10,7 @@ import type { MeasureState, ToolsApi } from '#/viewer/tools/types'
 import type { ViewerApi, ViewerControls } from '#/viewer/Viewer.client'
 import { StudioToolbar, ToolCard } from './Tools'
 import { formatLength } from './units'
-import { useTools } from './useTools'
+import { useTools, type StudioTools } from './useTools'
 
 /** A ToolsApi that records what the page asks of it. */
 const fakeTools = () => {
@@ -303,6 +303,55 @@ describe('screenshot (B8)', () => {
     await user.click(screen.getByRole('button', { name: 'Download PNG' }))
     expect(await screen.findByText('The screenshot could not be made.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download PNG' })).not.toHaveAttribute('aria-busy')
+  })
+})
+
+describe('a new scene (Reload view after a lost GPU context)', () => {
+  it('drops the old tools and the cut; screenshot, saved views and a saved camera use the new scene', async () => {
+    const before = fakeTools()
+    const after = fakeTools()
+    after.api.camera.get.mockReturnValue({ position: [1, 2, 3], target: [0, 0, 0], up: [0, 0, 1], fov: 35 } as unknown as ReturnType<typeof after.api.camera.get>)
+    let current: ToolsApi = before.api
+    let state: StudioTools | null = null
+    const Swap = ({ ready }: { ready: boolean }) => {
+      const api = useRef<ViewerApi | null>({ tools: async () => current } as unknown as ViewerApi)
+      state = useTools(api, 'f1:1', true, null, undefined, ready)
+      return (
+        <>
+          <StudioToolbar controls={{ ...controls, ready }} wide tools={state} />
+          <ToolCard tools={state} wide fileName="Pump.step" nameOf={() => ''} />
+        </>
+      )
+    }
+    const tree = (ready: boolean) => (
+      <I18nProvider initialLocale="en">
+        <UiProvider>
+          <Swap ready={ready} />
+        </UiProvider>
+      </I18nProvider>
+    )
+    const user = userEvent.setup()
+    const view = render(tree(true))
+    await user.click(within(toolbar()).getByRole('button', { name: 'Section' }))
+    expect(before.api.section.set).toHaveBeenLastCalledWith(expect.objectContaining({ axis: 'x' }))
+    // The context is lost: the viewer is no longer ready, the scene is disposed.
+    view.rerender(tree(false))
+    expect(screen.queryByRole('region', { name: 'Section' })).not.toBeInTheDocument()
+    expect(state!.section).toBeNull()
+    expect(state!.tools).toBeNull()
+    expect(await state!.snapshot()).toBeNull()
+    // Reload view: a new scene with new tools.
+    current = after.api
+    view.rerender(tree(true))
+    const shot = await act(() => state!.snapshot())
+    expect(shot).toEqual({ camera: expect.objectContaining({ position: [1, 2, 3] }) })
+    expect(before.api.camera.get).not.toHaveBeenCalled()
+    await act(() => state!.screenshot(state!.shot))
+    expect(after.api.screenshot).toHaveBeenCalled()
+    expect(before.api.screenshot).not.toHaveBeenCalled()
+    await act(() => state!.applyView({ id: 'v1', name: 'Top', camera: { position: [0, 0, 9], target: [0, 0, 0], up: [0, 1, 0], fov: 35 } }))
+    expect(after.api.camera.set).toHaveBeenCalled()
+    expect(before.api.camera.set).not.toHaveBeenCalled()
   })
 })
 

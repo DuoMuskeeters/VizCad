@@ -8,8 +8,11 @@ import type { ErrorCode, Stage, Stats } from './worker/protocol'
 /** Edges (EdgesGeometry, 30°) are off above this many triangles: building them would stall the page. */
 export const EDGES_TRIANGLE_LIMIT = 1_500_000
 
-/** `network` comes from the Worker too (its chunk or the WASM did not load), and from the model download. */
-export type ViewerError = ErrorCode | 'webgl'
+/**
+ * `network` comes from the Worker too (its chunk or the WASM did not load), and from the model download. `context_lost`:
+ * the GPU context went away and did not come back (V-F11); a new scene fixes it.
+ */
+export type ViewerError = ErrorCode | 'webgl' | 'context_lost'
 
 export type LoadStage = 'download' | Stage | 'build'
 
@@ -23,7 +26,12 @@ export type Phase =
   | { readonly status: 'idle'; readonly reason: IdleReason }
   | { readonly status: 'loading'; readonly stage: LoadStage; readonly ratio: number | null }
   | { readonly status: 'ready'; readonly stats: Stats }
-  | { readonly status: 'error'; readonly code: ViewerError }
+  | {
+    readonly status: 'error'
+    readonly code: ViewerError
+    /** `context_lost` over an open model: the model the scene still holds, shown again if the context comes back. */
+    readonly resume?: Stats
+  }
 
 /** Orbit is the only tool of 5a; section and measure join in 5d. */
 export type Tool = 'orbit'
@@ -35,14 +43,21 @@ export type ViewerState = {
   readonly edges: boolean
   /** Bumped on every start: effects key the load on it, so a retry reloads. */
   readonly attempt: number
+  /**
+   * The load reads the source (`rebuildUrl`) and converts it again in place of the stored GLB. Set by "Rebuild 3D copy",
+   * kept by a retry of a rebuild that failed, cleared once a model is on screen: later starts load the stored model.
+   */
+  readonly rebuild: boolean
 }
 
 export type ViewerAction =
-  | { readonly type: 'start' }
+  | { readonly type: 'start'; readonly rebuild?: boolean }
   | { readonly type: 'progress'; readonly stage: LoadStage; readonly ratio: number | null }
   | { readonly type: 'ready'; readonly stats: Stats }
   | { readonly type: 'fail'; readonly code: ViewerError }
   | { readonly type: 'cancel' }
+  /** The GPU context reported lost came back after all. */
+  | { readonly type: 'restored' }
   | { readonly type: 'setTool'; readonly tool: Tool }
   | { readonly type: 'toggleWireframe' }
   | { readonly type: 'toggleEdges' }
@@ -59,10 +74,14 @@ export const initialViewerState = (start: ViewerStart): ViewerState => {
   const phase: Phase = mode === 'auto' ? { status: 'loading', stage: 'download', ratio: null }
     : mode === 'phone' || mode === 'tap' ? { status: 'idle', reason: mode }
     : { status: 'error', code: mode.failed }
-  return { phase, tool: 'orbit', wireframe: false, edges: false, attempt: mode === 'auto' ? 1 : 0 }
+  return { phase, tool: 'orbit', wireframe: false, edges: false, attempt: mode === 'auto' ? 1 : 0, rebuild: false }
 }
 
 export const edgesAvailable = (state: ViewerState) => state.phase.status === 'ready' && state.phase.stats.triangles <= EDGES_TRIANGLE_LIMIT
+
+const loadAgain = (state: ViewerState): ViewerState => ({
+  ...state, phase: { status: 'loading', stage: 'download', ratio: null }, wireframe: false, edges: false, attempt: state.attempt + 1,
+})
 
 const clamp = (ratio: number | null) => (ratio === null || !Number.isFinite(ratio) ? null : Math.min(1, Math.max(0, ratio)))
 
@@ -70,16 +89,20 @@ export const viewerReducer = (state: ViewerState, action: ViewerAction): ViewerS
   switch (action.type) {
     case 'start':
       if (state.phase.status === 'loading' && state.attempt > 0) return state
-      return { ...state, phase: { status: 'loading', stage: 'download', ratio: null }, wireframe: false, edges: false, attempt: state.attempt + 1 }
+      return { ...loadAgain(state), rebuild: action.rebuild === true || state.rebuild }
     case 'progress':
       if (state.phase.status !== 'loading') return state
       return { ...state, phase: { status: 'loading', stage: action.stage, ratio: clamp(action.ratio) } }
     case 'ready':
       if (state.phase.status !== 'loading') return state
-      return { ...state, phase: { status: 'ready', stats: action.stats } }
+      return { ...state, phase: { status: 'ready', stats: action.stats }, rebuild: false }
     case 'fail':
-      if (state.phase.status !== 'loading' && action.code !== 'webgl') return state
-      return { ...state, phase: { status: 'error', code: action.code } }
+      // A lost GPU context matters over a load or an open model; a wait or a stored error stays (only the scene is new).
+      if (action.code === 'context_lost' ? state.phase.status !== 'loading' && state.phase.status !== 'ready' : state.phase.status !== 'loading' && action.code !== 'webgl') return state
+      return { ...state, phase: { status: 'error', code: action.code, ...(state.phase.status === 'ready' && action.code === 'context_lost' ? { resume: state.phase.stats } : {}) } }
+    case 'restored':
+      if (state.phase.status !== 'error' || state.phase.code !== 'context_lost') return state
+      return state.phase.resume !== undefined ? { ...state, phase: { status: 'ready', stats: state.phase.resume } } : loadAgain(state)
     case 'cancel':
       if (state.phase.status !== 'loading') return state
       return { ...state, phase: { status: 'idle', reason: 'canceled' } }
@@ -111,11 +134,14 @@ export const errorTextKey = (code: ViewerError): I18nKey => {
       return 'viewer.error.network'
     case 'webgl':
       return 'viewer.error.webgl'
+    case 'context_lost':
+      return 'viewer.error.contextLost'
   }
 }
 
-/** A new version can fix the file itself; a retry can fix the connection. */
-export const errorActions = (code: ViewerError): { readonly retry: boolean; readonly newVersion: boolean } => ({
+/** A new version can fix the file itself; a retry can fix the connection; a new scene a lost GPU context. */
+export const errorActions = (code: ViewerError): { readonly retry: boolean; readonly newVersion: boolean; readonly reload: boolean } => ({
   retry: code === 'network' || code === 'timeout' || code === 'out_of_memory',
   newVersion: code === 'corrupt' || code === 'unsupported' || code === 'empty',
+  reload: code === 'context_lost',
 })

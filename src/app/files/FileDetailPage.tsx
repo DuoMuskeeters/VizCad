@@ -16,9 +16,10 @@ import { useToast } from '#/components/ui/Toast'
 import { fileTypeOfExtension } from '#/shared/fileTypes'
 import { sourceTooLarge } from '#/shared/fileViews'
 import { useI18n } from '#/i18n'
-import { canMakeThumbnail, deferOpen, isPhone, readDeviceHints } from '#/viewer/device'
+import { canMakeThumbnail, deferOpen, limitsConversion, readDeviceHints } from '#/viewer/device'
 import type { StudioView } from '#/viewer/scene/studio'
 import type { ViewerStart } from '#/viewer/state'
+import { deviceFailureOf, forgetDeviceFailure, rememberDeviceFailure } from './deviceFailures'
 import type { FileSearch } from './fileSearch'
 import { chainOf, findNode, isUnder, levelOf, namePaths, outlineShape, type OutlineNode } from '#/viewer/tree/outline'
 import type { PinMark } from '#/viewer/tools/types'
@@ -217,7 +218,8 @@ export const FileDetailPage = () => {
   const [sharing, setSharing] = useState(search.share === true)
   const [tab, setTab] = useState('details')
   const [versionKey, setVersionKey] = useState(0)
-  const phone = useMemo(() => isPhone(readDeviceHints()), [])
+  // Phones and tablets without deviceMemory (V-F8): STEP/IGES wait for a tap, no derivative or heavy thumbnail here.
+  const limited = useMemo(() => limitsConversion(readDeviceHints()), [])
 
   // The studio: the open model's outline and what this screen does with it (B2: my hide/show is never saved), in one
   // reducer.
@@ -344,7 +346,7 @@ export const FileDetailPage = () => {
     setActiveComment(null)
     setTab('comments')
     setPanelOpen(true)
-  })
+  }, modelReady)
   // A saved view applied with another isolation (docs/11 §3.1): the viewer fits the camera to the new isolation in its own
   // effect, which runs before this one (a child's effects run first); the view's camera is set after it, not undone by it.
   // Only a change of the isolation sets it off (any other render in between leaves it waiting).
@@ -439,7 +441,12 @@ export const FileDetailPage = () => {
       api,
       onOutline: (next: OutlineNode | null) => dispatch({ type: 'outline', outline: next }),
       onPick: (path: string | null) => dispatch({ type: 'select', path }),
-      onReady: (ready: boolean) => dispatch({ type: 'ready', ready }),
+      onReady: (ready: boolean) => {
+        // A model on screen (a retry after a device failure got through): the next open starts by itself again.
+        const file = shown.current.file
+        if (ready && file !== null) forgetDeviceFailure(file.id, file.currentVersion.number)
+        dispatch({ type: 'ready', ready })
+      },
     }),
     [view],
   )
@@ -582,15 +589,18 @@ export const FileDetailPage = () => {
   const derivative = model.derivative
   const converts = format !== null && isConvertFormat(format)
   // Edit + download on a desktop, reading the source: the viewer converts it and the GLB is stored (lazy path, §2.5).
-  const storesDerivative = converts && model.kind === 'source' && can.edit && can.download && !phone
+  const storesDerivative = converts && model.kind === 'source' && can.edit && can.download && !limited
   // The same person with a stored GLB that does not load may rebuild it from the source.
-  const rebuilds = converts && model.kind === 'derivative' && can.edit && can.download && !phone
+  const rebuilds = converts && model.kind === 'derivative' && can.edit && can.download && !limited
   // A stored too_large counts only while the source is over the limit (`sourceTooLarge`); a conversion that fails on
   // its own (a 3MF past its inflate budget is `too_complex`) is a `failed` record and is never converted again unasked.
+  // This device could not convert it earlier in this session: not started again by itself (V-F9), Try again offered.
+  const deviceFailed = deviceFailureOf(loaded.id, loaded.currentVersion.number)
   const start: ViewerStart = !converts || model.kind !== 'source' ? 'auto'
     : sourceTooLarge(loaded) ? { failed: 'too_large' }
     : derivative?.state === 'failed' ? { failed: storedCode(derivative.code) }
-    : format !== null && deferOpen(format, phone) ? 'phone'
+    : deviceFailed !== null ? { failed: deviceFailed }
+    : format !== null && deferOpen(format, limited) ? 'phone'
     : 'auto'
 
   const preparing = preparingModel
@@ -877,8 +887,9 @@ export const FileDetailPage = () => {
           retryAlways={storesDerivative && derivative?.state === 'failed'}
           onDerivative={storesDerivative || rebuilds ? (glb, stats) => saveDerivative(loaded.id, loaded.currentVersion.number, loaded.extension, glb, stats) : undefined}
           onConvertFailed={storesDerivative || rebuilds ? (code) => recordFailure(loaded.id, loaded.currentVersion.number, code) : undefined}
+          onDeviceFailed={(code) => rememberDeviceFailure(loaded.id, loaded.currentVersion.number, code)}
           rebuildUrl={rebuilds ? contentUrl(loaded.id) : undefined}
-          onThumbnail={!loaded.thumbnailAvailable && can.edit && format !== null && canMakeThumbnail(format, loaded.size, phone, model.maxConvertBytes) ? (blob) => saveThumbnail(loaded.id, loaded.currentVersion.number, blob) : undefined}
+          onThumbnail={!loaded.thumbnailAvailable && can.edit && format !== null && canMakeThumbnail(format, loaded.size, limited, model.maxConvertBytes) ? (blob) => saveThumbnail(loaded.id, loaded.currentVersion.number, blob) : undefined}
           onUploadVersion={can.edit && uploads.allowed ? () => uploads.pick(loaded.id) : undefined}
           downloadAction={
             <Button onClick={() => startDownload(loaded.id)}>

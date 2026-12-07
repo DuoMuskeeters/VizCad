@@ -14,7 +14,7 @@ import { TabNav, TabNavLink } from '#/components/ui/Tabs'
 import { useToast } from '#/components/ui/Toast'
 import { supportedTypesText } from '#/shared/fileTypes'
 import { useI18n, type I18nKey } from '#/i18n'
-import { isPhone, readDeviceHints } from '#/viewer/device'
+import { limitsConversion, readDeviceHints } from '#/viewer/device'
 import { failureKey } from '../errors'
 import { useSession } from '../session'
 import { useWorkspace } from '../workspace'
@@ -78,7 +78,8 @@ export const FilesPage = ({ project }: { project?: { readonly id: string } }) =>
   const [sharing, setSharing] = useState<AnyFileView | null>(null)
   const [moving, setMoving] = useState<readonly AnyFileView[]>([])
   const uploads = useUploads()
-  const phone = useMemo(() => isPhone(readDeviceHints()), [])
+  // The note follows the conversion rule (an iPad prepares nothing either), not the phone layout.
+  const phone = useMemo(() => limitsConversion(readDeviceHints()), [])
 
   useEffect(() => {
     const id = setTimeout(() => setDebounced(text), 300)

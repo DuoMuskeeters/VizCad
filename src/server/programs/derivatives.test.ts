@@ -305,6 +305,19 @@ describe('failDerivative', () => {
     })),
   )
 
+  it.effect('timeout and out_of_memory are the device, not the file: checked, never stored (V-F9)', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      for (const code of ['timeout', 'out_of_memory'] as const) {
+        assert.deepStrictEqual(yield* failDerivative(caller('bob'), { fileId: 'f1', version: 1, code }), { state: 'none' })
+        const file = yield* fileRow()
+        assert.deepStrictEqual([file?.derivativeState, file?.derivativeMeta], [null, null])
+      }
+      assert.strictEqual((yield* failure(failDerivative(caller('cat'), { fileId: 'f1', version: 1, code: 'timeout' })))._tag, 'PermissionDenied')
+      assert.strictEqual((yield* failure(failDerivative(caller('bob'), { fileId: 'f1', version: 2, code: 'timeout' })))._tag, 'VersionChanged')
+    })),
+  )
+
   it.effect('STL has no derivative to fail', () =>
     run(Effect.gen(function* () {
       yield* world

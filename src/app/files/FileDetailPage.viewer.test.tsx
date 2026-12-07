@@ -119,15 +119,36 @@ describe('file page viewer', () => {
     await waitFor(() => expect(calls.map((c) => c.url)).toEqual(['/api/files/f1/derivative/start', 'https://r2.test/put', '/api/files/f1/derivative/complete']))
     expect(calls[0]?.body).toEqual({ version: 3, size: 24 })
     expect(calls[2]?.body).toEqual({ sessionId: 's1', etag: '"e1"', stats: { converter: 'occt-import-js 0.0.23', triangles: 10, nodes: 2, parts: 1, bbox: { min: [0, 0, 0], max: [1, 1, 1] } } })
-    await act(async () => last().onConvertFailed!('timeout'))
-    await waitFor(() => expect(calls.at(-1)).toEqual({ url: '/api/files/f1/derivative/failed', body: { version: 3, code: 'timeout' } }))
+    await act(async () => last().onConvertFailed!('corrupt'))
+    await waitFor(() => expect(calls.at(-1)).toEqual({ url: '/api/files/f1/derivative/failed', body: { version: 3, code: 'corrupt' } }))
+  })
+
+  it('a device failure (out of memory, timeout) is remembered for this session: the next open shows it with a retry, nothing is stored', async () => {
+    renderApp(<UploadProvider><FileDetailPage /></UploadProvider>, 'admin', (op) => (op === 'getFile' ? answer(fileWith({ edit: true, download: true })) : undefined))
+    await screen.findByRole('region', { name: '3D view' })
+    expect(last().start).toBe('auto')
+    await act(async () => last().onDeviceFailed!('out_of_memory'))
+    cleanup()
+    seen.props = []
+    renderApp(<UploadProvider><FileDetailPage /></UploadProvider>, 'admin', (op) => (op === 'getFile' ? answer(fileWith({ edit: true, download: true })) : undefined))
+    await screen.findByRole('region', { name: '3D view' })
+    // Not converted again by itself (it would run out of memory again); the error says so and offers Try again.
+    expect(last().start).toEqual({ failed: 'out_of_memory' })
+    expect(posts.filter((url) => url.includes('/derivative'))).toEqual([])
+    // A retry that opens the model forgets it: the next open starts by itself again.
+    await act(async () => last().studio!.onReady?.(true))
+    cleanup()
+    seen.props = []
+    renderApp(<UploadProvider><FileDetailPage /></UploadProvider>, 'admin', (op) => (op === 'getFile' ? answer(fileWith({ edit: true, download: true })) : undefined))
+    await screen.findByRole('region', { name: '3D view' })
+    expect(last().start).toBe('auto')
   })
 
   it('a failed or too large derivative opens in its error state; only an edit user is offered the retry', async () => {
-    const failed = { kind: 'source', bytes: 12_400_000, derivative: { state: 'failed', code: 'out_of_memory', parts: null }, maxConvertBytes: 52_428_800 }
+    const failed = { kind: 'source', bytes: 12_400_000, derivative: { state: 'failed', code: 'corrupt', parts: null }, maxConvertBytes: 52_428_800 }
     renderApp(<UploadProvider><FileDetailPage /></UploadProvider>, 'admin', (op) => (op === 'getFile' ? answer(fileWith({ edit: true, download: true }, { model: failed })) : undefined))
     await screen.findByRole('region', { name: '3D view' })
-    expect(last()).toMatchObject({ start: { failed: 'out_of_memory' }, retryAlways: true })
+    expect(last()).toMatchObject({ start: { failed: 'corrupt' }, retryAlways: true })
     expect(last().onDerivative).toBeTypeOf('function')
     cleanup()
     seen.props = []

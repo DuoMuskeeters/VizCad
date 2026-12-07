@@ -104,3 +104,17 @@ describe('selection', () => {
     expect(calls.some((c) => c.operation === 'trashFile')).toBe(false)
   })
 })
+
+describe('grid on a device that limits conversion', () => {
+  it('an iPad (touch, no deviceMemory, wide screen) says a STEP without a 3D copy is prepared on a computer', async () => {
+    vi.stubGlobal('navigator', Object.create(navigator, { maxTouchPoints: { value: 5 }, platform: { value: 'MacIntel' } }))
+    localStorage.setItem('vizcad_files_view', 'grid')
+    try {
+      renderApp(<UploadProvider><FilesPage /></UploadProvider>, 'admin')
+      expect((await screen.findAllByText('Prepared when opened on a computer')).length).toBeGreaterThan(0)
+    } finally {
+      localStorage.removeItem('vizcad_files_view')
+      vi.unstubAllGlobals()
+    }
+  })
+})

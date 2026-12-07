@@ -31,6 +31,11 @@ export const useTools = (
   scope: string | null = null,
   /** A pin was placed on the model (tool `pin`). */
   onPin?: (pin: { readonly path: string; readonly point: Vec3 }) => void,
+  /**
+   * The viewer has a model on screen. Going false (a lost GPU context, a retry) means the scene may be replaced
+   * ("Reload view" builds a new one for the same model): the tools of the old scene are dropped, never used again.
+   */
+  ready = true,
 ) => {
   const pinSink = useRef(onPin)
   pinSink.current = onPin
@@ -54,11 +59,21 @@ export const useTools = (
     setSection(null)
     setMeasure(NO_MEASURES)
   }
-  const tools = live !== null && live.key === modelKey ? live.tools : null
+  const [wasReady, setWasReady] = useState(ready)
+  if (wasReady !== ready) {
+    setWasReady(ready)
+    if (!ready) {
+      setLive(null)
+      setTool(null)
+      setSection(null)
+      setMeasure(NO_MEASURES)
+    }
+  }
+  const tools = ready && live !== null && live.key === modelKey ? live.tools : null
 
   const load = useCallback((): Promise<ToolsApi | null> => {
     const wanted = modelKey
-    const loading = api.current?.tools()
+    const loading = ready ? api.current?.tools() : undefined
     if (loading === undefined) return Promise.resolve(null)
     setFailed(false)
     return loading.then(
@@ -71,7 +86,7 @@ export const useTools = (
         return null
       },
     )
-  }, [api, modelKey])
+  }, [api, modelKey, ready])
 
   const open = useCallback(
     (name: ToolName | null) => {
@@ -155,6 +170,7 @@ export const useTools = (
     screenshot: (options: ScreenshotOptions): Promise<Blob | null> => (tools !== null ? Promise.resolve(tools) : load()).then((ready) => ready?.screenshot(options) ?? null),
     /** The camera and the cut as they are now, for a saved view (docs/11 §3.1); null before the tools have loaded. */
     snapshot: async (): Promise<Pick<SceneView, 'camera' | 'section'> | null> => {
+      if (!ready) return null
       const live = tools ?? (await api.current?.tools()) ?? null
       if (live === null) return null
       const range = section === null ? null : live.section.range(section.axis)
@@ -162,6 +178,7 @@ export const useTools = (
     },
     /** A saved view: its camera, and its cut (or none). The hidden parts are the page's (B2: this screen only). */
     applyView: async (view: SceneView) => {
+      if (!ready) return
       const live = tools ?? (await api.current?.tools()) ?? null
       if (live === null) return
       if (tools === null) setLive({ key: modelKey, tools: live })

@@ -12,7 +12,7 @@ import { useI18n, type I18nKey } from '#/i18n'
 import { useSession } from '../session'
 import { useWorkspace } from '../workspace'
 import { formatBytes, tileText } from './format'
-import { canMakeThumbnail, isPhone, readDeviceHints } from '#/viewer/device'
+import { canMakeThumbnail, limitsConversion, readDeviceHints } from '#/viewer/device'
 import { converterOf, formatOfExtension, isConvertFormat, type Stats } from '#/viewer/worker/protocol'
 import { reportDerivativeFailure, uploadDerivative } from './derivative'
 import { uploadThumbnail } from './thumbnail'
@@ -314,7 +314,7 @@ export const UploadProvider = ({ children, put = defaultPut }: { children: React
   const queueAfterUpload = useCallback((uploaded: UploadedFile, file: File) => {
     const { fileId, versionNumber: version, maxConvertBytes } = uploaded
     const format = formatOfExtension(extensionOf(file.name))
-    const phone = isPhone(readDeviceHints())
+    const phone = limitsConversion(readDeviceHints())
     if (format === null) return jobs.supersede(fileId)
     if (isConvertFormat(format)) {
       if (phone) return jobs.supersede(fileId)

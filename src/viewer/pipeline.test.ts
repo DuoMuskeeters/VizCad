@@ -87,6 +87,18 @@ describe('parse pipeline', () => {
     expect(worker.terminated).toBe(1)
   })
 
+  it('a postMessage that throws settles at once: timer cleared, Worker terminated (V-F10)', async () => {
+    vi.useFakeTimers()
+    const worker = new FakeWorker()
+    worker.postMessage = () => {
+      throw new DOMException('detached', 'DataCloneError')
+    }
+    const job = parseInWorker({ format: 'stl', name: 'a.stl', bytes: new ArrayBuffer(1), thumbnail: false, spawn: () => worker })
+    expect(await job.result).toEqual({ ok: false, code: 'network' })
+    expect(worker.terminated).toBe(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('cancel terminates once and ignores later answers', async () => {
     const worker = new FakeWorker()
     const job = thumbnailInWorker({ format: 'obj', name: 'a.obj', bytes: new ArrayBuffer(1), spawn: () => worker })
@@ -124,6 +136,46 @@ describe('download', () => {
     expect(result.ok && result.bytes.byteLength).toBe(8)
     expect(ratios).toEqual([0, 3 / 8, 1])
     expect(fetcher).toHaveBeenCalledWith('/api/files/f/content?v=current', expect.objectContaining({ credentials: 'same-origin' }))
+  })
+
+  it('with a known length, copies each chunk into one buffer as it arrives and keeps no chunk (V-F7)', async () => {
+    // A reader that frees each chunk once the next one is asked for: a download that kept the chunks to join them later
+    // would read freed (detached, empty) memory. Only one copy of the model may exist at a time.
+    const sizes = [3, 5, 2]
+    let previous: Uint8Array | null = null
+    let index = 0
+    const reader = {
+      read: async (): Promise<ReadableStreamReadResult<Uint8Array>> => {
+        if (previous !== null) structuredClone(previous.buffer, { transfer: [previous.buffer] })
+        const size = sizes[index]
+        if (size === undefined) return { done: true, value: undefined }
+        previous = new Uint8Array(size).fill(index + 1)
+        index++
+        return { done: false, value: previous }
+      },
+    }
+    const response = { ok: true, body: { getReader: () => reader }, headers: new Headers({ 'content-length': '10', 'content-type': 'model/step' }) }
+    const result = await download('/x', new AbortController().signal, () => {}, (async () => response) as unknown as typeof fetch)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect([...new Uint8Array(result.bytes)]).toEqual([1, 1, 1, 2, 2, 2, 2, 2, 3, 3])
+  })
+
+  it('falls back to joining when more bytes arrive than declared, and trims when fewer do: every byte in order', async () => {
+    // Each chunk counts on from the one before, so a lost, doubled or reordered byte shows.
+    let next = 1
+    const counting = (...sizes: number[]) =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          sizes.forEach((n) => controller.enqueue(Uint8Array.from({ length: n }, () => next++)))
+          controller.close()
+        },
+      })
+    const more = await download('/x', new AbortController().signal, () => {}, (async () => new Response(counting(3, 5), { headers: { 'content-length': '4' } })) as unknown as typeof fetch)
+    expect(more.ok && [...new Uint8Array(more.bytes)]).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    next = 1
+    const fewer = await download('/x', new AbortController().signal, () => {}, (async () => new Response(counting(2, 1), { headers: { 'content-length': '6' } })) as unknown as typeof fetch)
+    expect(fewer.ok && [...new Uint8Array(fewer.bytes)]).toEqual([1, 2, 3])
   })
 
   it('has no ratio without a length, and fails on an error status or a network error', async () => {
