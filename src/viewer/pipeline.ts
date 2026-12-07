@@ -130,6 +130,16 @@ export const deriveInWorker = (input: JobInput): Job<DeriveOutcome> =>
     (code) => ({ ok: false, code }),
   )
 
+const join = (chunks: readonly Uint8Array[], length: number) => {
+  const bytes = new Uint8Array(length)
+  let at = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, at)
+    at += chunk.byteLength
+  }
+  return bytes
+}
+
 export type DownloadOutcome = { readonly ok: true; readonly bytes: ArrayBuffer; readonly contentType: string } | { readonly ok: false; readonly canceled: boolean }
 
 /** GET with progress (Content-Length when the server sends one). Same-origin cookies; the endpoint decides permission. */
@@ -141,21 +151,25 @@ export const download = async (url: string, signal: AbortSignal, onProgress: (ra
     const known = Number.isFinite(total) && total > 0
     onProgress(known ? 0 : null)
     const reader = response.body.getReader()
+    // A known length is written into one buffer as it arrives; collecting chunks and joining them would hold the model
+    // twice at peak (a 50 MB STEP is 100 MB of main-thread heap before the transfer). More bytes than declared, or no
+    // length, fall back to the chunk list.
+    let sized: Uint8Array | null = known ? new Uint8Array(total) : null
     const chunks: Uint8Array[] = []
     let received = 0
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
-      chunks.push(value)
+      if (sized !== null && received + value.byteLength <= sized.byteLength) sized.set(value, received)
+      else {
+        if (sized !== null) chunks.push(sized.subarray(0, received))
+        sized = null
+        chunks.push(value)
+      }
       received += value.byteLength
       onProgress(known ? Math.min(1, received / total) : null)
     }
-    const bytes = new Uint8Array(received)
-    let at = 0
-    for (const chunk of chunks) {
-      bytes.set(chunk, at)
-      at += chunk.byteLength
-    }
+    const bytes = sized !== null ? (received === sized.byteLength ? sized : sized.slice(0, received)) : join(chunks, received)
     return { ok: true, bytes: bytes.buffer, contentType: (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '' }
   } catch {
     return { ok: false, canceled: signal.aborted }

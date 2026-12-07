@@ -126,6 +126,36 @@ describe('download', () => {
     expect(fetcher).toHaveBeenCalledWith('/api/files/f/content?v=current', expect.objectContaining({ credentials: 'same-origin' }))
   })
 
+  it('with a known length, copies each chunk into one buffer as it arrives and keeps no chunk (V-F7)', async () => {
+    // A reader that frees each chunk once the next one is asked for: a download that kept the chunks to join them later
+    // would read freed (detached, empty) memory. Only one copy of the model may exist at a time.
+    const sizes = [3, 5, 2]
+    let previous: Uint8Array | null = null
+    let index = 0
+    const reader = {
+      read: async (): Promise<ReadableStreamReadResult<Uint8Array>> => {
+        if (previous !== null) structuredClone(previous.buffer, { transfer: [previous.buffer] })
+        const size = sizes[index]
+        if (size === undefined) return { done: true, value: undefined }
+        previous = new Uint8Array(size).fill(index + 1)
+        index++
+        return { done: false, value: previous }
+      },
+    }
+    const response = { ok: true, body: { getReader: () => reader }, headers: new Headers({ 'content-length': '10', 'content-type': 'model/step' }) }
+    const result = await download('/x', new AbortController().signal, () => {}, (async () => response) as unknown as typeof fetch)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect([...new Uint8Array(result.bytes)]).toEqual([1, 1, 1, 2, 2, 2, 2, 2, 3, 3])
+  })
+
+  it('falls back to joining when more bytes arrive than declared, and trims when fewer do', async () => {
+    const more = await download('/x', new AbortController().signal, () => {}, (async () => new Response(streamOf(3, 5), { headers: { 'content-length': '4' } })) as unknown as typeof fetch)
+    expect(more.ok && more.bytes.byteLength).toBe(8)
+    const fewer = await download('/x', new AbortController().signal, () => {}, (async () => new Response(streamOf(3), { headers: { 'content-length': '6' } })) as unknown as typeof fetch)
+    expect(fewer.ok && fewer.bytes.byteLength).toBe(3)
+  })
+
   it('has no ratio without a length, and fails on an error status or a network error', async () => {
     const ratios: Array<number | null> = []
     const ok = await download('/x', new AbortController().signal, (r) => ratios.push(r), (async () => new Response(streamOf(2))) as unknown as typeof fetch)
