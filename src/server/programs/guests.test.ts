@@ -298,13 +298,23 @@ describe('acceptGuestInvitation on top of an existing grant', () => {
       assert.deepStrictEqual((yield* rows('fileAccess')).map((g) => [g.userId, g.level, g.expiresAt?.getTime(), g.grantedByUserId]), [['eve', 'download', (T0 + 30 * DAY) * 1000, 'ada']])
     })))
 
-  it.effect('a longer invitation extends a project grant without lowering its level', () =>
+  it.effect('a weaker but longer invitation leaves a project grant as it is (no mixed grant)', () =>
     run(Effect.gen(function* () {
       yield* acme
       yield* inviteEve('ada', { projectId: 'p1' }, 'download', T0 + 3 * DAY)
       yield* acceptGuestInvitation(caller('eve'), { token: yield* lastToken })
       yield* inviteEve('ada', { projectId: 'p1' }, 'view', T0 + 20 * DAY)
       yield* acceptGuestInvitation(caller('eve'), { token: yield* lastToken })
-      assert.deepStrictEqual((yield* rows('projectAccess')).map((g) => [g.level, g.expiresAt?.getTime()]), [['download', (T0 + 20 * DAY) * 1000]])
+      assert.deepStrictEqual((yield* rows('projectAccess')).map((g) => [g.level, g.expiresAt?.getTime()]), [['download', (T0 + 3 * DAY) * 1000]])
+    })))
+
+  it.effect('an invitation at least as strong on level and expiry replaces the grant whole, granter included', () =>
+    run(Effect.gen(function* () {
+      yield* acme
+      yield* inviteEve('ada', { projectId: 'p1' }, 'view', T0 + 3 * DAY)
+      yield* acceptGuestInvitation(caller('eve'), { token: yield* lastToken })
+      yield* inviteGuest(caller('bob'), { workspaceId: 'acme', target: { projectId: 'p1' }, email: 'eve@example.com', level: 'download', accessExpiresAt: T0 + 20 * DAY, locale: 'en' })
+      yield* acceptGuestInvitation(caller('eve'), { token: yield* lastToken })
+      assert.deepStrictEqual((yield* rows('projectAccess')).map((g) => [g.level, g.expiresAt?.getTime(), g.grantedByUserId]), [['download', (T0 + 20 * DAY) * 1000, 'bob']])
     })))
 })

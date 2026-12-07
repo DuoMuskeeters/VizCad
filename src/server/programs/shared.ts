@@ -361,10 +361,11 @@ const levelRank = (level: SQL) =>
 
 /**
  * The `ON CONFLICT DO UPDATE` set for a guest grant that arrives on top of an existing row (an accepted invitation): the
- * result is never weaker than the live grant already there (review 2026-12-07 S-F7). Level: the higher of the two. Expiry:
- * the later of the two (a guest grant always has one). An existing grant that is already expired, or has no expiry (worth
- * nothing to a guest), counts as absent, so it can never come back with its old level. The granter of the stronger level
- * stays on the row. An explicit grant from the share dialog is a replacement, not a merge, and does not use this.
+ * result is never weaker than the live grant already there, and never a mix of two grants (review 2026-12-07 S-F7).
+ * The invitation replaces the row whole (level, expiry, granter) only when the row is no longer live (expired, or no
+ * expiry, worth nothing to a guest) or the invitation is at least as strong on both level and expiry; otherwise the row
+ * stays as it is. Mixing the higher level of one with the later expiry of the other would create access nobody granted.
+ * An explicit grant from the share dialog is a replacement, not a merge, and does not use this.
  */
 export const mergeGuestGrant = (
   table: typeof schema.fileAccess | typeof schema.projectAccess,
@@ -372,11 +373,12 @@ export const mergeGuestGrant = (
   now: number,
 ) => {
   const live = sql`(${table.expiresAt} IS NOT NULL AND ${table.expiresAt} > ${now})`
-  const keepsLevel = sql`(${live} AND ${levelRank(sql`${table.level}`)} >= ${levelRank(sql`${incoming.level}`)})`
+  const dominates = sql`(${levelRank(sql`${incoming.level}`)} >= ${levelRank(sql`${table.level}`)} AND ${toSeconds(incoming.expiresAt)} >= ${table.expiresAt})`
+  const keeps = sql`(${live} AND NOT ${dominates})`
   return {
-    level: sql`CASE WHEN ${keepsLevel} THEN ${table.level} ELSE ${incoming.level} END`,
-    expiresAt: sql`CASE WHEN ${live} AND ${table.expiresAt} > ${toSeconds(incoming.expiresAt)} THEN ${table.expiresAt} ELSE ${toSeconds(incoming.expiresAt)} END`,
-    grantedByUserId: sql`CASE WHEN ${keepsLevel} THEN ${table.grantedByUserId} ELSE ${incoming.grantedByUserId} END`,
-    updatedAt: incoming.at,
+    level: sql`CASE WHEN ${keeps} THEN ${table.level} ELSE ${incoming.level} END`,
+    expiresAt: sql`CASE WHEN ${keeps} THEN ${table.expiresAt} ELSE ${toSeconds(incoming.expiresAt)} END`,
+    grantedByUserId: sql`CASE WHEN ${keeps} THEN ${table.grantedByUserId} ELSE ${incoming.grantedByUserId} END`,
+    updatedAt: sql`CASE WHEN ${keeps} THEN ${table.updatedAt} ELSE ${toSeconds(incoming.at)} END`,
   }
 }

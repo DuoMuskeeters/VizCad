@@ -9,8 +9,9 @@ import { programLayer, seedFile, seedMember, seedProject, seedUser, seedWorkspac
 import { mergeGuestGrant } from './shared'
 
 /**
- * Review 2026-12-07 S-F7: the guest grant merge is monotonic. For every level pair and every state of the existing row,
- * the result is never weaker than a live existing grant, and an expired one never comes back with its old level.
+ * Review 2026-12-07 S-F7: the guest grant merge never lowers a live grant and never mixes two grants. For every level
+ * pair and every state of the existing row, the result is exactly one of the two grants: the invitation when the row is
+ * not live or the invitation is at least as strong on level and expiry, the existing row otherwise.
  */
 const DAY = 86400
 const at = (seconds: number) => new Date(seconds * 1000)
@@ -69,10 +70,9 @@ describe('mergeGuestGrant', () => {
               const row = yield* mergeInto(target, { level: held, expiresAt: state.expiresAt }, incoming)
               const label = `${target} held ${held} (${state.name}) + ${incoming}`
               const expiry = (row?.expiresAt?.getTime() ?? 0) / 1000
-              if (state.live) {
-                assert.strictEqual(rank(row?.level ?? ''), Math.max(rank(held), rank(incoming)), `${label}: level`)
-                assert.strictEqual(expiry, Math.max(state.expiresAt, INCOMING_EXPIRY), `${label}: expiry`)
-                assert.strictEqual(row?.grantedByUserId, rank(held) >= rank(incoming) ? 'bob' : 'ada', `${label}: granter`)
+              const dominates = rank(incoming) >= rank(held) && INCOMING_EXPIRY >= state.expiresAt
+              if (state.live && !dominates) {
+                assert.deepStrictEqual([row?.level, expiry, row?.grantedByUserId], [held, state.expiresAt, 'bob'], label)
               } else {
                 assert.deepStrictEqual([row?.level, expiry, row?.grantedByUserId], [incoming, INCOMING_EXPIRY, 'ada'], label)
               }
