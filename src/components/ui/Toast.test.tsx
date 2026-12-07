@@ -13,7 +13,7 @@ const Trigger = ({ input }: { input: ToastInput }) => {
 
 const setup = (input: ToastInput) => {
   render(
-    <ToastProvider>
+    <ToastProvider closeLabel="Kapat" regionLabel="Bildirimler">
       <Trigger input={input} />
     </ToastProvider>,
   )

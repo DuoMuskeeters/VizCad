@@ -191,8 +191,7 @@ export const PageDetail = ({ pageKey, locale }: { pageKey: SeoPage; locale: Loca
   return (
     <>
       <PageHeader
-        breadcrumb={[{ label: text.pages.back, href: adminPaths.pages() }, { label: name }]}
-        breadcrumbLabel={text.nav.label}
+        breadcrumb={{ label: text.nav.label, items: [{ label: text.pages.back, href: adminPaths.pages() }, { label: name }] }}
         linkAs={AdminLink}
         title={name}
         subtitle={`${page.path} · ${state.publishedAt === null ? text.list.never : text.pages.lastPublished(formatDay(state.publishedAt, uiLocale))}`}

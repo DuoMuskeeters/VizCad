@@ -10,8 +10,8 @@ export type SelectionBarProps = {
   /** <SelectionBarAction>s. */
   children: ReactNode
   onClear: () => void
-  clearLabel?: string
-  regionLabel?: string
+  clearLabel: string
+  regionLabel: string
 }
 
 /**
@@ -23,8 +23,8 @@ export const SelectionBar = ({
   detail,
   children,
   onClear,
-  clearLabel = 'Seçimi kaldır',
-  regionLabel = 'Seçili öğeler',
+  clearLabel,
+  regionLabel,
 }: SelectionBarProps) => (
   <div role="region" aria-label={regionLabel} className="pointer-events-none sticky bottom-2 z-20 mt-6 app:bottom-6">
     <div className="pointer-events-auto mx-auto flex w-full items-center justify-between gap-1 rounded-lg bg-text py-1.5 pl-4 pr-1.5 text-bg shadow-pop app:w-fit app:justify-start">

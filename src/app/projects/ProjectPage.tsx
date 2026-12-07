@@ -166,8 +166,7 @@ export const ProjectPage = () => {
   return (
     <>
       <PageHeader
-        breadcrumbLabel={t('project.crumb')}
-        breadcrumb={[{ label: t('project.crumb'), href: '/app/projects' }, { label: project.name }]}
+        breadcrumb={{ label: t('app.nav.breadcrumb'), items: [{ label: t('project.crumb'), href: '/app/projects' }, { label: project.name }] }}
         linkAs={({ href, className, children }) => (
           <Link to={href} className={className}>
             {children}

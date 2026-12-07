@@ -11,7 +11,7 @@ const Example = () => {
   const [value, setValue] = useState<string[]>([])
   return (
     <Field label="E-posta adresleri">
-      <ChipsInput value={value} onValueChange={setValue} />
+      <ChipsInput value={value} onValueChange={setValue} removeLabel={(item) => `${item} kaldır`} />
     </Field>
   )
 }

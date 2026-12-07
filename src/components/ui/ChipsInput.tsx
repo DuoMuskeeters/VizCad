@@ -15,7 +15,7 @@ export type ChipsInputProps = {
   onReject?: (text: string) => void
   placeholder?: string
   /** Accessible name of each remove button. i18n-ready. */
-  removeLabel?: (item: string) => string
+  removeLabel: (item: string) => string
   className?: string
 }
 
@@ -28,7 +28,7 @@ export const ChipsInput = ({
   validate = isEmail,
   onReject,
   placeholder = 'E-posta ekle',
-  removeLabel = (item) => `${item} kaldır`,
+  removeLabel,
   className,
 }: ChipsInputProps) => {
   const field = useFieldControl()

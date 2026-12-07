@@ -14,6 +14,7 @@ const Example = () => (
         <Button>Paylaş</Button>
       </DialogTrigger>
       <DialogContent
+        closeLabel="Kapat"
         title="Kişi ekle"
         description="Dosyayı paylaş"
         footer={

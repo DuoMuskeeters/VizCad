@@ -22,8 +22,8 @@ export type AppShellProps = {
   mobileBar: ReactNode
   /** Floating action on mobile (e.g. Yükle). Hide it while selecting. */
   mobileAction?: ReactNode
-  menuLabel?: string
-  skipLabel?: string
+  menuLabel: string
+  skipLabel: string
   children: ReactNode
 }
 
@@ -33,7 +33,7 @@ const sidebarClass = 'flex flex-col gap-1 bg-surface p-3'
  * Desktop: fixed sidebar + content. Below 900px: top bar, the sidebar becomes a drawer opened from the menu button.
  * Content is `<main id="main">` with a skip link. Pure layout: no data, no routing.
  */
-export const AppShell = ({ sidebar, mobileBar, mobileAction, menuLabel = 'Menü', skipLabel = 'İçeriğe geç', children }: AppShellProps) => {
+export const AppShell = ({ sidebar, mobileBar, mobileAction, menuLabel, skipLabel, children }: AppShellProps) => {
   const [drawer, setDrawer] = useState(false)
   return (
     <Ctx value={{ openNav: () => setDrawer(true) }}>
@@ -126,11 +126,11 @@ export const SidebarNavItem = ({ icon, current = false, count, asChild = false, 
 }
 
 export const SidebarSearchButton = ({
-  label = 'Ara',
+  label,
   shortcut = '⌘K',
   className,
   ...rest
-}: ComponentProps<'button'> & { label?: string; shortcut?: string }) => (
+}: ComponentProps<'button'> & { label: string; shortcut?: string }) => (
   <button
     type="button"
     className={cx(

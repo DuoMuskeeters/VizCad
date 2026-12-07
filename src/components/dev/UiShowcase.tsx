@@ -218,7 +218,7 @@ export const UiShowcase = () => {
           <Group label="E-posta ekleme (Enter, virgül, boşluk ya da odak kaybı ekler; Backspace sonuncuyu siler)" className="max-w-xl">
             <div className="w-full">
               <Field label="Kime" {...(emailError ? { error: emailError } : { hint: 'Birden fazla adresi yapıştırabilirsin.' })}>
-                <ChipsInput
+                <ChipsInput removeLabel={(item) => `${item} kaldır`}
                   value={emails}
                   onValueChange={(next) => {
                     setEmails(next)
@@ -341,7 +341,7 @@ export const UiShowcase = () => {
           </Group>
           <Group label="Workspace değiştirici (statik veri)" className="grid gap-4 app:grid-cols-[var(--sidebar-w)_var(--sidebar-w)]">
             <div className="rounded-lg border border-line bg-surface p-3">
-              <WorkspaceSwitcher
+              <WorkspaceSwitcher memberLabel="Workspace’lerin" guestLabel="Misafir olduğun"
                 workspaces={workspaces}
                 value={workspace}
                 onValueChange={setWorkspace}
@@ -353,7 +353,7 @@ export const UiShowcase = () => {
               />
             </div>
             <div className="flex items-center rounded-lg border border-line bg-bg p-1">
-              <WorkspaceSwitcher variant="bar" workspaces={workspaces} value={workspace} onValueChange={setWorkspace} />
+              <WorkspaceSwitcher memberLabel="Workspace’lerin" guestLabel="Misafir olduğun" variant="bar" workspaces={workspaces} value={workspace} onValueChange={setWorkspace} />
             </div>
           </Group>
         </Section>
@@ -367,7 +367,7 @@ export const UiShowcase = () => {
                   Paylaş
                 </Button>
               </DialogTrigger>
-              <DialogContent
+              <DialogContent closeLabel="Kapat"
                 title="Kişi ekle"
                 description="Flanş_DN100_rev3.step"
                 footer={
@@ -385,7 +385,7 @@ export const UiShowcase = () => {
                 }
               >
                 <Field label="Kime">
-                  <ChipsInput value={emails} onValueChange={setEmails} />
+                  <ChipsInput removeLabel={(item) => `${item} kaldır`} value={emails} onValueChange={setEmails} />
                 </Field>
                 <div className="grid gap-1.5">
                   <span id="access-l" className="text-md font-medium app:text-base">Erişim</span>
@@ -410,7 +410,7 @@ export const UiShowcase = () => {
                   Workspace&apos;i sil
                 </Button>
               </DialogTrigger>
-              <DialogContent
+              <DialogContent closeLabel="Kapat"
                 title="Workspace silinsin mi?"
                 description="Demir Makina, projeleri, dosyaları ve yorumları kalıcı olarak silinir. Bu işlem geri alınamaz."
                 footer={
@@ -539,8 +539,8 @@ export const UiShowcase = () => {
           </Group>
           <Group label="Avatar, yığın, workspace işareti">
             {people.slice(0, 5).map((p) => <Avatar key={p.name} name={p.name} size="lg" />)}
-            <AvatarStack people={people} max={3} />
-            <AvatarStack people={people} max={5} size="md" />
+            <AvatarStack overflowLabel={(n) => `${n} kişi daha`} people={people} max={3} />
+            <AvatarStack overflowLabel={(n) => `${n} kişi daha`} people={people} max={5} size="md" />
             <WorkspaceMark name="Demir Makina" />
             <WorkspaceMark name="Kaya Hidrolik" tone="warn" />
             <FileTile ext="STEP" />

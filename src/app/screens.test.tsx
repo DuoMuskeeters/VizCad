@@ -51,6 +51,20 @@ describe('Move window', () => {
   })
 })
 
+describe('labels in the page language (C-M3)', () => {
+  it('names the close button of the rename, move and share dialogs in English, never "Kapat"', async () => {
+    const { user } = app(<FilesPage />)
+    for (const action of ['Rename', 'Move', 'Share']) {
+      await user.click(await screen.findByRole('button', { name: 'Mil_Ø25x300.step: more actions' }))
+      await user.click(await screen.findByRole('menuitem', { name: action }))
+      const dialog = within(await screen.findByRole('dialog'))
+      expect(dialog.queryByRole('button', { name: 'Kapat' })).toBeNull()
+      await user.click(dialog.getByRole('button', { name: 'Close' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+  })
+})
+
 describe('Trash', () => {
   it('restores a file and asks before deleting one for good', async () => {
     const { calls, user } = app(<TrashPage />)

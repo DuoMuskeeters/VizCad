@@ -35,7 +35,7 @@ export type FieldProps = {
   /** Error text. Presence marks the control invalid and is announced (role=alert). */
   error?: ReactNode
   required?: boolean
-  /** Adds "(isteğe bağlı)" next to the label. Text is overridable for i18n. */
+  /** Shown next to the label (e.g. "optional"), in the page's language; omitted means nothing is shown. */
   optionalLabel?: string
   className?: string
   children: ReactNode

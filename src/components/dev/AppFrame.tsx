@@ -18,12 +18,16 @@ export const AppFrame = ({ current, fab = true, children }: { current: string; f
   )
   return (
     <AppShell
+      menuLabel="Menü"
+      skipLabel="İçeriğe geç"
       sidebar={
         <>
           <WorkspaceSwitcher
             workspaces={workspaces}
             value={workspace}
             onValueChange={setWorkspace}
+            memberLabel="Workspace’lerin"
+            guestLabel="Misafir olduğun"
             footer={
               <>
                 <MenuItem icon={<Plus />}>Yeni workspace oluştur</MenuItem>
@@ -31,7 +35,7 @@ export const AppFrame = ({ current, fab = true, children }: { current: string; f
               </>
             }
           />
-          <SidebarSearchButton />
+          <SidebarSearchButton label="Ara" />
           <SidebarNav aria-label="Ana menü">
             {item('projects', 'Projeler', <FolderKanban />)}
             {item('files', 'Tüm dosyalar', <Files />)}
@@ -49,7 +53,7 @@ export const AppFrame = ({ current, fab = true, children }: { current: string; f
       }
       mobileBar={
         <>
-          <WorkspaceSwitcher variant="bar" workspaces={workspaces} value={workspace} onValueChange={setWorkspace} />
+          <WorkspaceSwitcher variant="bar" workspaces={workspaces} value={workspace} onValueChange={setWorkspace} memberLabel="Workspace’lerin" guestLabel="Misafir olduğun" />
           <IconButton label="Ara">
             <Search aria-hidden className="size-5" />
           </IconButton>

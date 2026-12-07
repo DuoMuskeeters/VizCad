@@ -45,6 +45,7 @@ export const RenameDialog = ({
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent
+        closeLabel={t('common.close')}
         title={t('files.rename.title')}
         footer={
           <DialogFooter>
@@ -174,6 +175,7 @@ export const MoveDialog = ({
   return (
     <Dialog open onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent
+        closeLabel={t('common.close')}
         title={t('files.move.title')}
         description={t('files.move.lead', { name: single && first ? first.name : String(files.length) })}
         footer={

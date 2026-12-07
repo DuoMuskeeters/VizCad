@@ -12,8 +12,8 @@ const PlainLink: LinkComponent = ({ href, className, children }) => (
 )
 
 export type PageHeaderProps = {
-  breadcrumb?: readonly Crumb[]
-  breadcrumbLabel?: string
+  /** The trail and its landmark name (in the page's language). */
+  breadcrumb?: { readonly label: string; readonly items: readonly Crumb[] }
   title: ReactNode
   subtitle?: ReactNode
   /** Sits next to the title (visibility badge). */
@@ -27,7 +27,6 @@ export type PageHeaderProps = {
 
 export const PageHeader = ({
   breadcrumb,
-  breadcrumbLabel = 'Konum',
   title,
   subtitle,
   badge,
@@ -36,10 +35,10 @@ export const PageHeader = ({
   className,
 }: PageHeaderProps) => (
   <div className={cx('mb-5', className)}>
-    {breadcrumb && breadcrumb.length > 0 ? (
-      <nav aria-label={breadcrumbLabel} className="mb-2">
+    {breadcrumb && breadcrumb.items.length > 0 ? (
+      <nav aria-label={breadcrumb.label} className="mb-2">
         <ol className="flex flex-wrap items-center gap-1.5 text-base text-text-3">
-          {breadcrumb.map((crumb, index) => (
+          {breadcrumb.items.map((crumb, index) => (
             <li key={crumb.label} className="flex items-center gap-1.5">
               {index > 0 ? <ChevronRight aria-hidden className="size-3.5" /> : null}
               {crumb.href ? (

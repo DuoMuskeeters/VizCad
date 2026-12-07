@@ -206,6 +206,7 @@ const CreatePostDialog = ({ open, onOpenChange, onCreated }: { open: boolean; on
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        closeLabel={text.dialog.close}
         title={text.list.createTitle}
         footer={
           <DialogFooter>

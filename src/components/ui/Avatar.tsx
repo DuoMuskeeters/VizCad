@@ -62,11 +62,11 @@ export type AvatarStackProps = {
   max?: number
   size?: AvatarSize
   /** Names the overflow bubble for screen readers, e.g. (n) => `${n} kişi daha`. */
-  overflowLabel?: (hidden: number) => string
+  overflowLabel: (hidden: number) => string
   className?: string
 }
 
-export const AvatarStack = ({ people, max = 3, size = 'sm', overflowLabel = (n) => `${n} kişi daha`, className }: AvatarStackProps) => {
+export const AvatarStack = ({ people, max = 3, size = 'sm', overflowLabel, className }: AvatarStackProps) => {
   const shown = people.slice(0, max)
   const hidden = people.length - shown.length
   return (

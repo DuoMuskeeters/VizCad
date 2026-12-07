@@ -30,12 +30,12 @@ let nextId = 1
 
 export const ToastProvider = ({
   children,
-  closeLabel = 'Kapat',
-  regionLabel = 'Bildirimler',
+  closeLabel,
+  regionLabel,
 }: {
   children: ReactNode
-  closeLabel?: string
-  regionLabel?: string
+  closeLabel: string
+  regionLabel: string
 }) => {
   const [items, setItems] = useState<ToastItem[]>([])
   const toast = useCallback((input: ToastInput) => setItems((list) => [...list, { ...input, id: nextId++ }]), [])

@@ -2,6 +2,7 @@
 export const appEn = {
   'common.retry': 'Try again',
   'common.close': 'Close',
+  'common.notifications': 'Notifications',
   'common.cancel': 'Cancel',
   'common.continue': 'Continue',
   'common.back': 'Back',
@@ -12,6 +13,7 @@ export const appEn = {
   'app.nav.skip': 'Skip to content',
   'app.nav.label': 'Main menu',
   'app.nav.other': 'More',
+  'app.nav.breadcrumb': 'Breadcrumb',
   'app.nav.projects': 'Projects',
   'app.nav.files': 'All files',
   'app.nav.shared': 'Shared',
@@ -246,6 +248,7 @@ export const appEn = {
 export const appTr: Record<keyof typeof appEn, string> = {
   'common.retry': 'Tekrar dene',
   'common.close': 'Kapat',
+  'common.notifications': 'Bildirimler',
   'common.cancel': 'Vazgeç',
   'common.continue': 'Devam',
   'common.back': 'Geri',
@@ -256,6 +259,7 @@ export const appTr: Record<keyof typeof appEn, string> = {
   'app.nav.skip': 'İçeriğe geç',
   'app.nav.label': 'Ana menü',
   'app.nav.other': 'Diğer',
+  'app.nav.breadcrumb': 'Konum',
   'app.nav.projects': 'Projeler',
   'app.nav.files': 'Tüm dosyalar',
   'app.nav.shared': 'Paylaşılanlar',

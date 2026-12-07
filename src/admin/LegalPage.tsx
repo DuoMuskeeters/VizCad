@@ -296,8 +296,7 @@ const LegalEditor = ({ doc, draft: initial, controllerSet }: { doc: AdminLegalDo
   return (
     <div className="grid gap-6">
       <PageHeader
-        breadcrumb={[{ label: l.back, href: adminPaths.legal() }, { label: kindName }]}
-        breadcrumbLabel={text.nav.label}
+        breadcrumb={{ label: text.nav.label, items: [{ label: l.back, href: adminPaths.legal() }, { label: kindName }] }}
         linkAs={AdminLink}
         title={l.editorTitle(kindName, LOCALE_NAMES[doc.locale], draft.version)}
         badge={<Badge tone="warn">{l.draft(draft.version)}</Badge>}
@@ -385,6 +384,7 @@ const LegalEditor = ({ doc, draft: initial, controllerSet }: { doc: AdminLegalDo
 
       <Dialog open={ask !== null} onOpenChange={(open) => (open ? null : setAsk(null))}>
         <DialogContent
+          closeLabel={text.dialog.close}
           title={ask === 'publish' ? l.publishTitle(draft.version) : l.discard}
           footer={
             <DialogFooter>
