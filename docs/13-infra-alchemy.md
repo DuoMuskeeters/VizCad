@@ -48,6 +48,7 @@ Planda Worker her seferinde `update` görünür: her build yeni bir build id ta�
 2. `--adopt` ile deploy: D1 ve R2 değişmeden sahiplenildi; Worker okundu, sahiplenildi, aynı adla güncellendi. DO uzlaştırması: yeni, silinen, yeniden adlandırılan sınıf yok.
 3. Kontroller: `/`, `/api/health`, `/app` her iki adreste 200; sahte hesapla giriş 401 (rate limiter DO çalışıyor); D1 sayıları önce/sonra aynı (3 kullanıcı, 10 oturum, 4 organizasyon, 20 migration, 47 tablo); 11 secret, cron'lar, alan adı, CORS ve yaşam döngüsü aynen duruyor.
 4. Yan etki: Worker artık DO'yu `exports` ile bildiriyor; Cloudflare bundan sonra eski `migrations` listesini reddediyor. `wrangler.jsonc` üst seviyesi `exports`'a geçirildi; `exports` ortamlara miras geçtiği için `env.production` `"exports": {}` ile ezip kendi `migrations`'ını koruyor (testte). Bundan sonra `pnpm deploy:staging` (Wrangler) yeniden çalıştı; Alchemy etiketlerini ve secret'ları korudu, ardından gelen Alchemy deploy'u `--adopt` olmadan geçti.
+5. Bağımsız tekrar (aynı gün, commit'li ağaçtan): `pnpm infra:plan` → D1/R2 `noop`, Worker `update`; `pnpm deploy:staging:alchemy --yes` geçti. DO namespace id'si, D1 sayıları, 11 secret ve 3 cron değişmedi; altı smoke isteği 200, sahte giriş 401; `pnpm cf-typegen` fark üretmedi.
 
 ## 4. Production cutover planı (uygulanmadı, kullanıcı onayı gerekir)
 
