@@ -6,7 +6,7 @@ import { vi } from 'vitest'
 import * as schema from '../db/schema'
 import { openMemoryD1, type MemoryD1 } from '../testing/memoryD1'
 import * as AppConfig from './AppConfig'
-import { Auth, MemoryAuth, memory } from './Auth'
+import { Auth, MemoryAuth, memory, type SelectableWorkspaceId } from './Auth'
 import * as AuthLive from './Auth.live'
 import { EmailOutbox, memory as emailMemory } from './Email'
 import { authOptions, organizationFields } from './authOptions'
@@ -263,13 +263,13 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
       const headers = new Headers({ cookie })
       const auth = yield* Auth
 
-      const done = yield* auth.setActiveWorkspace(headers, 'w-live')
+      const done = yield* auth.setActiveWorkspace(headers, 'w-live' as SelectableWorkspaceId)
       assert.isDefined(done.headers)
       assert.strictEqual(Option.getOrThrow(yield* auth.readSession(headers)).activeWorkspaceId, 'w-live')
-      assert.strictEqual((yield* auth.setActiveWorkspace(headers, 'w-old').pipe(Effect.flip))._tag, 'WorkspaceUnavailable')
-      assert.strictEqual((yield* auth.setActiveWorkspace(headers, 'nope').pipe(Effect.flip))._tag, 'WorkspaceUnavailable')
+      assert.strictEqual((yield* auth.setActiveWorkspace(headers, 'w-old' as SelectableWorkspaceId).pipe(Effect.flip))._tag, 'WorkspaceUnavailable')
+      assert.strictEqual((yield* auth.setActiveWorkspace(headers, 'nope' as SelectableWorkspaceId).pipe(Effect.flip))._tag, 'WorkspaceUnavailable')
       assert.strictEqual(Option.getOrThrow(yield* auth.readSession(headers)).activeWorkspaceId, 'w-live', 'a refused switch changes nothing')
-      assert.strictEqual((yield* auth.setActiveWorkspace(new Headers(), 'w-live').pipe(Effect.flip))._tag, 'Unauthenticated')
+      assert.strictEqual((yield* auth.setActiveWorkspace(new Headers(), 'w-live' as SelectableWorkspaceId).pipe(Effect.flip))._tag, 'Unauthenticated')
       yield* auth.setActiveWorkspace(headers, null)
       assert.isNull(Option.getOrThrow(yield* auth.readSession(headers)).activeWorkspaceId)
     }).pipe(Effect.provide(layer))
@@ -704,10 +704,10 @@ describe('Auth (in-memory layer)', () => {
       const headers = new Headers({ cookie: 'session=t1' })
       assert.strictEqual(Option.getOrThrow(yield* auth.readSession(headers)).userId, 'u1')
       assert.isTrue(Option.isNone(yield* auth.readSession(new Headers())))
-      yield* auth.setActiveWorkspace(headers, 'w1')
+      yield* auth.setActiveWorkspace(headers, 'w1' as SelectableWorkspaceId)
       assert.strictEqual(Option.getOrThrow(yield* auth.readSession(headers)).activeWorkspaceId, 'w1')
-      assert.strictEqual((yield* auth.setActiveWorkspace(headers, 'zz').pipe(Effect.flip))._tag, 'WorkspaceUnavailable')
-      assert.strictEqual((yield* auth.setActiveWorkspace(new Headers(), 'w1').pipe(Effect.flip))._tag, 'Unauthenticated')
+      assert.strictEqual((yield* auth.setActiveWorkspace(headers, 'zz' as SelectableWorkspaceId).pipe(Effect.flip))._tag, 'WorkspaceUnavailable')
+      assert.strictEqual((yield* auth.setActiveWorkspace(new Headers(), 'w1' as SelectableWorkspaceId).pipe(Effect.flip))._tag, 'Unauthenticated')
       yield* auth.handleIdentityRequest(new Request(`${ORIGIN}/api/auth/get-session`))
       assert.deepStrictEqual((yield* Ref.get(state)).handled, ['GET /api/auth/get-session'])
       assert.strictEqual((yield* auth.handleIdentityRequest(new Request(`${ORIGIN}/api/auth/crash`)).pipe(Effect.flip))._tag, 'AuthError')
