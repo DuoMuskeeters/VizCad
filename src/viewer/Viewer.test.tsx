@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   setModel: vi.fn(),
   dispose: vi.fn(),
   loadGlb: vi.fn(),
+  sceneOptions: [] as Array<{ onContextLost?: () => void }>,
 }))
 
 vi.mock('./pipeline', () => ({ download: mocks.download, parseInWorker: mocks.parseInWorker, GLB_CONTENT_TYPE: 'model/gltf-binary' }))
@@ -24,7 +25,7 @@ vi.mock('./scene/loadGlb', () => ({ loadGlb: mocks.loadGlb }))
 vi.mock('./scene/build', () => ({ buildModel: mocks.buildModel }))
 vi.mock('./scene/createScene', () => ({
   WebGlUnavailable: class extends Error {},
-  createScene: () => ({
+  createScene: (_host: unknown, _label: unknown, options: { onContextLost?: () => void }) => (mocks.sceneOptions.push(options), {
     setModel: mocks.setModel, dispose: mocks.dispose, fit: vi.fn(), view: vi.fn(), setWireframe: vi.fn(), setEdges: vi.fn(),
     screenshot: vi.fn(async () => null), memory: () => ({ geometries: 0, textures: 0 }),
   }),
@@ -44,6 +45,7 @@ const props = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.sceneOptions.length = 0
   mocks.download.mockResolvedValue({ ok: true, bytes: new ArrayBuffer(8), contentType: 'application/octet-stream' })
   mocks.parseInWorker.mockImplementation(() => ({ result: Promise.resolve({ ok: true, model, stats, thumbnail: null, glb: null }), cancel: vi.fn() }))
   mocks.loadGlb.mockResolvedValue({ root: { glb: true }, stats })
@@ -220,6 +222,27 @@ describe('Viewer', () => {
     render(wrap(<Viewer {...props} extension="step" source="derivative" rebuildUrl="/api/files/f1/content" onDerivative={vi.fn()} />))
     await screen.findByRole('button', { name: 'Try again' })
     expect(screen.queryByRole('button', { name: 'Rebuild 3D copy' })).not.toBeInTheDocument()
+  })
+
+  it('a GPU context that does not come back shows a message and “Reload view”: a new scene, the model again (V-F11)', async () => {
+    render(wrap(<Viewer {...props} />))
+    await waitFor(() => expect(mocks.setModel).toHaveBeenCalledTimes(1))
+    await act(async () => mocks.sceneOptions[0]!.onContextLost!())
+    expect(screen.getByText('The 3D view stopped because the graphics memory was reset.', { selector: 'p:not([role=status])' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    await act(async () => screen.getByRole('button', { name: 'Reload view' }).click())
+    await waitFor(() => expect(mocks.setModel).toHaveBeenCalledTimes(2))
+    expect(mocks.sceneOptions).toHaveLength(2)
+    expect(mocks.dispose).toHaveBeenCalledTimes(1)
+    expect(mocks.download).toHaveBeenCalledTimes(2)
+  })
+
+  it('a lost context before anything is shown only builds a new scene: no message, no download', async () => {
+    render(wrap(<Viewer {...props} start="tap" source="derivative" modelBytes={6_200_000} />))
+    await act(async () => mocks.sceneOptions[0]!.onContextLost!())
+    expect(mocks.sceneOptions).toHaveLength(2)
+    expect(mocks.download).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Open 3D · 6.2 MB' })).toBeInTheDocument()
   })
 
   it('mobile shared page: nothing downloads until “Open 3D · size” is pressed', async () => {

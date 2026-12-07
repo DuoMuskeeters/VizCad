@@ -113,7 +113,12 @@ const materialsOf = (root: Object3D) => {
 export type SceneOptions = {
   /** A click (not a drag) on the canvas: the picked part's node path, or null on empty space. */
   readonly onPick?: ((path: string | null) => void) | undefined
+  /** The context was lost and the browser did not give it back within `CONTEXT_RESTORE_MS` (V-F11): the canvas stays blank. */
+  readonly onContextLost?: (() => void) | undefined
 }
+
+/** How long a lost context may take to come back before the viewer says so (phones drop it in the background). */
+export const CONTEXT_RESTORE_MS = 3000
 
 /** A press that moved less than this many pixels and lasted less than `CLICK_MS` is a click, not an orbit. */
 const CLICK_SLOP = 5
@@ -167,11 +172,15 @@ export const createScene = (container: HTMLElement, label: string, options: Scen
   // A lost context (GPU reset, driver update, too many contexts) draws nothing; three restores its own state when the
   // browser gives the context back, and the next frame redraws everything from the geometry still held here.
   let lost = false
+  let lostTimer: ReturnType<typeof setTimeout> | undefined
   const onLost = (event: Event) => {
     event.preventDefault()
     lost = true
+    clearTimeout(lostTimer)
+    lostTimer = setTimeout(() => options.onContextLost?.(), CONTEXT_RESTORE_MS)
   }
   const onRestored = () => {
+    clearTimeout(lostTimer)
     lost = false
     dirty = true
   }
@@ -473,6 +482,7 @@ export const createScene = (container: HTMLElement, label: string, options: Scen
       if (disposed) return
       disposed = true
       cancelAnimationFrame(frame)
+      clearTimeout(lostTimer)
       canvas.removeEventListener('webglcontextlost', onLost)
       canvas.removeEventListener('webglcontextrestored', onRestored)
       canvas.removeEventListener('pointerdown', onDown)

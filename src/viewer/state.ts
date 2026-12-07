@@ -8,8 +8,11 @@ import type { ErrorCode, Stage, Stats } from './worker/protocol'
 /** Edges (EdgesGeometry, 30°) are off above this many triangles: building them would stall the page. */
 export const EDGES_TRIANGLE_LIMIT = 1_500_000
 
-/** `network` comes from the Worker too (its chunk or the WASM did not load), and from the model download. */
-export type ViewerError = ErrorCode | 'webgl'
+/**
+ * `network` comes from the Worker too (its chunk or the WASM did not load), and from the model download. `context_lost`:
+ * the GPU context went away and did not come back (V-F11); a new scene fixes it.
+ */
+export type ViewerError = ErrorCode | 'webgl' | 'context_lost'
 
 export type LoadStage = 'download' | Stage | 'build'
 
@@ -78,7 +81,7 @@ export const viewerReducer = (state: ViewerState, action: ViewerAction): ViewerS
       if (state.phase.status !== 'loading') return state
       return { ...state, phase: { status: 'ready', stats: action.stats } }
     case 'fail':
-      if (state.phase.status !== 'loading' && action.code !== 'webgl') return state
+      if (state.phase.status !== 'loading' && action.code !== 'webgl' && action.code !== 'context_lost') return state
       return { ...state, phase: { status: 'error', code: action.code } }
     case 'cancel':
       if (state.phase.status !== 'loading') return state
@@ -111,11 +114,14 @@ export const errorTextKey = (code: ViewerError): I18nKey => {
       return 'viewer.error.network'
     case 'webgl':
       return 'viewer.error.webgl'
+    case 'context_lost':
+      return 'viewer.error.contextLost'
   }
 }
 
-/** A new version can fix the file itself; a retry can fix the connection. */
-export const errorActions = (code: ViewerError): { readonly retry: boolean; readonly newVersion: boolean } => ({
+/** A new version can fix the file itself; a retry can fix the connection; a new scene a lost GPU context. */
+export const errorActions = (code: ViewerError): { readonly retry: boolean; readonly newVersion: boolean; readonly reload: boolean } => ({
   retry: code === 'network' || code === 'timeout' || code === 'out_of_memory',
   newVersion: code === 'corrupt' || code === 'unsupported' || code === 'empty',
+  reload: code === 'context_lost',
 })

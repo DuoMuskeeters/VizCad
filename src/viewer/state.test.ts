@@ -66,12 +66,19 @@ describe('viewerReducer', () => {
   })
 
   it('has a text and actions for every error code', () => {
-    for (const code of [...ERROR_CODES, 'webgl'] as const) expect(Object.keys(viewerEn)).toContain(errorTextKey(code))
+    for (const code of [...ERROR_CODES, 'webgl', 'context_lost'] as const) expect(Object.keys(viewerEn)).toContain(errorTextKey(code))
     // The size limit and the node/triangle limits are different problems with different texts.
     expect(errorTextKey('too_complex')).not.toBe(errorTextKey('too_large'))
-    expect(errorActions('too_complex')).toEqual({ retry: false, newVersion: false })
-    expect(errorActions('corrupt')).toEqual({ retry: false, newVersion: true })
-    expect(errorActions('network')).toEqual({ retry: true, newVersion: false })
-    expect(errorActions('too_large')).toEqual({ retry: false, newVersion: false })
+    expect(errorActions('too_complex')).toEqual({ retry: false, newVersion: false, reload: false })
+    expect(errorActions('corrupt')).toEqual({ retry: false, newVersion: true, reload: false })
+    expect(errorActions('network')).toEqual({ retry: true, newVersion: false, reload: false })
+    expect(errorActions('too_large')).toEqual({ retry: false, newVersion: false, reload: false })
+    expect(errorActions('context_lost')).toEqual({ retry: false, newVersion: false, reload: true })
+  })
+
+  it('a lost GPU context is an error from any state, like webgl (V-F11)', () => {
+    const ready = run(initialViewerState('auto'), { type: 'ready', stats: { triangles: 1, nodes: 1, parts: 1, bbox: { min: [0, 0, 0], max: [1, 1, 1] }, ms: 1 } })
+    expect(run(ready, { type: 'fail', code: 'context_lost' }).phase).toEqual({ status: 'error', code: 'context_lost' })
+    expect(run(ready, { type: 'fail', code: 'corrupt' }).phase.status).toBe('ready')
   })
 })

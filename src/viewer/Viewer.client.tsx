@@ -200,11 +200,13 @@ const announcement = (state: ViewerState, format: string, t: ReturnType<typeof u
 }
 
 /** The panel over the thumbnail while the canvas is not ready. Texts sit on the canvas colour (13.5:1, docs/03 §5). */
-const StatusPanel = ({ state, format, onCancel, onStart, onRebuild, onUploadVersion, downloadAction, errorText, retryAlways, tapLabel }: {
+const StatusPanel = ({ state, format, onCancel, onStart, onReload, onRebuild, onUploadVersion, downloadAction, errorText, retryAlways, tapLabel }: {
   state: ViewerState
   format: string
   onCancel: () => void
   onStart: () => void
+  /** A new scene (the GPU context was lost and not given back), then the model again. */
+  onReload: () => void
   /** The stored GLB did not load and the caller may convert the source again. */
   onRebuild?: (() => void) | undefined
   onUploadVersion?: (() => void) | undefined
@@ -274,7 +276,12 @@ const StatusPanel = ({ state, format, onCancel, onStart, onRebuild, onUploadVers
         <p className="text-md">{errorText(phase.code)}</p>
         {actions(
           <>
-            {can.retry || (retryAlways && phase.code !== 'webgl') ? (
+            {can.reload ? (
+              <Button variant="secondary" onClick={onReload}>
+                {t('viewer.reload')}
+              </Button>
+            ) : null}
+            {can.retry || (retryAlways && phase.code !== 'webgl' && !can.reload) ? (
               <Button variant="secondary" onClick={onStart}>
                 {t('viewer.retry')}
               </Button>
@@ -312,6 +319,10 @@ const Viewer = ({
   const [source] = useState(sourceProp)
   // The stored GLB failed to load (not the network): an editor may convert the source again (`rebuildUrl`).
   const [glbBroken, setGlbBroken] = useState(false)
+  // Bumped by "Reload view": the scene effect builds a new renderer on a new canvas (V-F11).
+  const [sceneKey, setSceneKey] = useState(0)
+  const phaseRef = useRef(state.phase)
+  phaseRef.current = state.phase
   const fromSource = useRef(false)
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<SceneHandle | null>(null)
@@ -342,7 +353,11 @@ const Viewer = ({
   useEffect(() => {
     if (!host.current) return
     try {
-      scene.current = createScene(host.current, canvasLabel, { onPick: (path) => studioRef.current?.onPick(path) })
+      scene.current = createScene(host.current, canvasLabel, {
+        onPick: (path) => studioRef.current?.onPick(path),
+        // Nothing on screen yet (waiting for a tap): a new canvas quietly. Otherwise the person is told and reloads.
+        onContextLost: () => (phaseRef.current.status === 'idle' ? setSceneKey((key) => key + 1) : dispatch({ type: 'fail', code: 'context_lost' })),
+      })
     } catch (error) {
       if (error instanceof WebGlUnavailable) dispatch({ type: 'fail', code: 'webgl' })
       else throw error
@@ -355,7 +370,7 @@ const Viewer = ({
     }
     // The label is set once; a language switch while the viewer is open keeps the first text until the next open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [sceneKey])
 
   // One load per attempt: download → (GLB: GLTFLoader | source: Worker) → three objects. Leaving the page or Cancel stops both.
   useEffect(() => {
@@ -547,6 +562,11 @@ const Viewer = ({
                 dispatch({ type: 'cancel' })
               }}
               onStart={() => dispatch({ type: 'start' })}
+              onReload={() => {
+                // One commit: the scene effect (declared first) builds the new scene before the load effect runs.
+                setSceneKey((key) => key + 1)
+                dispatch({ type: 'start' })
+              }}
               onRebuild={glbBroken && rebuildUrl !== undefined && state.phase.status === 'error' ? () => {
                 fromSource.current = true
                 setGlbBroken(false)

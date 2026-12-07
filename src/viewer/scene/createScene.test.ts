@@ -38,7 +38,7 @@ vi.mock('three/examples/jsm/helpers/ViewHelper.js', () => ({
   },
 }))
 
-const { createScene } = await import('./createScene')
+const { CONTEXT_RESTORE_MS, createScene } = await import('./createScene')
 
 const stats: Stats = { triangles: 2, nodes: 3, parts: 2, bbox: { min: [0, 0, 0], max: [1, 1, 1] }, ms: 1 }
 const mesh = (name: string): MeshData => ({
@@ -143,6 +143,33 @@ describe('createScene', () => {
     canvas.dispatchEvent(new Event('webglcontextrestored'))
     nextFrame()
     expect(renderer.render).not.toHaveBeenCalled()
+  })
+
+  it('a context that does not come back within CONTEXT_RESTORE_MS is reported once; a restored one is not (V-F11)', () => {
+    vi.useFakeTimers()
+    try {
+      const onContextLost = vi.fn()
+      const container = document.createElement('div')
+      const scene = createScene(container, 'label', { onContextLost })
+      const canvas = container.querySelector('canvas')!
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+      vi.advanceTimersByTime(CONTEXT_RESTORE_MS - 1)
+      canvas.dispatchEvent(new Event('webglcontextrestored'))
+      vi.advanceTimersByTime(CONTEXT_RESTORE_MS)
+      expect(onContextLost).not.toHaveBeenCalled()
+
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+      vi.advanceTimersByTime(CONTEXT_RESTORE_MS)
+      expect(onContextLost).toHaveBeenCalledTimes(1)
+
+      // A loss right before dispose reports nothing after it.
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+      scene.dispose()
+      vi.advanceTimersByTime(CONTEXT_RESTORE_MS)
+      expect(onContextLost).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('only a main-button click picks: a right or middle click never changes the selection', () => {
