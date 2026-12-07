@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router'
 import { Activity, Files, FolderKanban, LogOut, Plus, Settings, Share2, Trash2, Users } from 'lucide-react'
-import { AppShell, SidebarNav, SidebarNavItem, SidebarSection, SidebarUser } from '#/components/ui/AppShell'
+import { AppShell, SidebarNav, SidebarNavItem, SidebarSection, SidebarUser, useAppShell } from '#/components/ui/AppShell'
 import { Avatar } from '#/components/ui/Avatar'
 import { Button } from '#/components/ui/Button'
 import { MenuItem } from '#/components/ui/Menu'
@@ -20,6 +20,39 @@ import { useSignOut } from './useSignOut'
 import { useWorkspace, useWorkspaceState, WorkspaceProvider } from './workspace'
 
 /** Sidebar entry the role may not open: visible, inert, with the reason shown on tap or focus (docs/03 §1: never hidden; C-M6). */
+/**
+ * The sidebar's workspace switcher. Choosing a workspace (or "create") closes the mobile drawer it sits in, so the drawer
+ * never keeps covering the page that opens next (L6): the switch navigates from code, not through a link.
+ */
+export const SidebarSwitcher = ({ workspaces, value, onSwitch, onCreate }: { workspaces: readonly WorkspaceOption[]; value: string; onSwitch: (id: string) => void; onCreate: () => void }) => {
+  const { t } = useI18n()
+  const { closeNav } = useAppShell()
+  return (
+    <WorkspaceSwitcher
+      workspaces={workspaces}
+      value={value}
+      onValueChange={(id) => {
+        closeNav()
+        onSwitch(id)
+      }}
+      memberLabel={t('app.workspace.yours')}
+      guestLabel={t('app.workspace.guestOf')}
+      guestBadge={t('app.role.guest')}
+      footer={
+        <MenuItem
+          icon={<Plus />}
+          onSelect={() => {
+            closeNav()
+            onCreate()
+          }}
+        >
+          {t('app.workspace.new')}
+        </MenuItem>
+      }
+    />
+  )
+}
+
 export const DisabledNavItem = ({ icon, label, reason }: { icon: React.ReactNode; label: string; reason: string }) => {
   const blocked = useDisabledReason(reason)
   return blocked.wrap(
@@ -111,19 +144,7 @@ const ReadyFrame = ({
   const manager = active.role === 'owner' || active.role === 'admin'
   const nav = (
     <>
-      <WorkspaceSwitcher
-        workspaces={options}
-        value={active.id}
-        onValueChange={(id) => void onSwitch(id)}
-        memberLabel={t('app.workspace.yours')}
-        guestLabel={t('app.workspace.guestOf')}
-        guestBadge={t('app.role.guest')}
-        footer={
-          <MenuItem icon={<Plus />} onSelect={() => setCreating(true)}>
-            {t('app.workspace.new')}
-          </MenuItem>
-        }
-      />
+      <SidebarSwitcher workspaces={options} value={active.id} onSwitch={(id) => void onSwitch(id)} onCreate={() => setCreating(true)} />
       <SidebarNav aria-label={t('app.nav.label')} className="mt-2">
         <SidebarNavItem asChild icon={<FolderKanban />} current={pathname.startsWith('/app/projects')}>
           <Link to="/app/projects">{t('app.nav.projects')}</Link>

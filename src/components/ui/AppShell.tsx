@@ -7,7 +7,7 @@ import { Logo } from './Logo'
 import { Meter } from './Meter'
 import { Avatar } from './Avatar'
 
-type ShellContext = { openNav: () => void }
+type ShellContext = { openNav: () => void; closeNav: () => void }
 const Ctx = createContext<ShellContext | null>(null)
 export const useAppShell = (): ShellContext => {
   const shell = use(Ctx)
@@ -36,7 +36,7 @@ const sidebarClass = 'flex flex-col gap-1 bg-surface p-3'
 export const AppShell = ({ sidebar, mobileBar, mobileAction, menuLabel, skipLabel, children }: AppShellProps) => {
   const [drawer, setDrawer] = useState(false)
   return (
-    <Ctx value={{ openNav: () => setDrawer(true) }}>
+    <Ctx value={{ openNav: () => setDrawer(true), closeNav: () => setDrawer(false) }}>
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-bg px-3 py-2 font-medium text-text focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
