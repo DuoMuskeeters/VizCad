@@ -19,7 +19,7 @@ const file = { id: 'f', workspaceId: 'a', projectId: null, trashed: false, curre
 const project = { id: 'p', workspaceId: 'a', createdByUserId: 'u', creatorManagerUserId: null, archived: false } as const
 const link: PermissionLink = {
   id: 'l', workspaceId: 'a', fileId: 'f', level: 'download', expiresAt: null,
-  legacyMaxExpiresAt: null, revokedAt: null, revision: 1, requiresPassword: false,
+  legacyMaxExpiresAt: null, revokedAt: null, revision: 1, requiresPassword: false, creatorSuspended: false,
 }
 const asMember = (role: string, workspaceId = 'a'): Extract<PermissionActor, { kind: 'member' }> => ({
   kind: 'member', workspaceId, role, userId: 'u', emailVerified: true,
@@ -363,6 +363,9 @@ describe('link lifecycle and version scope', () => {
     ['missing link row for unknown token', { actor: { kind: 'link', link: null } }, 'RESOURCE_UNAVAILABLE'],
     ['revoked link even with recent proof', {
       actor: { kind: 'link', link: { ...protectedLink, revokedAt: now }, passwordProof: proof },
+    }, 'LINK_REVOKED'],
+    ['a suspended creator\'s link, even with a valid proof (S-F6)', {
+      actor: { kind: 'link', link: { ...protectedLink, creatorSuspended: true }, passwordProof: proof },
     }, 'LINK_REVOKED'],
     ['wrong file', { actor: asLink({ fileId: 'other' }) }, 'RESOURCE_UNAVAILABLE'],
     ['wrong workspace', { actor: asLink({ workspaceId: 'other' }) }, 'TENANT_MISMATCH'],

@@ -32,15 +32,24 @@ export class Auth extends Context.Service<
     /** Resolves the session from request headers (cookie). None for no, expired or invalid session. */
     readonly readSession: (headers: Headers) => Effect.Effect<Option.Option<SessionSummary>, AuthError>
     /**
-     * Stores the active workspace on the session. The caller (switchWorkspace) has already decided the actor may
-     * use it; this only checks that the workspace exists and is not archived. `null` clears the selection.
+     * Stores the active workspace on the session. Only `workspaces.ts` (canSelect) mints a `SelectableWorkspaceId`, so
+     * the actor's access is decided before this call by type; this only checks that the workspace exists and is not
+     * archived. `null` clears the selection.
      */
     readonly setActiveWorkspace: (
       headers: Headers,
-      workspaceId: string | null,
+      workspaceId: SelectableWorkspaceId | null,
     ) => Effect.Effect<{ readonly headers: Headers }, Unauthenticated | WorkspaceUnavailable | AuthError>
   }
 >()('vizcad/Auth') {}
+
+declare const selectable: unique symbol
+/**
+ * A workspace id the current actor was just found allowed to select (review 2026-12-07 S-F10). A capability, not a
+ * format: only `canSelect` in programs/workspaces.ts creates one (`workspaceBrands.test.ts` checks that), so a new
+ * caller cannot store a workspace on the session without asking it first.
+ */
+export type SelectableWorkspaceId = string & { readonly [selectable]: true }
 
 /** State of the in-memory layer, exposed for assertions and setup. */
 export interface MemoryAuthState {

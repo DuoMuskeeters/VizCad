@@ -15,7 +15,7 @@ import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { authorizeGrant, checkExpiry, fileContext, memberRole, projectContext } from './access'
 import { limitInvites, normalizeEmail, sendInvitation } from './invitationMail'
-import { activity, authorize, type Caller, guard, liveGuestScope, newId, nowSeconds, runBatch, stillRole, toDate, toSeconds } from './shared'
+import { accountOf, activity, authorize, type Caller, guard, liveGuestScope, mergeGuestGrant, newId, notSuspended, nowSeconds, runBatch, stillRole, toDate, toSeconds } from './shared'
 
 export type GuestLevel = 'view' | 'comment' | 'download'
 export type GuestTarget = { readonly fileId: string } | { readonly projectId: string }
@@ -150,8 +150,12 @@ export const acceptGuestInvitation = Effect.fn('acceptGuestInvitation')(function
 
   const current = yield* memberRole(workspaceId, caller.userId).pipe(Effect.option)
   if (current._tag === 'Some' && current.value !== 'guest') return yield* new RoleConflict()
-  // The inviter must still be allowed to share this target at this level and duration.
-  const inviter: Caller = { userId: invitation.inviterId, email: '', emailVerified: true, requestId: caller.requestId, ip: null }
+  // The inviter must still be allowed to share this target at this level and duration, as the account is now: a
+  // suspended inviter's invitations stop granting, and an unverified one is judged unverified (S-F6).
+  const account = yield* accountOf(invitation.inviterId, now)
+  // Sending needs a verified address (inviteGuest, inviteMember); accepting holds the inviter to the same rule.
+  if (account === undefined || account.suspended || !account.emailVerified) return yield* new InvitationUnavailable()
+  const inviter: Caller = { userId: invitation.inviterId, email: account.email, emailVerified: account.emailVerified, requestId: caller.requestId, ip: null }
   const { still } = yield* guestGrantDecision(inviter, workspaceId, target, invitation.level, toSeconds(invitation.accessExpiresAt)).pipe(
     Effect.catchTags({
       PermissionDenied: () => Effect.fail(new InvitationUnavailable()),
@@ -172,6 +176,7 @@ export const acceptGuestInvitation = Effect.fn('acceptGuestInvitation')(function
   const conditions = [
     sql`EXISTS (SELECT 1 FROM resource_invitations WHERE id = ${invitation.id} AND status = 'pending' AND expiresAt > ${now})`,
     still,
+    notSuspended(invitation.inviterId, now),
     current._tag === 'Some'
       ? stillRole(workspaceId, caller.userId, ['guest'])
       : sql`NOT EXISTS (SELECT 1 FROM member WHERE organizationId = ${workspaceId} AND userId = ${caller.userId})`,
@@ -179,6 +184,8 @@ export const acceptGuestInvitation = Effect.fn('acceptGuestInvitation')(function
   ]
   const at = toDate(now)
   const accessExpiresAt = invitation.accessExpiresAt
+  // An existing grant is merged, never lowered: a weaker or shorter invitation keeps what the guest already has (S-F7).
+  const incoming = { level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, at }
   const memberId = yield* newId
   const activityId = yield* newId
   yield* runBatch((d) => [
@@ -190,14 +197,14 @@ export const acceptGuestInvitation = Effect.fn('acceptGuestInvitation')(function
         .values({ workspaceId, fileId: target.fileId, userId: caller.userId, level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, source: 'grant', createdAt: at, updatedAt: at })
         .onConflictDoUpdate({
           target: [schema.fileAccess.fileId, schema.fileAccess.userId],
-          set: { level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, updatedAt: at },
+          set: mergeGuestGrant(schema.fileAccess, incoming, now),
           setWhere: eq(schema.fileAccess.source, 'grant'),
         })
       : d.insert(schema.projectAccess)
         .values({ workspaceId, projectId: target.projectId, userId: caller.userId, level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, createdAt: at, updatedAt: at })
         .onConflictDoUpdate({
           target: [schema.projectAccess.projectId, schema.projectAccess.userId],
-          set: { level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, updatedAt: at },
+          set: mergeGuestGrant(schema.projectAccess, incoming, now),
         }),
     activity(d, { workspaceId, caller, targetKind: 'guest_invitation', targetId: invitation.id, action: 'guest.joined', at: now }, activityId),
   ]).pipe(

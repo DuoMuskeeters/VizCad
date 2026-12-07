@@ -1,6 +1,6 @@
 import { type AnyColumn, and, eq, gt, or, type SQL, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
-import { Clock, Effect, Option, Predicate } from 'effect'
+import { Cause, Clock, Effect, Option, Predicate } from 'effect'
 import * as schema from '../db/schema'
 import {
   DbError,
@@ -10,7 +10,8 @@ import {
   WorkspaceUnavailable,
   WriteConflict,
 } from '../errors'
-import { type DenialReason, decidePermission, type PermissionInput, type WorkspaceRole } from '../permissions'
+import { ACCESS_LEVELS, type DenialReason, decidePermission, type PermissionInput, type WorkspaceRole } from '../permissions'
+import { isBanned } from '../services/accountStatus'
 import { type Database, Db } from '../services/Db'
 import { fromUnixSeconds, millisToUnixSeconds, toUnixSeconds } from '../time'
 
@@ -319,3 +320,65 @@ export const notExpired = (column: typeof schema.invitation.expiresAt | typeof s
 export const pendingInvitation = (now: number) =>
   and(eq(schema.invitation.status, 'pending'), notExpired(schema.invitation.expiresAt, now))
 
+
+/** The tag of a failure for logs: the typed error's `_tag`, or `Defect` for a thrown or unexpected one. Never its payload. */
+export const causeTag = (cause: Cause.Cause<unknown>) =>
+  Option.match(Cause.findErrorOption(cause), {
+    onNone: () => 'Defect',
+    onSome: (error) => (Predicate.hasProperty(error, '_tag') && Predicate.isString(error._tag) ? error._tag : 'Unknown'),
+  })
+
+/**
+ * One item of a background loop: any failure of this item, a typed error or a defect, is logged with `label`, the item's
+ * id and the error tag, and the result is `undefined`, so one poisoned row never stops the rest of the loop or the
+ * jobs after it (review 2026-12-07 S-F3). Cron loops run each item through here (cronIsolation.test.ts).
+ */
+export const isolated = <A, E, R>(label: string, id: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A | undefined, never, R> =>
+  effect.pipe(
+    Effect.catchCause((cause) =>
+      Effect.logError('background item failed').pipe(Effect.annotateLogs({ label, id, error: causeTag(cause) }), Effect.as(undefined))),
+  )
+
+/**
+ * A stored inviter as the account is now: its real address and verification, and whether the platform suspended it
+ * (review 2026-12-07 S-F6). `undefined` when the account is gone.
+ */
+export const accountOf = Effect.fnUntraced(function* (userId: string, now: number) {
+  const db = yield* Db
+  const u = schema.user
+  const [row] = yield* db.use((d) =>
+    d.select({ email: u.email, emailVerified: u.emailVerified, banned: u.banned, banExpires: u.banExpires }).from(u).where(eq(u.id, userId)).limit(1))
+  return row === undefined ? undefined : { email: row.email, emailVerified: row.emailVerified, suspended: isBanned(row, now * 1000) }
+})
+
+/** Write-time condition: the account is not suspended (a ban that has not expired), for guarded batches. */
+export const notSuspended = (userId: string, now: number) =>
+  sql`NOT EXISTS (SELECT 1 FROM user WHERE id = ${userId} AND banned = 1 AND (banExpires IS NULL OR banExpires > ${now}))`
+
+/** SQL rank of a level column (0 for anything unknown), in permissions.ts order. */
+const levelRank = (level: SQL) =>
+  sql`(CASE ${level} ${sql.join(ACCESS_LEVELS.map((name, i) => sql`WHEN ${name} THEN ${i + 1}`), sql` `)} ELSE 0 END)`
+
+/**
+ * The `ON CONFLICT DO UPDATE` set for a guest grant that arrives on top of an existing row (an accepted invitation): the
+ * result is never weaker than the live grant already there, and never a mix of two grants (review 2026-12-07 S-F7).
+ * The invitation replaces the row whole (level, expiry, granter) only when the row is no longer live (expired, or no
+ * expiry, worth nothing to a guest) or the invitation is at least as strong on both level and expiry; otherwise the row
+ * stays as it is. Mixing the higher level of one with the later expiry of the other would create access nobody granted.
+ * An explicit grant from the share dialog is a replacement, not a merge, and does not use this.
+ */
+export const mergeGuestGrant = (
+  table: typeof schema.fileAccess | typeof schema.projectAccess,
+  incoming: { readonly level: string; readonly expiresAt: Date; readonly grantedByUserId: string; readonly at: Date },
+  now: number,
+) => {
+  const live = sql`(${table.expiresAt} IS NOT NULL AND ${table.expiresAt} > ${now})`
+  const dominates = sql`(${levelRank(sql`${incoming.level}`)} >= ${levelRank(sql`${table.level}`)} AND ${toSeconds(incoming.expiresAt)} >= ${table.expiresAt})`
+  const keeps = sql`(${live} AND NOT ${dominates})`
+  return {
+    level: sql`CASE WHEN ${keeps} THEN ${table.level} ELSE ${incoming.level} END`,
+    expiresAt: sql`CASE WHEN ${keeps} THEN ${table.expiresAt} ELSE ${toSeconds(incoming.expiresAt)} END`,
+    grantedByUserId: sql`CASE WHEN ${keeps} THEN ${table.grantedByUserId} ELSE ${incoming.grantedByUserId} END`,
+    updatedAt: sql`CASE WHEN ${keeps} THEN ${table.updatedAt} ELSE ${toSeconds(incoming.at)} END`,
+  }
+}

@@ -10,7 +10,7 @@ import { defaultPlan, Entitlements } from '../services/Entitlements'
 import { fileGrantsOf, loadScope, openFile, personOf, scopedInput } from './fileContext'
 import { drainStorageDeletions } from './storageCleanup'
 import {
-  activity, authorize, type Caller, guard, newUlid, nowSeconds, runBatch, stillRole, toDate,
+  activity, authorize, type Caller, guard, isolated, newUlid, nowSeconds, runBatch, stillRole, toDate,
 } from './shared'
 
 const DAY = 24 * 60 * 60
@@ -258,6 +258,7 @@ export const purgeExpiredTrash = Effect.fn('purgeExpiredTrash')(function* () {
   const minCutoff = now - defaultPlan.trashRetentionDays * DAY
   const retention = new Map<string, number>()
   let purged = 0
+  let failed = 0
   let after: { readonly start: number; readonly id: string } | null = null
   for (let page = 0; page < PURGE_MAX_PAGES && purged < PURGE_FILES_PER_RUN; page++) {
     const cursor = after
@@ -269,20 +270,29 @@ export const purgeExpiredTrash = Effect.fn('purgeExpiredTrash')(function* () {
     )
     for (const row of batch) {
       if (purged >= PURGE_FILES_PER_RUN) break
-      if (row.workspaceId === null) continue
-      let days = retention.get(row.workspaceId)
-      if (days === undefined) {
-        days = (yield* entitlements.limits(row.workspaceId)).trashRetentionDays
-        retention.set(row.workspaceId, days)
-      }
-      const cutoff = now - days * DAY
-      if (row.start >= cutoff) continue
-      const done = yield* purgeOne(null, row.workspaceId, row.id, null, now, { floor, cutoff }).pipe(Effect.as(true), Effect.catchTag('WriteConflict', () => Effect.succeed(false)))
-      if (done) purged++
+      const workspaceId = row.workspaceId
+      if (workspaceId === null) continue
+      // Each file on its own (S-F3): a file that keeps failing (a legacy row, a foreign key) is logged and skipped; the
+      // cursor moves past it, so it never blocks retention for every file after it.
+      const outcome = yield* isolated('trash.purge', row.id, Effect.gen(function* () {
+        let days = retention.get(workspaceId)
+        if (days === undefined) {
+          days = (yield* entitlements.limits(workspaceId)).trashRetentionDays
+          retention.set(workspaceId, days)
+        }
+        const cutoff = now - days * DAY
+        if (row.start >= cutoff) return 'kept' as const
+        return yield* purgeOne(null, workspaceId, row.id, null, now, { floor, cutoff }).pipe(
+          Effect.as('purged' as const),
+          Effect.catchTag('WriteConflict', () => Effect.succeed('conflict' as const)),
+        )
+      }))
+      if (outcome === 'purged') purged++
+      if (outcome === undefined) failed++
     }
     const last = batch[batch.length - 1]
     if (batch.length < PURGE_FILES_PER_RUN || last === undefined) break
     after = { start: last.start, id: last.id }
   }
-  return { purged }
+  return { purged, failed }
 })

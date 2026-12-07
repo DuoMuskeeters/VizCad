@@ -1,6 +1,6 @@
 import { Effect, type Layer, Option } from 'effect'
 import { ResourceUnavailable, type AppError } from '../errors'
-import { Storage } from '../services/Storage'
+import { type ObjectInfo, Storage } from '../services/Storage'
 import { decodeComponent } from '../uri'
 import { handle, type RequestMeta } from './respond'
 
@@ -28,25 +28,46 @@ export const blogImageKeyOf = (pathname: string): string | null => {
   return key
 }
 
+const CACHE_CONTROL = 'public, max-age=31536000, immutable'
+const bareEtag = (etag: string) => etag.trim().replace(/^W\//, '').replace(/"/g, '')
+
+/** Whether an `If-None-Match` header names this ETag (weak comparison, RFC 9110 §13.1.2; `*` matches any). */
+const noneMatch = (header: string, etag: string) => header.split(',').some((tag) => tag.trim() === '*' || bareEtag(tag) === bareEtag(etag))
+
+const headersOf = ({ contentType, etag, size }: ObjectInfo): Record<string, string> => {
+  // Legacy default: objects stored without a type were served as JPEG.
+  const type = (contentType ?? 'image/jpeg').toLowerCase()
+  return {
+    'content-type': type,
+    'content-length': String(size),
+    'cache-control': CACHE_CONTROL,
+    etag: `"${bareEtag(etag)}"`,
+    'x-content-type-options': 'nosniff',
+    ...(RASTER.has(type.split(';')[0]?.trim() ?? '') ? {} : { 'content-security-policy': 'sandbox' }),
+  }
+}
+
+/**
+ * HEAD and a revalidation (`If-None-Match`) read only the object's metadata: no R2 body is opened that nobody reads
+ * (review 2026-12-07 S-F12), and a matching ETag is a 304 without the bytes.
+ */
 export const blogImage = (request: Request) =>
   Effect.gen(function* () {
     const key = blogImageKeyOf(new URL(request.url).pathname)
     if (key === null) return yield* new ResourceUnavailable()
     const storage = yield* Storage
+    const ifNoneMatch = request.headers.get('if-none-match')
+    if (request.method === 'HEAD' || ifNoneMatch !== null) {
+      const info = yield* storage.head(key)
+      if (Option.isNone(info)) return yield* new ResourceUnavailable()
+      if (ifNoneMatch !== null && noneMatch(ifNoneMatch, info.value.etag)) {
+        return new Response(null, { status: 304, headers: { etag: `"${bareEtag(info.value.etag)}"`, 'cache-control': CACHE_CONTROL } })
+      }
+      if (request.method === 'HEAD') return new Response(null, { status: 200, headers: headersOf(info.value) })
+    }
     const object = yield* storage.get(key)
     if (Option.isNone(object)) return yield* new ResourceUnavailable()
-    const { body, contentType, etag, size } = object.value
-    // Legacy default: objects stored without a type were served as JPEG.
-    const type = (contentType ?? 'image/jpeg').toLowerCase()
-    const headers: Record<string, string> = {
-      'content-type': type,
-      'content-length': String(size),
-      'cache-control': 'public, max-age=31536000, immutable',
-      etag: `"${etag.replace(/^W\//, '').replace(/"/g, '')}"`,
-      'x-content-type-options': 'nosniff',
-      ...(RASTER.has(type.split(';')[0]?.trim() ?? '') ? {} : { 'content-security-policy': 'sandbox' }),
-    }
-    return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers })
+    return new Response(object.value.body, { status: 200, headers: headersOf(object.value) })
   })
 
 export const blogImageResponse = (request: Request, layer: Layer.Layer<Storage, AppError>, meta: RequestMeta) =>

@@ -18,7 +18,7 @@ export interface CachePurge {
 export type AppEnv = 'production' | 'staging' | 'development'
 
 /** Operations the shared RateLimit service protects (docs/08 §1). Each has a per-target and a per-IP counter. */
-export const rateLimitActions = ['signIn', 'signUp', 'passwordReset', 'verificationEmail', 'invite', 'inviteAccept', 'inviteLookup', 'createWorkspace', 'upload', 'linkOpen', 'linkScene', 'linkPassword', 'linkPasswordLink', 'thumbnailPut', 'comment', 'derivativeStart', 'cmsWrite', 'cmsAsset', 'contact'] as const
+export const rateLimitActions = ['signIn', 'signUp', 'passwordReset', 'verificationEmail', 'invite', 'inviteAccept', 'inviteLookup', 'createWorkspace', 'upload', 'linkOpen', 'linkScene', 'linkDeliver', 'linkPassword', 'linkPasswordFree', 'linkPasswordLink', 'thumbnailPut', 'comment', 'derivativeStart', 'cmsWrite', 'cmsAsset', 'contact'] as const
 export type RateLimitAction = (typeof rateLimitActions)[number]
 
 export type { RateLimitRule }
@@ -67,12 +67,21 @@ export const defaultRateLimits: Record<RateLimitAction, RateLimitRules> = {
   // The shared page's scene record (`/s/{token}/scene`, docs/11 §3.1): per IP, before the token is looked up. Its own
   // counter, so reading the record never eats into opening links (one read per page open, plus reloads).
   linkScene: { target: { limit: 600, windowSeconds: 15 * 60 }, ip: { limit: 120, windowSeconds: 15 * 60 } },
+  // Shared-link bytes (`/s/{token}/content|model|thumbnail`, review 2026-12-07 S-F5): per IP and per link (the token's
+  // digest), before the token is looked up. Each call costs a D1 read, an audit write and an R2 read; a viewer makes a few
+  // per page open (Range requests included), a loop stops here.
+  linkDeliver: { target: { limit: 6000, windowSeconds: 15 * 60 }, ip: { limit: 600, windowSeconds: 15 * 60 } },
   // Link password tries. The target is `<ip>|<link digest>` (one visitor on one link), so a stranger cannot lock the real
   // recipient out; the IP counter bounds guessing across links. Turnstile joins in after three failures (programs/shareLinks.ts).
   linkPassword: { target: { limit: 10, windowSeconds: 15 * 60 }, ip: { limit: 30, windowSeconds: 15 * 60 } },
-  // Link password tries across every visitor (target = link digest, no IP), counted before PBKDF2 so parallel requests
-  // cannot slip past the failure-log threshold of Turnstile. Past it the answer is 429 for everyone until the window ends.
-  linkPasswordLink: { target: { limit: 30, windowSeconds: 15 * 60 }, ip: { limit: 30, windowSeconds: 15 * 60 } },
+  // Link password tries without Turnstile across every visitor (target = link digest, no IP), counted atomically before the
+  // hashing: past ten the next tries need Turnstile, even when parallel guesses have not written their failures to the
+  // security log yet (review 2026-12-07 S-F4). Exceeding it never answers 429, it asks for Turnstile.
+  linkPasswordFree: { target: { limit: 10, windowSeconds: 15 * 60 }, ip: { limit: 10, windowSeconds: 15 * 60 } },
+  // Link password tries across every visitor (target = link digest, no IP): a last-resort cap. Past ten failures on a link
+  // every try needs Turnstile (programs/shareLinks.ts) and only tries that reach PBKDF2 count, so a few addresses cannot
+  // lock the real recipient out (review 2026-12-07 S-F4); the cap only stops a Turnstile-solving flood.
+  linkPasswordLink: { target: { limit: 300, windowSeconds: 15 * 60 }, ip: { limit: 300, windowSeconds: 15 * 60 } },
   // Thumbnail uploads (`putThumbnail`): per user.
   thumbnailPut: { target: { limit: 120, windowSeconds: 60 * 60 }, ip: { limit: 240, windowSeconds: 60 * 60 } },
   // GLB derivative uploads (docs/11 §2.3): one per file open or upload; a loop of retries stops here.

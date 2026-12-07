@@ -31,15 +31,19 @@ const toSqlite = (value: unknown): SQLInputValue | Error => {
   return new TypeError(`D1_TYPE_ERROR: Type "${typeof value}" not supported`)
 }
 
+/** Called with every statement the database runs, after binding (the query-plan test EXPLAINs them). */
+export type StatementObserver = (sql: string, params: ReadonlyArray<SQLInputValue>) => void
+
 class MemoryStatement {
   constructor(
     private readonly db: DatabaseSync,
     readonly sql: string,
     private readonly params: ReadonlyArray<unknown> = [],
+    private readonly observe?: StatementObserver,
   ) {}
 
   bind(...values: ReadonlyArray<unknown>) {
-    return new MemoryStatement(this.db, this.sql, values)
+    return new MemoryStatement(this.db, this.sql, values, this.observe)
   }
 
   /** Prepares and binds; returns an Error instead of throwing so callers can reject. */
@@ -53,6 +57,7 @@ class MemoryStatement {
       if (converted instanceof Error) return converted
       params.push(converted)
     }
+    this.observe?.(this.sql, params)
     return { stmt: this.db.prepare(this.sql), params }
   }
 
@@ -150,7 +155,7 @@ export const applyMigrations = (db: DatabaseSync, range: { from?: number; to?: n
   }
 }
 
-export const openMemoryD1 = (options: { migrate?: boolean; nowMillis?: () => number } = {}): MemoryD1 => {
+export const openMemoryD1 = (options: { migrate?: boolean; nowMillis?: () => number; observe?: StatementObserver } = {}): MemoryD1 => {
   const sqlite = new DatabaseSync(':memory:')
   // SQL `unixepoch()` follows the test clock instead of the wall clock (zero-argument form only).
   const nowMillis = options.nowMillis
@@ -159,7 +164,7 @@ export const openMemoryD1 = (options: { migrate?: boolean; nowMillis?: () => num
   if (options.migrate !== false) applyMigrations(sqlite)
 
   const binding = {
-    prepare: (sql: string) => new MemoryStatement(sqlite, sql),
+    prepare: (sql: string) => new MemoryStatement(sqlite, sql, [], options.observe),
     // D1 runs a batch as one SQL transaction: any failure rolls back every statement. BEGIN..COMMIT runs in
     // one synchronous call, so no other query can interleave and be swept into (or rolled back with) it.
     batch: (statements: ReadonlyArray<MemoryStatement>) => settle(() => runBatch(sqlite, statements)),
