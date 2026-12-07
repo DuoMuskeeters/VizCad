@@ -423,12 +423,15 @@ describe('putThumbnail', () => {
       yield* world
       yield* seedStoredFile('f1', 'bob', 'acme', CONTENT)
       const real = yield* Storage
+      const db = yield* Db
       const queuedAtPut: Array<boolean> = []
       // The isolate dies after R2 stored the object: the put succeeds, then the request is gone (a defect, no error handler runs).
       const dying = Storage.of({
         ...real,
         put: (key, body, options) =>
           rows('storageDeletions').pipe(
+            Effect.orDie,
+            Effect.provideService(Db, db),
             Effect.tap((queued) => Effect.sync(() => queuedAtPut.push(queued.some((r) => r.key === key)))),
             Effect.andThen(real.put(key, body, options)),
             Effect.andThen(Effect.die('isolate evicted')),

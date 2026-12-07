@@ -34,8 +34,8 @@ describe('storage.put in programs', () => {
       lines.forEach((line, at) => {
         if (!/\bstorage\.put\(/.test(line)) return
         const before = lines.slice(Math.max(0, at - 40), at)
-        const start = before.findLastIndex((l) => /^export const|^const \w+ = Effect\.fn/.test(l))
-        if (!before.slice(start === -1 ? 0 : start).some((l) => /\breserveKey\(/.test(l))) missing.push(`${name}:${at + 1}`)
+        const starts = before.flatMap((l, i) => (/^export const|^const \w+ = Effect\.fn/.test(l) ? [i] : []))
+        if (!before.slice(starts.at(-1) ?? 0).some((l) => /\breserveKey\(/.test(l))) missing.push(`${name}:${at + 1}`)
       })
     }
     expect(missing).toEqual([])
