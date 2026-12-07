@@ -83,6 +83,7 @@ Sağlayıcılar (26 Kasım kararı): **Codex artık kullanılmıyor.** İşler C
 - [ ] Production D1'in salt-okunur kopyasıyla migration provası, veri doğrulama scripti. **Kullanıcı onayı: `wrangler d1 export --remote`**
 - [ ] Mobil QA, Lighthouse, erişilebilirlik.
 - [ ] Yasal metinler geçişten önce yayında olmalı: footer gizlilik/şartlar/çerezler/KVKK linkleri yayımlanmamış belgede 404 verir (docs/12 §6.2). Q9 işaretleri kapanmalı, avukat okumalı. Workers Paid'e geçilirse gizlilik metnindeki D1 geçmişi 7 → 30 gün güncellenmeli. Footer yasal linkleri ziyaretçinin diline (`/tr/legal/...`) yönlenmeli.
+- [ ] Oturum çerezini `__Secure-better-auth.session_token`'dan `__Host-` önekli bir ada taşı (better-auth cookie adı seçeneği; `sessionCookie.ts` `sessionCookieName` aynı adı okumalı). `__Host-` Domain kabul etmez, kardeş alt alan çerez atamaz (inceleme 2026-12-07 S-F9). Herkesi bir kez çıkışa düşürür: geçişle aynı anda yap, duyuruda söyle. O zamana kadar aynı adda iki çerez oturumsuz sayılır (`readCookie`).
 - [ ] `rewrite` → `main`, viz-cad.com geçişi, duyuru. **Kullanıcı onayı: tarih ve geçiş**
 
 ## Kullanıcıya sorulacaklar (yalnızca bunlar)

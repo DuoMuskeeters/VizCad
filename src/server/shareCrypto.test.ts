@@ -177,6 +177,11 @@ describe('password proof cookie', () => {
     assert.isUndefined(cookieValue('a=1', 'b'))
     assert.isUndefined(cookieValue(null, 'b'))
   })
+
+  it('reads two cookies of the same name as none (a sibling subdomain cannot shadow the proof, S-F9)', () => {
+    assert.isUndefined(cookieValue('b=planted; a=1; b=2', 'b'))
+    assert.isUndefined(cookieValue('b=2; b=2', 'b'))
+  })
 })
 
 describe('password hash cost', () => {

@@ -361,6 +361,26 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
       }).pipe(Effect.provide(layer))
     })
 
+    it.effect('two session cookies of the same name read as signed out, in readSession and get-session (S-F9)', () => {
+      const { layer } = setup()
+      return Effect.gen(function* () {
+        const own = yield* signedIn()
+        const planted = yield* signedIn('mallory@example.com')
+        const name = own.slice(0, own.indexOf('='))
+        assert.strictEqual(readCookie(`${planted}; ${own}`, name), undefined)
+        assert.isDefined(readCookie(`other=1; ${own}`, name))
+        // A sibling subdomain's `Domain=` cookie with a longer path is sent first; neither session may be picked.
+        for (const header of [`${planted}; ${own}`, `${own}; ${planted}`, `${own}; ${own}`]) {
+          assert.isTrue(Option.isNone(yield* Auth.use((a) => a.readSession(new Headers({ cookie: header })))), header)
+          const body = yield* handle(get('get-session', header)).pipe(Effect.flatMap((r) => Effect.promise(() => r.json() as Promise<unknown>)))
+          assert.isNull(body, header)
+          // The SDK's own endpoints get the header without the repeated cookie, so they see no session either.
+          assert.strictEqual((yield* handle(get('list-sessions', header))).status, 401, header)
+        }
+        assert.strictEqual((yield* handle(get('list-sessions', own))).status, 200)
+      }).pipe(Effect.provide(layer))
+    })
+
     it.effect('an expired session is none and its row is deleted; an old one is extended', () => {
       const { d1, layer } = setup()
       return Effect.gen(function* () {

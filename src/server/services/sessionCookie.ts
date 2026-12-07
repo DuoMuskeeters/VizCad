@@ -31,17 +31,36 @@ const decodeValue = (value: string): string => {
   return decoder.decode(new Uint8Array(bytes))
 }
 
-/** A cookie's value from a `Cookie` header (first match wins, one layer of quotes and percent-encoding removed). */
+/**
+ * A cookie's value from a `Cookie` header (one layer of quotes and percent-encoding removed). Two cookies of the same name
+ * read as none: a sibling subdomain can set a `Domain=.viz-cad.com` cookie with a longer path, which the browser sends
+ * first, so "first match wins" would let it plant its own session (review 2026-12-07 S-F9).
+ */
 export const readCookie = (header: string | null, name: string): string | undefined => {
   if (header === null) return undefined
+  let found: string | undefined
   for (const part of header.split(';')) {
     const eq = part.indexOf('=')
     if (eq === -1 || part.slice(0, eq).trim() !== name) continue
-    let value = part.slice(eq + 1).trim()
-    if (value.codePointAt(0) === 34) value = value.slice(1, -1)
-    return decodeValue(value)
+    if (found !== undefined) return undefined
+    found = part.slice(eq + 1).trim()
   }
-  return undefined
+  if (found === undefined) return undefined
+  return decodeValue(found.codePointAt(0) === 34 ? found.slice(1, -1) : found)
+}
+
+/**
+ * The `Cookie` header without every cookie whose name appears more than once, or undefined when nothing repeats. The
+ * better-auth SDK reads "first match wins"; requests it handles get this header, so it sees the same session
+ * `readCookie` does (none).
+ */
+export const withoutRepeatedCookies = (header: string | null): string | undefined => {
+  if (header === null) return undefined
+  const parts = header.split(';').map((part) => ({ part, name: part.slice(0, Math.max(part.indexOf('='), 0)).trim() }))
+  const counts = new Map<string, number>()
+  for (const { name } of parts) counts.set(name, (counts.get(name) ?? 0) + 1)
+  if (![...counts].some(([name, n]) => name !== '' && n > 1)) return undefined
+  return parts.filter(({ name }) => name === '' || counts.get(name) === 1).map(({ part }) => part.trim()).join('; ')
 }
 
 const fromBase64 = (text: string): Uint8Array<ArrayBuffer> | null => {
