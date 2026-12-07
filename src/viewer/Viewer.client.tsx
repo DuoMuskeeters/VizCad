@@ -358,8 +358,13 @@ const Viewer = ({
     try {
       scene.current = createScene(host.current, canvasLabel, {
         onPick: (path) => studioRef.current?.onPick(path),
-        // Nothing on screen yet (waiting for a tap): a new canvas quietly. Otherwise the person is told and reloads.
-        onContextLost: () => (phaseRef.current.status === 'idle' ? setSceneKey((key) => key + 1) : dispatch({ type: 'fail', code: 'context_lost' })),
+        // No model on screen and none loading (a wait for a tap, an error): a new canvas quietly; the state stays. Over a
+        // load or an open model the person is told and reloads.
+        onContextLost: () => {
+          const status = phaseRef.current.status
+          if (status === 'idle' || status === 'error') return setSceneKey((key) => key + 1)
+          dispatch({ type: 'fail', code: 'context_lost' })
+        },
         onContextRestored: () => dispatch({ type: 'restored' }),
       })
     } catch (error) {

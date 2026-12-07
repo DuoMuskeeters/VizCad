@@ -289,6 +289,17 @@ describe('Viewer', () => {
     expect(mocks.sceneOptions).toHaveLength(2)
   })
 
+  it('a lost context over a stored error keeps that error and only builds a new scene: no Reload, no load', async () => {
+    render(wrap(<Viewer {...props} name="Pump.step" extension="step" start={{ failed: 'corrupt' }} />))
+    const text = 'The file could not be read. It may be damaged.'
+    expect(screen.getByText(text, { selector: 'p:not([role=status])' })).toBeInTheDocument()
+    await act(async () => mocks.sceneOptions[0]!.onContextLost!())
+    expect(screen.getByText(text, { selector: 'p:not([role=status])' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reload view' })).not.toBeInTheDocument()
+    expect(mocks.sceneOptions).toHaveLength(2)
+    expect(mocks.download).not.toHaveBeenCalled()
+  })
+
   it('a lost context before anything is shown only builds a new scene: no message, no download', async () => {
     render(wrap(<Viewer {...props} start="tap" source="derivative" modelBytes={6_200_000} />))
     await act(async () => mocks.sceneOptions[0]!.onContextLost!())

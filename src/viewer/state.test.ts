@@ -76,7 +76,14 @@ describe('viewerReducer', () => {
     expect(errorActions('context_lost')).toEqual({ retry: false, newVersion: false, reload: true })
   })
 
-  it('a lost GPU context is an error from any state, like webgl (V-F11)', () => {
+  it('a lost GPU context is an error over a load or an open model only; a stored error or a wait stays (V-F11)', () => {
+    const stored = initialViewerState({ failed: 'corrupt' })
+    expect(run(stored, { type: 'fail', code: 'context_lost' })).toBe(stored)
+    const tooLarge = run(initialViewerState('auto'), { type: 'fail', code: 'too_large' })
+    expect(run(tooLarge, { type: 'fail', code: 'context_lost' })).toBe(tooLarge)
+    const phone = initialViewerState('phone')
+    expect(run(phone, { type: 'fail', code: 'context_lost' })).toBe(phone)
+    expect(run(initialViewerState('auto'), { type: 'fail', code: 'context_lost' }).phase).toEqual({ status: 'error', code: 'context_lost' })
     const ready = run(initialViewerState('auto'), { type: 'ready', stats: { triangles: 1, nodes: 1, parts: 1, bbox: { min: [0, 0, 0], max: [1, 1, 1] }, ms: 1 } })
     expect(run(ready, { type: 'fail', code: 'context_lost' }).phase).toMatchObject({ status: 'error', code: 'context_lost' })
     expect(run(ready, { type: 'fail', code: 'corrupt' }).phase.status).toBe('ready')

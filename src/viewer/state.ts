@@ -97,7 +97,8 @@ export const viewerReducer = (state: ViewerState, action: ViewerAction): ViewerS
       if (state.phase.status !== 'loading') return state
       return { ...state, phase: { status: 'ready', stats: action.stats }, rebuild: false }
     case 'fail':
-      if (state.phase.status !== 'loading' && action.code !== 'webgl' && action.code !== 'context_lost') return state
+      // A lost GPU context matters over a load or an open model; a wait or a stored error stays (only the scene is new).
+      if (action.code === 'context_lost' ? state.phase.status !== 'loading' && state.phase.status !== 'ready' : state.phase.status !== 'loading' && action.code !== 'webgl') return state
       return { ...state, phase: { status: 'error', code: action.code, ...(state.phase.status === 'ready' && action.code === 'context_lost' ? { resume: state.phase.stats } : {}) } }
     case 'restored':
       if (state.phase.status !== 'error' || state.phase.code !== 'context_lost') return state
