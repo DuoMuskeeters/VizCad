@@ -7,13 +7,13 @@ import { LOCALES, LOCALE_NAMES, useI18n, type Locale } from '#/i18n'
 import { paths } from '#/shared/marketingRoutes'
 
 const LanguageSelect = () => {
-  const { locale, setLocale, t } = useI18n()
+  const { chosen, setLocale, t } = useI18n()
   return (
     <label className="relative inline-flex h-11 items-center gap-1.5 rounded-md px-2.5 text-md font-medium text-text-2 hover:bg-hover hover:text-text">
       <Globe aria-hidden className="size-4" />
       <span className="sr-only">{t('common.language')}</span>
       <select
-        value={locale}
+        value={chosen}
         onChange={(event) => setLocale(event.target.value as Locale)}
         className="h-11 cursor-pointer appearance-none bg-transparent pr-1 text-md font-medium text-inherit focus-visible:outline-offset-2"
       >

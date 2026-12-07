@@ -238,11 +238,16 @@ export const tr: Record<I18nKey, string> = {
   ...toolsTr,
 }
 
-export const translations: Record<Locale, Record<I18nKey, string>> = {
-  en,
-  tr,
-  // German, Spanish, French fall back to English for missing keys as per specifications
-  de: { ...en },
-  es: { ...en },
-  fr: { ...en },
-}
+/**
+ * The app's dictionaries. German, Spanish and French app texts are not written yet (a known gap): those choices are served
+ * in English, and `<html lang>` says so (C-M2). Adding a locale here is the whole change once its texts exist.
+ */
+export const dictionaries = { en, tr } as const satisfies Partial<Record<Locale, Record<I18nKey, string>>>
+
+/** A locale the app has its own text for. */
+export type AppLocale = keyof typeof dictionaries
+
+const isAppLocale = (locale: Locale): locale is AppLocale => Object.hasOwn(dictionaries, locale)
+
+/** The language the app actually renders for a chosen locale. */
+export const servedLocale = (locale: Locale): AppLocale => (isAppLocale(locale) ? locale : 'en')

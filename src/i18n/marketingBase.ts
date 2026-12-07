@@ -37,9 +37,7 @@ export interface TextDef {
 export const faqItems = ['what', 'formats', 'install', 'share', 'guests', 'download', 'plan'] as const
 export type FaqItem = (typeof faqItems)[number]
 
-/** `{name}` → the parameter; unknown parameters stay as written. */
-export const formatText = (text: string, params: Readonly<Record<string, string | number>> = {}) =>
-  text.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (whole, name: string) => (Object.hasOwn(params, name) ? String(params[name]) : whole))
+export { formatText } from './format'
 
 export const sharedTexts = {
   // On every marketing page (a change purges the whole host, §7.4).

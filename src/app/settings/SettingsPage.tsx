@@ -36,7 +36,7 @@ const Row = ({ label, hint, children }: { label: string; hint?: string; children
 
 /** Profile, language, this workspace (read only: there is no rename operation yet) and sign-out. Plan and billing are an information text, nothing to press. */
 export const SettingsPage = () => {
-  const { t, locale, setLocale } = useI18n()
+  const { t, chosen, setLocale } = useI18n()
   const user = useUser()
   const { active } = useWorkspace()
   const { signOut, pending: signingOut } = useSignOut()
@@ -61,7 +61,7 @@ export const SettingsPage = () => {
         <Section id="settings-prefs" title={t('settings.prefs.title')} lead={t('settings.prefs.lead')}>
           <Field label={t('settings.prefs.language')} hint={t('settings.prefs.languageHint')}>
             <Select
-              value={locale}
+              value={chosen}
               onValueChange={(value) => setLocale(value as (typeof LOCALES)[number])}
               options={LOCALES.map((id) => ({ value: id, label: LOCALE_NAMES[id] }))}
             />
