@@ -74,9 +74,10 @@ export const defaultRateLimits: Record<RateLimitAction, RateLimitRules> = {
   // Link password tries. The target is `<ip>|<link digest>` (one visitor on one link), so a stranger cannot lock the real
   // recipient out; the IP counter bounds guessing across links. Turnstile joins in after three failures (programs/shareLinks.ts).
   linkPassword: { target: { limit: 10, windowSeconds: 15 * 60 }, ip: { limit: 30, windowSeconds: 15 * 60 } },
-  // Link password tries across every visitor (target = link digest, no IP), counted before PBKDF2 so parallel requests
-  // cannot slip past the failure-log threshold of Turnstile. Past it the answer is 429 for everyone until the window ends.
-  linkPasswordLink: { target: { limit: 30, windowSeconds: 15 * 60 }, ip: { limit: 30, windowSeconds: 15 * 60 } },
+  // Link password tries across every visitor (target = link digest, no IP): a last-resort cap. Past ten failures on a link
+  // every try needs Turnstile (programs/shareLinks.ts) and only tries that reach PBKDF2 count, so a few addresses cannot
+  // lock the real recipient out (review 2026-12-07 S-F4); the cap only stops a Turnstile-solving flood.
+  linkPasswordLink: { target: { limit: 300, windowSeconds: 15 * 60 }, ip: { limit: 300, windowSeconds: 15 * 60 } },
   // Thumbnail uploads (`putThumbnail`): per user.
   thumbnailPut: { target: { limit: 120, windowSeconds: 60 * 60 }, ip: { limit: 240, windowSeconds: 60 * 60 } },
   // GLB derivative uploads (docs/11 §2.3): one per file open or upload; a loop of retries stops here.
