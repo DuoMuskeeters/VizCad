@@ -128,7 +128,7 @@ const UploadRow = ({ item, preparing, onCancel, onRetry }: { item: UploadItem; p
           )}
         </div>
         {item.status === 'done' ? (
-          <Link to="/app/files/$id" params={{ id: item.fileId }} className="rounded-sm px-1 py-2 text-md font-medium text-accent hover:text-accent-hover">
+          <Link to="/app/files/$id" params={{ id: item.fileId }} className="inline-flex min-h-11 items-center rounded-sm px-1 text-md font-medium text-accent hover:text-accent-hover app:min-h-0 app:py-2">
             {t('upload.open')}
           </Link>
         ) : null}
@@ -143,7 +143,7 @@ const UploadRow = ({ item, preparing, onCancel, onRetry }: { item: UploadItem; p
         <div className="grid justify-items-start gap-1.5">
           <p className="text-sm text-text-2">{t(reasonKey[item.reason], { name: item.name, types: supportedTypesText })}</p>
           {retryable(item.reason) ? (
-            <Button onClick={onRetry} className="h-9 text-base">
+            <Button onClick={onRetry} className="text-base">
               {t('upload.retry')}
             </Button>
           ) : null}
