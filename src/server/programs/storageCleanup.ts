@@ -53,6 +53,9 @@ export interface DrainSummary {
  * references it any more, and its queue row goes away only after R2 confirmed. Failures back off exponentially.
  * `keys` limits the run to those keys (the rejection path tries its own key right away); without it, up to `limit` due rows.
  */
+/** A key for the logs: legacy keys end in the user's file name (`userId/fileId/<name>`), so the last segment is dropped. */
+const logKey = (key: string) => (key.includes('/') ? `${key.slice(0, key.lastIndexOf('/'))}/…` : key)
+
 export const drainStorageDeletions = Effect.fn('drainStorageDeletions')(function* (options: { readonly limit?: number; readonly keys?: ReadonlyArray<string> } = {}) {
   const db = yield* Db
   const storage = yield* Storage
@@ -70,7 +73,7 @@ export const drainStorageDeletions = Effect.fn('drainStorageDeletions')(function
   let failed = 0
   for (const row of rows) {
     // Each key on its own (S-F3): a D1 error on one row is logged and counted, the rest of the queue still drains.
-    const outcome = yield* isolated('storage.drain', row.key, Effect.gen(function* () {
+    const outcome = yield* isolated('storage.drain', logKey(row.key), Effect.gen(function* () {
       const drop = db.use((d) => d.delete(schema.storageDeletions).where(eq(schema.storageDeletions.key, row.key)))
       // Not due yet (an immediate `keys` run): the object is deleted as usual but the row stays for the final pass.
       const notDue = toSeconds(row.notBefore) > now

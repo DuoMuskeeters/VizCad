@@ -24,6 +24,7 @@ export const pruneAccessLog = Effect.fn('pruneAccessLog')(function* () {
   const log = schema.accessLog
   const minCutoff = toDate(now - defaultPlan.auditRetentionDays * DAY)
   let total = 0
+  let failed = 0
   let rounds = 0
   let afterWorkspace: string | null = null
   while (rounds < MAX_ROUNDS) {
@@ -35,7 +36,7 @@ export const pruneAccessLog = Effect.fn('pruneAccessLog')(function* () {
     )
     // Each workspace on its own (S-F3): one that fails is logged and the others are still pruned.
     for (const { workspaceId } of workspaces) {
-      yield* isolated('accessLog.prune', workspaceId, Effect.gen(function* () {
+      const outcome = yield* isolated('accessLog.prune', workspaceId, Effect.gen(function* () {
         const cutoff = toDate(now - (yield* entitlements.limits(workspaceId)).auditRetentionDays * DAY)
         while (rounds < MAX_ROUNDS) {
           rounds++
@@ -47,11 +48,13 @@ export const pruneAccessLog = Effect.fn('pruneAccessLog')(function* () {
           total += gone.length
           if (gone.length < PRUNE_BATCH) break
         }
+        return true
       }))
+      if (outcome === undefined) failed++
     }
     const last = workspaces[workspaces.length - 1]
     if (workspaces.length < WORKSPACES_PER_PAGE || last === undefined) break
     afterWorkspace = last.workspaceId
   }
-  return { deleted: total }
+  return { deleted: total, failed }
 })

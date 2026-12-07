@@ -45,10 +45,11 @@ describe('cron isolation', () => {
       assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 0, failed: 1 })
     })))
 
-  it.effect('the daily run with a poisoned file still runs every later job and does not fail', () =>
+  it.effect('the daily run with a poisoned file still runs every later job, then fails naming the purge', () =>
     run(Effect.gen(function* () {
       yield* expiredTrash
-      yield* runCron(DAILY)
+      const failure = yield* Effect.flip(runCron(DAILY))
+      assert.deepStrictEqual([failure._tag, 'jobs' in failure ? failure.jobs : []], ['CronJobsFailed', ['purgeExpiredTrash']])
       assert.deepStrictEqual((yield* rows('files')).map((f) => f.id), ['old0'])
     })))
 

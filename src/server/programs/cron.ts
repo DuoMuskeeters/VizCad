@@ -21,14 +21,23 @@ export const DAILY = '30 3 * * *'
 /** Edge cache purge queue (docs/12 §7.4 step 4). Its own invocation: nothing else shares its CPU and subrequest budget. */
 export const PURGE = '*/10 * * * *'
 
+/** Items a loop logged and skipped (`isolated`): a summary with `failed > 0`. */
+const itemsFailed = (summary: unknown) =>
+  typeof summary === 'object' && summary !== null && 'failed' in summary && typeof summary.failed === 'number' && summary.failed > 0
+
 /**
  * Runs one job; any failure, a typed error or a defect, is logged with the job's name and the error tag only and never
- * stops the next job (review 2026-12-07 S-F3). Returns whether the job succeeded.
+ * stops the next job (review 2026-12-07 S-F3). A job whose summary reports failed items counts as failed too, so a loop
+ * where every item fails never looks fine. Returns whether the job succeeded.
  */
 const job = <A, E, R>(name: string, run: Effect.Effect<A, E, R>) =>
   run.pipe(
-    Effect.flatMap((summary) => Effect.logInfo('cron job done').pipe(Effect.annotateLogs({ job: name, summary: JSON.stringify(summary) }))),
-    Effect.as(true),
+    Effect.flatMap((summary) => {
+      const fields = { job: name, summary: JSON.stringify(summary) }
+      return itemsFailed(summary)
+        ? Effect.logError('cron job had failed items').pipe(Effect.annotateLogs(fields), Effect.as(false))
+        : Effect.logInfo('cron job done').pipe(Effect.annotateLogs(fields), Effect.as(true))
+    }),
     Effect.catchCause((cause) => Effect.logError('cron job failed').pipe(Effect.annotateLogs({ job: name, error: causeTag(cause) }), Effect.as(false))),
   )
 
