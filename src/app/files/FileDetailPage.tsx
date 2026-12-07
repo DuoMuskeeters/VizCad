@@ -30,6 +30,7 @@ import { reportDerivativeFailure, uploadDerivative } from './derivative'
 import { failureKey } from '../errors'
 import { useSession } from '../session'
 import { useWorkspace } from '../workspace'
+import { useEscape } from '../useEscape'
 import { MoveDialog, RenameDialog } from './FileDialogs'
 import { FileMenu } from './FileMenu'
 import { ActivityTab, CommentsTab, useComments, VersionsTab, type CommentPins } from './FileTabs'
@@ -516,15 +517,8 @@ export const FileDetailPage = () => {
     if (folderShown) openTool(null)
   }, [folderShown, openTool])
 
-  // The phone sheet closes with Escape.
-  useEffect(() => {
-    if (sheet === null) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSheet(null)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [sheet, setSheet])
+  // The phone sheet closes with Escape (one layer at a time: a dialog over it closes first).
+  useEscape(sheet !== null, () => setSheet(null))
 
   if (state.status === 'loading')
     return (
