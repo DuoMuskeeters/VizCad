@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Building2, User } from 'lucide-react'
 import { Button } from '#/components/ui/Button'
@@ -9,6 +9,8 @@ import { Logo } from '#/components/ui/Logo'
 import { RadioCard, RadioCardGroup } from '#/components/ui/RadioCard'
 import { useToast } from '#/components/ui/Toast'
 import { Avatar } from '#/components/ui/Avatar'
+import { InlineAlert } from '#/components/ui/Notice'
+import { Skeleton } from '#/components/ui/Skeleton'
 import { useI18n } from '#/i18n'
 import type { WorkspaceSummary } from '../api'
 import { failureKey } from '../errors'
@@ -34,7 +36,64 @@ const Steps = ({ step, total, kind }: { step: number; total: number; kind: Kind 
   )
 }
 
-const Flow = () => {
+/** The page frame (logo and the signed-in address), around every state: loading, failed and the steps. */
+const Frame = ({ children }: { children: ReactNode }) => {
+  const user = useUser()
+  return (
+    <div className="min-h-dvh bg-bg">
+      <header className="flex h-16 items-center justify-between px-4 app:px-10">
+        <Logo alt="VizCad" className="text-[26px]" />
+        <span className="flex min-w-0 items-center gap-2 text-sm text-text-2">
+          <Avatar name={user.name} decorative size="sm" />
+          <span className="truncate">{user.email}</span>
+        </span>
+      </header>
+      <main className="mx-auto w-full max-w-130 px-4 pb-16 pt-6 app:pt-14">{children}</main>
+    </div>
+  )
+}
+
+/** The steps, or the loading skeleton and the load error (with retry) while the workspace list is not there (C-M8). */
+export const OnboardingFlow = () => {
+  const { t } = useI18n()
+  const { state, reload } = useWorkspaceState()
+  const [retrying, setRetrying] = useState(false)
+  if (state.status === 'error')
+    return (
+      <Frame>
+        <InlineAlert
+          title={t('app.error.loadTitle')}
+          action={
+            <Button
+              loading={retrying}
+              onClick={() => {
+                setRetrying(true)
+                void reload().finally(() => setRetrying(false))
+              }}
+            >
+              {t('common.retry')}
+            </Button>
+          }
+        >
+          {t(failureKey(state.failure))}
+        </InlineAlert>
+      </Frame>
+    )
+  return <Wizard />
+}
+
+const Loading = () => (
+  <Frame>
+    <div className="grid gap-4" aria-busy="true">
+      <Skeleton className="h-8 w-64 max-w-full" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-24 w-full" />
+    </div>
+  </Frame>
+)
+
+const Wizard = () => {
   const { t, locale } = useI18n()
   const user = useUser()
   const { call } = useSession()
@@ -116,18 +175,11 @@ const Flow = () => {
     setError(firstError)
   }
 
-  if (!allowed || state.status === 'loading') return null
+  // Loading, or about to leave for the app (not a new sign-up).
+  if (!allowed || state.status === 'loading') return <Loading />
 
   return (
-    <div className="min-h-dvh bg-bg">
-      <header className="flex h-16 items-center justify-between px-4 app:px-10">
-        <Logo alt="VizCad" className="text-[26px]" />
-        <span className="flex min-w-0 items-center gap-2 text-sm text-text-2">
-          <Avatar name={user.name} decorative size="sm" />
-          <span className="truncate">{user.email}</span>
-        </span>
-      </header>
-      <main className="mx-auto w-full max-w-130 px-4 pb-16 pt-6 app:pt-14">
+    <Frame>
         <Steps step={step === 'kind' ? 1 : step === 'company' ? 2 : 3} total={3} kind={step === 'kind' ? kind : 'company'} />
 
         {step === 'kind' ? (
@@ -200,8 +252,7 @@ const Flow = () => {
             </div>
           </form>
         ) : null}
-      </main>
-    </div>
+    </Frame>
   )
 }
 
@@ -209,7 +260,7 @@ export const OnboardingPage = () => (
   <SessionProvider>
     <RequireSession>
       <WorkspaceProvider>
-        <Flow />
+        <OnboardingFlow />
       </WorkspaceProvider>
     </RequireSession>
   </SessionProvider>
