@@ -40,6 +40,11 @@ export interface PermissionLink {
   revokedAt: number | null
   revision: number
   requiresPassword: boolean
+  /**
+   * The account that created the link is suspended by the platform (review 2026-12-07 S-F6). Safe default: its links
+   * stop granting, like a revoked link, until the suspension ends. A link whose creator is gone (NULL) is not affected.
+   */
+  creatorSuspended: boolean
 }
 
 export type PermissionActor =
@@ -183,7 +188,7 @@ function decideLink(input: PermissionInput, actor: Extract<PermissionActor, { ki
     return deny('RESOURCE_UNAVAILABLE')
   }
   if (link.workspaceId !== input.workspace.id) return deny('TENANT_MISMATCH')
-  if (link.revokedAt !== null) return deny('LINK_REVOKED')
+  if (link.revokedAt !== null || link.creatorSuspended) return deny('LINK_REVOKED')
   if (!isLive(link.expiresAt, now) || !isLive(link.legacyMaxExpiresAt, now)) return deny('LINK_EXPIRED')
   if (link.level !== 'view' && link.level !== 'download') return deny('RESOURCE_UNAVAILABLE')
   if (link.requiresPassword && (!passwordProof || passwordProof.linkId !== link.id

@@ -1,4 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
+import { eq } from 'drizzle-orm'
 import { Effect, Ref } from 'effect'
 import { TestClock } from 'effect/testing'
 import * as schema from '../db/schema'
@@ -255,5 +256,32 @@ describe('grantFileAccess / grantProjectAccess / revoke', () => {
       assert.deepStrictEqual(yield* revokeFileAccess(caller('ada'), { workspaceId: 'acme', fileId: 'f1', userId: 'eve' }), { revoked: true })
       assert.isFalse((yield* listMyWorkspaces(caller('eve'))).some((w) => w.id === 'acme'))
       assert.strictEqual((yield* rows('accessLog')).filter((l) => l.action === 'file.access_revoked').length, 1)
+    })))
+})
+
+/** Review 2026-12-07 S-F6: a pending invitation is judged by the inviter's account as it is when the guest accepts. */
+describe('acceptGuestInvitation and the inviter account', () => {
+  const ban = (userId: string, expires: number | null) =>
+    Db.use((db) => db.use((d) => d.update(schema.user).set({ banned: true, banExpires: expires === null ? null : new Date(expires * 1000) }).where(eq(schema.user.id, userId))))
+
+  it.effect('a suspended inviter\'s invitation stops granting; once the ban expires it works again', () =>
+    run(Effect.gen(function* () {
+      yield* acme
+      yield* inviteEve('ada', { fileId: 'f1' })
+      const token = yield* lastToken
+      yield* ban('ada', T0 + DAY)
+      assert.strictEqual((yield* Effect.flip(acceptGuestInvitation(caller('eve'), { token })))._tag, 'InvitationUnavailable')
+      assert.deepStrictEqual(yield* rows('fileAccess'), [])
+      yield* TestClock.adjust('25 hours')
+      assert.deepStrictEqual(yield* acceptGuestInvitation(caller('eve'), { token }), { workspaceId: 'acme', fileId: 'f1', projectId: null })
+    })))
+
+  it.effect('the inviter is judged with the real emailVerified, not a hard-coded true', () =>
+    run(Effect.gen(function* () {
+      yield* acme
+      yield* inviteEve('ada', { fileId: 'f1' })
+      const token = yield* lastToken
+      yield* Db.use((db) => db.use((d) => d.update(schema.user).set({ emailVerified: false }).where(eq(schema.user.id, 'ada'))))
+      assert.strictEqual((yield* Effect.flip(acceptGuestInvitation(caller('eve'), { token })))._tag, 'InvitationUnavailable')
     })))
 })

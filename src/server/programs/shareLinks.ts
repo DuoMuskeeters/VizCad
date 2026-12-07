@@ -5,6 +5,7 @@ import { CaptchaFailed, LinkExpired, LinkPasswordInvalid, LinkPasswordRequired, 
 import { modelPreview } from '../derivative'
 import { decidePermission, type DenialReason, type PermissionInput } from '../permissions'
 import type { LinkFileView, ResolvedLink } from '../../shared/fileViews'
+import { isBanned } from '../services/accountStatus'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { RateLimit } from '../services/RateLimit'
@@ -57,7 +58,7 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
         id: schema.projects.id, workspaceId: schema.projects.workspaceId, accessMode: schema.projects.accessMode, archivedAt: schema.projects.archivedAt,
         createdByUserId: schema.projects.createdByUserId, creatorManagerUserId: schema.projects.creatorManagerUserId,
       },
-      sharerName: schema.user.name,
+      sharer: { name: schema.user.name, banned: schema.user.banned, banExpires: schema.user.banExpires },
     }).from(schema.shareLinks)
       .innerJoin(f, and(eq(f.id, schema.shareLinks.fileId), eq(f.workspaceId, schema.shareLinks.workspaceId)))
       .innerJoin(schema.organization, eq(schema.organization.id, schema.shareLinks.workspaceId))
@@ -83,6 +84,7 @@ const inputFor = (row: Loaded, now: number, proof: PasswordProof | undefined): O
       id: row.link.id, workspaceId: row.link.workspaceId, fileId: row.link.fileId, level: row.link.level, expiresAt: seconds(row.link.expiresAt),
       legacyMaxExpiresAt: seconds(row.link.legacyMaxExpiresAt), revokedAt: seconds(row.link.revokedAt), revision: row.link.revision,
       requiresPassword: row.link.passwordHash !== null,
+      creatorSuspended: row.sharer !== null && isBanned(row.sharer, now * 1000),
     },
     ...(proof === undefined ? {} : { passwordProof: proof }),
   },
@@ -97,7 +99,7 @@ const inputFor = (row: Loaded, now: number, proof: PasswordProof | undefined): O
   now,
 })
 
-const sharerOf = (row: Loaded) => row.sharerName ?? row.link.publicSharerLabel ?? row.workspace.name
+const sharerOf = (row: Loaded) => row.sharer?.name ?? row.link.publicSharerLabel ?? row.workspace.name
 
 /** The one tagged error each denial maps to; `LINK_PROOF_REQUIRED` is handled by the caller (a gate or a 401). */
 const refusal = (reason: DenialReason, row: Loaded) => {

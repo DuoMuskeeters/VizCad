@@ -213,12 +213,14 @@ Teslim kimliği = `HMAC(proofKey, actor ‖ fileId ‖ r2Key ‖ floor(now / 600
 
 | Durum | Yanıt |
 |---|---|
-| Bulunamadı, iptal, dosya çöpte, workspace arşivli | 404 `LinkUnavailable`. Tek metin: “Bu link artık geçerli değil.” |
+| Bulunamadı, iptal, dosya çöpte, workspace arşivli, linki oluşturan hesap askıda | 404 `LinkUnavailable`. Tek metin: “Bu link artık geçerli değil.” |
 | Süresi doldu (legacy tavanı dahil) | 410 `LinkExpired`. Paylaşanın görünen adı döner (03 §2.4, token sahibi zaten linki bilir). |
 | Parola gerekli, geçerli çerez yok | 200, sayfa parola kapısını gösterir (`LinkPasswordRequired`). İçerik ve dosya adı dönmez. |
 | Geçerli | `LinkFileView`. |
 
 Bütün `/s/*` yanıtları `private, no-store`, `Referrer-Policy: no-referrer`, analitik betiği yok ve edge cache dışında. Uygulama logları URL’yi yazmaz. Token’ın Cloudflare istek günlüklerinde görünmesi kabul edilen kalan risktir (link paylaşımının doğası).
+
+**Askıya alınmış hesap (inceleme 2026-12-07 S-F6, güvenli varsayılan):** platformun askıya aldığı (`user.banned`, süresi geçmemiş `banExpires`) bir hesabın oluşturduğu linkler askı sürdükçe iptal edilmiş gibi davranır (`permissions.ts`, `creatorSuspended` → `LINK_REVOKED`); askı bitince kendiliğinden yeniden çalışır, satır değişmez. Oluşturanı silinmiş (`createdByUserId` NULL) link etkilenmez. Aynı kural davetlerde: askıdaki ya da adresi doğrulanmamış bir davet edenin bekleyen misafir ve üye davetleri kabul edilmez (`InvitationUnavailable`), kontrol yazım anında da (`notSuspended`) yapılır. Linkleri workspace'e ait sayıp çalışır bırakmak istenirse karar burada değişir ve testler (`shareLinks.test.ts`, `guests.test.ts`, `members.test.ts`) ona göre çevrilir.
 
 ### 4.4 Legacy linkler (D19)
 
@@ -229,7 +231,7 @@ Bütün `/s/*` yanıtları `private, no-store`, `Referrer-Policy: no-referrer`, 
 
 ### 4.5 Rate limit
 
-`AppConfig.rateLimitActions`’a eklenir (eşikler `defaultRateLimits`’te): `linkOpen` (IP), `linkPassword` (IP + link), `upload` (kullanıcı + IP, `requestUpload`), `comment` (kullanıcı), `thumbnailPut` (kullanıcı). Sayaç erişilemezse 503 ve işlem çalışmaz (Faz 3b-1 davranışı). İndirme için ayrı sayaç yok, çünkü yetki ve audit zaten her istekte çalışıyor.
+`AppConfig.rateLimitActions`’a eklenir (eşikler `defaultRateLimits`’te): `linkOpen` (IP), `linkPassword` (IP + link), `linkDeliver` (IP + link, `/s/{token}/content|model|thumbnail`), `upload` (kullanıcı + IP, `requestUpload`), `comment` (kullanıcı), `thumbnailPut` (kullanıcı). Sayaç erişilemezse 503 ve işlem çalışmaz (Faz 3b-1 davranışı). Teslim sayacı inceleme 2026-12-07 S-F5 ile eklendi: her teslim bir D1 okuması, bir audit yazımı ve bir R2 okuması demek, Range isteği döngüsü sayaçta durur. `rateLimitCoverage.test.ts` her herkese açık ucun D1/R2'den önce sayaca vurduğunu denetler.
 
 ### 4.6 Erişim kaydı
 

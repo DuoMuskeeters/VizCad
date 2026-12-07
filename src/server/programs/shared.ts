@@ -11,6 +11,7 @@ import {
   WriteConflict,
 } from '../errors'
 import { type DenialReason, decidePermission, type PermissionInput, type WorkspaceRole } from '../permissions'
+import { isBanned } from '../services/accountStatus'
 import { type Database, Db } from '../services/Db'
 import { fromUnixSeconds, millisToUnixSeconds, toUnixSeconds } from '../time'
 
@@ -337,3 +338,19 @@ export const isolated = <A, E, R>(label: string, id: string, effect: Effect.Effe
     Effect.catchCause((cause) =>
       Effect.logError('background item failed').pipe(Effect.annotateLogs({ label, id, error: causeTag(cause) }), Effect.as(undefined))),
   )
+
+/**
+ * A stored inviter as the account is now: its real address and verification, and whether the platform suspended it
+ * (review 2026-12-07 S-F6). `undefined` when the account is gone.
+ */
+export const accountOf = Effect.fnUntraced(function* (userId: string, now: number) {
+  const db = yield* Db
+  const u = schema.user
+  const [row] = yield* db.use((d) =>
+    d.select({ email: u.email, emailVerified: u.emailVerified, banned: u.banned, banExpires: u.banExpires }).from(u).where(eq(u.id, userId)).limit(1))
+  return row === undefined ? undefined : { email: row.email, emailVerified: row.emailVerified, suspended: isBanned(row, now * 1000) }
+})
+
+/** Write-time condition: the account is not suspended (a ban that has not expired), for guarded batches. */
+export const notSuspended = (userId: string, now: number) =>
+  sql`NOT EXISTS (SELECT 1 FROM user WHERE id = ${userId} AND banned = 1 AND (banExpires IS NULL OR banExpires > ${now}))`

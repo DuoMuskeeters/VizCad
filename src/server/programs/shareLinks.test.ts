@@ -586,3 +586,27 @@ describe('deliverLinkThumbnail', () => {
     })),
   )
 })
+
+/** Review 2026-12-07 S-F6: a suspended creator's links stop granting (safe default), like a revoked link. */
+describe('links of a suspended creator', () => {
+  it.effect('open, password and delivery answer LinkUnavailable while the ban lasts, and work again after it', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      const { token } = yield* share({ expiresAt: T0 + 7 * 86400 })
+      yield* Db.use((db) => db.use((d) => d.update(schema.user).set({ banned: true, banExpires: new Date((T0 + 3600) * 1000) }).where(eq(schema.user.id, 'bob'))))
+      assert.strictEqual((yield* failure(resolveShareLink(visitor(), token)))._tag, 'LinkUnavailable')
+      assert.strictEqual((yield* failure(deliverLinkContent(visitor(), token, null)))._tag, 'LinkUnavailable')
+      assert.strictEqual((yield* failure(verifyLinkPassword(visitor(), { token, password: 'anything' })))._tag, 'LinkUnavailable')
+      yield* TestClock.adjust('2 hours')
+      assert.strictEqual((yield* resolveShareLink(visitor(), token)).kind, 'file')
+    })),
+  )
+
+  it.effect('a link whose creator account is gone (NULL) keeps working', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      const token = yield* seedLink('22222222-2222-4222-8222-222222222222', 'f1', 'acme', { createdBy: null })
+      assert.strictEqual((yield* resolveShareLink(visitor(), token)).kind, 'file')
+    })),
+  )
+})

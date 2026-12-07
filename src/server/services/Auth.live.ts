@@ -227,6 +227,9 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
             // A refresh extends the row, so the browser's cookie is renewed here too (otherwise it expires at the old date).
             return Effect.gen(function* () {
               const found = yield* find(request.headers)
+              // A suspended account gets no session here either, as for every app call (review 2026-12-07 S-F11): the
+              // client shows the signed-out shell instead of a signed-in one whose every request is 401.
+              if (Option.isSome(found) && found.value.accountStatus !== 'active') return sessionResponse(Option.none(), null)
               if (Option.isNone(found) || !found.value.refreshed) return sessionResponse(found, null)
               const token = yield* Effect.tryPromise({
                 try: () => verifySignedCookie(readCookie(request.headers.get('cookie'), sessionCookieName(secure)), secret),

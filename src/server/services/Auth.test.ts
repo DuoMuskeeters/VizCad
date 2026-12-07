@@ -288,6 +288,21 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
     }).pipe(Effect.provide(layer))
   })
 
+  it.effect('S-F11: get-session answers null for a suspended account, and the session again once the ban expired', () => {
+    const { d1, layer } = setup()
+    return Effect.gen(function* () {
+      yield* signUp('ada@example.com')
+      yield* verify
+      const cookie = jar(yield* signIn('ada@example.com'))
+      const session = () => handle(get('get-session', cookie)).pipe(Effect.flatMap((r) => Effect.promise(() => r.json() as Promise<{ user?: { email: string } } | null>)))
+      assert.strictEqual((yield* session())?.user?.email, 'ada@example.com')
+      d1.sqlite.exec('update user set banned = 1')
+      assert.isNull(yield* session())
+      d1.sqlite.exec('update user set banExpires = 1')
+      assert.strictEqual((yield* session())?.user?.email, 'ada@example.com', 'the row was kept')
+    }).pipe(Effect.provide(layer))
+  })
+
   it.effect('reports the platform role from user.role (only the exact value admin)', () => {
     const { d1, layer } = setup()
     return Effect.gen(function* () {
