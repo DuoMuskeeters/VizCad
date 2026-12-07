@@ -1,6 +1,4 @@
 import type { ReactNode } from 'react'
-import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { Avatar } from '#/components/ui/Avatar'
 import { Badge } from '#/components/ui/Badge'
@@ -9,9 +7,9 @@ import { Field } from '#/components/ui/Field'
 import { PageHeader } from '#/components/ui/PageHeader'
 import { Select } from '#/components/ui/Select'
 import { LOCALES, LOCALE_NAMES, useI18n } from '#/i18n'
-import { postAuth } from '#/auth/api'
 import { roleKey } from '../roles'
 import { useUser } from '../session'
+import { useSignOut } from '../useSignOut'
 import { useWorkspace } from '../workspace'
 
 const Section = ({ id, title, lead, children }: { id: string; title: string; lead: string; children?: ReactNode }) => (
@@ -41,8 +39,7 @@ export const SettingsPage = () => {
   const { t, locale, setLocale } = useI18n()
   const user = useUser()
   const { active } = useWorkspace()
-  const navigate = useNavigate()
-  const [signingOut, setSigningOut] = useState(false)
+  const { signOut, pending: signingOut } = useSignOut()
   const workspaceName = active.kind === 'personal' ? user.name : active.name
 
   return (
@@ -89,10 +86,7 @@ export const SettingsPage = () => {
           <div>
             <Button
               loading={signingOut}
-              onClick={() => {
-                setSigningOut(true)
-                void postAuth('/sign-out', {}).then(() => void navigate({ to: '/sign-in', search: { next: undefined } }))
-              }}
+              onClick={() => void signOut()}
             >
               <LogOut aria-hidden className="size-4.5" />
               {t('settings.session.button')}

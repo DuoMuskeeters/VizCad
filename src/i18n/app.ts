@@ -7,6 +7,7 @@ export const appEn = {
   'common.back': 'Back',
 
   'app.signOut': 'Sign out',
+  'app.signOut.failed': 'You are still signed in: the sign-out did not reach the server. Check your connection and try again.',
   'app.nav.menu': 'Menu',
   'app.nav.skip': 'Skip to content',
   'app.nav.label': 'Main menu',
@@ -250,6 +251,7 @@ export const appTr: Record<keyof typeof appEn, string> = {
   'common.back': 'Geri',
 
   'app.signOut': 'Çıkış yap',
+  'app.signOut.failed': 'Hâlâ oturumun açık: çıkış isteği sunucuya ulaşmadı. Bağlantını kontrol edip tekrar dene.',
   'app.nav.menu': 'Menü',
   'app.nav.skip': 'İçeriğe geç',
   'app.nav.label': 'Ana menü',

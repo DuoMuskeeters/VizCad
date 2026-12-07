@@ -11,12 +11,12 @@ import { useToast } from '#/components/ui/Toast'
 import { Tooltip } from '#/components/ui/Tooltip'
 import { WorkspaceSwitcher, type WorkspaceOption } from '#/components/ui/WorkspaceSwitcher'
 import { useI18n } from '#/i18n'
-import { postAuth } from '#/auth/api'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { failureKey } from './errors'
 import { roleKey } from './roles'
 import { UploadPill, UploadProvider } from './files/UploadProvider'
 import { RequireSession, SessionProvider, useUser } from './session'
+import { useSignOut } from './useSignOut'
 import { useWorkspace, useWorkspaceState, WorkspaceProvider } from './workspace'
 
 /** Sidebar entry the role may not open: visible, inert, with the reason (docs/03 §1: never hidden). */
@@ -38,7 +38,7 @@ const Frame = () => {
   const { pathname } = useLocation()
   const { toast } = useToast()
   const [creating, setCreating] = useState(false)
-  const [signingOut, setSigningOut] = useState(false)
+  const { signOut, pending: signingOut } = useSignOut()
 
   // D20: only a brand-new sign-up lands in onboarding, once (the server keeps the mark), while it still has just the personal workspace.
   const ready = state.status === 'ready'
@@ -70,11 +70,7 @@ const Frame = () => {
       creating={creating}
       setCreating={setCreating}
       signingOut={signingOut}
-      onSignOut={async () => {
-        setSigningOut(true)
-        await postAuth('/sign-out', {})
-        void navigate({ to: '/sign-in', search: { next: undefined } })
-      }}
+      onSignOut={signOut}
       onCreated={() => void navigate({ to: '/app/team' })}
       onSwitch={async (id) => {
         const result = await switchTo(id)

@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { CircleAlert, MailCheck, TriangleAlert, Users } from 'lucide-react'
-import { postAuth } from '#/auth/api'
 import { Avatar } from '#/components/ui/Avatar'
 import { Button } from '#/components/ui/Button'
 import { Logo } from '#/components/ui/Logo'
@@ -13,6 +12,7 @@ import { type AppFailure, type InvitationDetails } from '../api'
 import { failureKey } from '../errors'
 import { roleHintKey, roleKey } from '../roles'
 import { SessionProvider, useSession } from '../session'
+import { useSignOut } from '../useSignOut'
 
 export type InviteKind = { readonly kind: 'member'; readonly id: string } | { readonly kind: 'guest'; readonly token: string }
 
@@ -119,8 +119,8 @@ const Body = ({ invite }: { invite: InviteKind }) => {
   const { toast } = useToast()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
-  const [switching, setSwitching] = useState(false)
   const next = pathOf(invite)
+  const { signOut: otherAccount, pending: switching } = useSignOut(next)
   const guest = invite.kind === 'guest'
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
   const signedIn = state.status === 'ready'
@@ -200,12 +200,6 @@ const Body = ({ invite }: { invite: InviteKind }) => {
     await call('completeOnboarding')
     toast({ title: t('app.invite.joined'), tone: 'success' })
     void navigate({ to: '/app' })
-  }
-
-  const otherAccount = async () => {
-    setSwitching(true)
-    await postAuth('/sign-out', {})
-    void navigate({ to: '/sign-in', search: { next } })
   }
 
   if (problem)
