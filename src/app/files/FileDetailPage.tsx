@@ -232,28 +232,29 @@ export const FileDetailPage = () => {
 
   // Latest wins (C-M11): the page stays mounted when `$id` changes (back/forward, the upload card's Open link), so an
   // answer for the previous file, or an older read of this one, must never land after a newer one.
+  // A superseded read resolves only when the newest one has: callers that wait for "the file was read again" (the
+  // Preparing hold) must wait for the answer that is actually applied, not for an older one that was dropped.
   const reads = useRef(0)
-  const load = useCallback(async () => {
+  const latest = useRef<Promise<void>>(Promise.resolve())
+  const read = useCallback((onError: 'show' | 'keep'): Promise<void> => {
     const mine = ++reads.current
-    const result = await call<AnyFileView>('getFile', { workspaceId: active.id, fileId: id })
-    if (mine !== reads.current) return
-    if (result.ok) setState({ status: 'ready', file: result.data })
-    else if (result.error === 'Unauthenticated') expire()
-    else setState({ status: result.error === 'ResourceUnavailable' || result.error === 'PermissionDenied' ? 'missing' : 'error' })
+    const done: Promise<void> = call<AnyFileView>('getFile', { workspaceId: active.id, fileId: id }).then((result) => {
+      if (mine !== reads.current) return latest.current
+      if (result.ok) setState({ status: 'ready', file: result.data })
+      else if (result.error === 'Unauthenticated') expire()
+      else if (onError === 'show') setState({ status: result.error === 'ResourceUnavailable' || result.error === 'PermissionDenied' ? 'missing' : 'error' })
+    })
+    latest.current = done
+    return done
   }, [call, expire, active.id, id])
+  const load = useCallback(() => read('show'), [read])
 
   useEffect(() => {
     setState({ status: 'loading' })
     void load()
   }, [load])
   // A reload while the page is in use (a pin met a newer version): a failure keeps the page and what is typed in it.
-  const refresh = useCallback(async () => {
-    const mine = ++reads.current
-    const result = await call<AnyFileView>('getFile', { workspaceId: active.id, fileId: id })
-    if (mine !== reads.current) return
-    if (result.ok) setState({ status: 'ready', file: result.data })
-    else if (result.error === 'Unauthenticated') expire()
-  }, [call, expire, active.id, id])
+  const refresh = useCallback(() => read('keep'), [read])
 
   // The viewer rendered a thumbnail for a file without one (lazy path, docs/11 §9 5a): store it, then show it. The
   // endpoint stores on whatever is current when it lands, so a thumbnail of a version that is no longer current (or

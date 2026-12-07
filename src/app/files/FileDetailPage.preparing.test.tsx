@@ -18,7 +18,7 @@ vi.mock('#/viewer/Viewer.client', () => ({
 }))
 
 // The upload queue, as the page sees it: only `preparing` changes here.
-const uploads = vi.hoisted(() => ({ preparing: new Set<string>(), rerender: () => {} }))
+const uploads = vi.hoisted(() => ({ preparing: new Set<string>(), finishedFor: new Map<string, number>(), rerender: () => {} }))
 vi.mock('./UploadProvider', async () => {
   const { useState, useEffect } = await import('react')
   return {
@@ -29,7 +29,7 @@ vi.mock('./UploadProvider', async () => {
       useEffect(() => {
         uploads.rerender = () => bump((n) => n + 1)
       }, [])
-      return { items: [], allowed: true, pick: () => {}, start: () => {}, setProject: () => {}, finished: 0, finishedFor: new Map(), preparing: uploads.preparing }
+      return { items: [], allowed: true, pick: () => {}, start: () => {}, setProject: () => {}, finished: 0, finishedFor: uploads.finishedFor, preparing: uploads.preparing }
     },
   }
 })
@@ -46,6 +46,7 @@ const glb = { kind: 'derivative', bytes: 3_000_000, derivative: { state: 'ready'
 beforeEach(() => {
   seen.props = []
   uploads.preparing = new Set(['f1'])
+  uploads.finishedFor = new Map()
 })
 
 describe('file page while the upload queue prepares the file', () => {
@@ -87,6 +88,31 @@ describe('file page while the upload queue prepares the file', () => {
     await screen.findByRole('region', { name: '3D view' })
     expect(seen.props.length).toBeGreaterThan(0)
     expect(seen.props.every((p) => typeof p.start === 'object' && p.start.failed === 'timeout')).toBe(true)
+  })
+
+  it('the job ends and the version counts as finished in one render: Preparing waits for the read that is applied', async () => {
+    let model: Record<string, unknown> = source
+    const pending: Array<() => void> = []
+    renderApp(<FileDetailPage />, 'admin', (op) => {
+      if (op !== 'getFile') return undefined
+      if (model === source) return answer(file(source))
+      const data = file(model)
+      return new Promise<Response>((resolve) => pending.push(() => resolve(answer(data))))
+    })
+    expect(await screen.findByText('Preparing')).toBeInTheDocument()
+    // The GLB was stored: the job ends and the file counts as finished at once, so two reads start.
+    model = glb
+    uploads.preparing = new Set()
+    uploads.finishedFor = new Map([['f1', 1]])
+    await act(async () => uploads.rerender())
+    await waitFor(() => expect(pending.length).toBe(2))
+    // The older read answers first; it is superseded, so it must not release Preparing.
+    await act(async () => pending[0]?.())
+    expect(screen.getByText('Preparing')).toBeInTheDocument()
+    expect(seen.props).toEqual([])
+    await act(async () => pending[1]?.())
+    await screen.findByRole('region', { name: '3D view' })
+    expect(seen.props.every((p) => p.source === 'derivative')).toBe(true)
   })
 
   it('another file being prepared does not hold this one', async () => {
