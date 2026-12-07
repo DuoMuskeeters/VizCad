@@ -217,9 +217,19 @@ export const verifyLinkPassword = Effect.fn('verifyLinkPassword')(function* (
 
 const LINK_HEADERS = { 'referrer-policy': 'no-referrer' } as const
 
+/**
+ * The link row for a delivery GET, rate limited per IP and per link before the lookup (review 2026-12-07 S-F5): every
+ * delivery costs a D1 read, an audit write and an R2 read, so a loop of Range requests stops at the counter.
+ */
+const loadForDelivery = Effect.fnUntraced(function* (request: LinkRequest, token: string) {
+  if (!isTokenFormat(token)) return yield* new LinkUnavailable()
+  yield* (yield* RateLimit).hit({ action: 'linkDeliver', ip: request.ip, target: yield* tokenDigest(token) })
+  return yield* loadByToken(token)
+})
+
 /** The current version's bytes for a `download` link with its proof, audited under `purpose` before the stream. */
 const deliverLinkSource = Effect.fnUntraced(function* (request: LinkRequest, token: string, range: string | null, purpose: 'download' | 'preview') {
-  const row = yield* loadByToken(token)
+  const row = yield* loadForDelivery(request, token)
   const { now, decision } = yield* decide(request, row, 'download')
   if (!decision.allowed) return yield* refusal(decision.reason, row)
   const trace = traceOf(request)
@@ -250,7 +260,7 @@ export const deliverLinkContent = Effect.fn('deliverLinkContent')(function* (req
  * `file.previewed` (no security-log download event).
  */
 export const deliverLinkModel = Effect.fn('deliverLinkModel')(function* (request: LinkRequest, token: string, range: string | null) {
-  const row = yield* loadByToken(token)
+  const row = yield* loadForDelivery(request, token)
   const { now, decision, input } = yield* decide(request, row, 'preview')
   if (!decision.allowed) return yield* refusal(decision.reason, row)
   const target = modelTarget(row.file, decidePermission({ ...input, action: { kind: 'download' } }).allowed)
@@ -295,7 +305,7 @@ export const getLinkScene = Effect.fn('getLinkScene')(function* (request: LinkRe
 
 /** `GET /s/{token}/thumbnail`: the current thumbnail for any live link (`view` suffices); audited as `file.previewed`. */
 export const deliverLinkThumbnail = Effect.fn('deliverLinkThumbnail')(function* (request: LinkRequest, token: string) {
-  const row = yield* loadByToken(token)
+  const row = yield* loadForDelivery(request, token)
   const { now, decision } = yield* decide(request, row, 'preview')
   if (!decision.allowed) return yield* refusal(decision.reason, row)
   if (row.file.thumbnailR2Key === null) return yield* new PreviewUnavailable()
