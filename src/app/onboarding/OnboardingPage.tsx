@@ -94,7 +94,7 @@ const Loading = () => (
 )
 
 const Wizard = () => {
-  const { t, locale } = useI18n()
+  const { t, chosen } = useI18n()
   const user = useUser()
   const { call } = useSession()
   const { state, adopt, completeOnboarding } = useWorkspaceState()
@@ -161,7 +161,7 @@ const Wizard = () => {
     let sent = 0
     let firstError: string | null = null
     for (const email of emails) {
-      const result = await call('inviteMember', { workspaceId: created.id, email, role, locale })
+      const result = await call('inviteMember', { workspaceId: created.id, email, role, locale: chosen })
       if (result.ok) sent += 1
       else {
         left.push(email)

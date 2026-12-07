@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '../components/ui/test-utils'
 import { I18nProvider } from '#/i18n'
+import { paths } from '#/shared/marketingRoutes'
 import { mapAuthFailure } from './api'
 import { CheckEmail, ForgotPasswordForm, ResetPasswordForm, SignInForm, SignUpForm } from './forms'
 import { signInMessage } from './messages'
@@ -93,6 +94,12 @@ describe('SignInForm', () => {
 })
 
 describe('SignUpForm', () => {
+  it('links the legal pages of the chosen language, even when the app is shown in English', () => {
+    render(<I18nProvider initialLocale="de"><SignUpForm onSuccess={() => {}} fetcher={vi.fn()} google={false} /></I18nProvider>)
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(expect.arrayContaining([paths.legal('de', 'terms'), paths.legal('de', 'privacy')]))
+  })
+
   it('validates name, email, password before sending', async () => {
     const fetcher = vi.fn()
     wrap(<SignUpForm onSuccess={() => {}} fetcher={fetcher} google={false} />)

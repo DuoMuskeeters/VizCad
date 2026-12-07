@@ -70,7 +70,7 @@ const SidePanel = () => {
 
 /** Shared frame of every auth screen: mobile column first, product panel from 960px. */
 export const AuthLayout = ({ children }: { children: ReactNode }) => {
-  const { t, locale } = useI18n()
+  const { t, chosen } = useI18n()
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] bg-bg text-text min-[960px]:grid-cols-2">
       <SidePanel />
@@ -83,10 +83,10 @@ export const AuthLayout = ({ children }: { children: ReactNode }) => {
         </header>
         <main className="mx-auto w-full max-w-100 px-4 pb-10 pt-5 min-[960px]:m-auto min-[960px]:px-6 min-[960px]:pt-6">{children}</main>
         <footer className="flex flex-wrap justify-center gap-x-4 px-4 pb-5 text-sm text-text-3 min-[960px]:mt-0">
-          <a href={paths.legal(locale, 'privacy')} className="py-3 hover:text-text">
+          <a href={paths.legal(chosen, 'privacy')} className="py-3 hover:text-text">
             {t('auth.footer.privacy')}
           </a>
-          <a href={paths.legal(locale, 'terms')} className="py-3 hover:text-text">
+          <a href={paths.legal(chosen, 'terms')} className="py-3 hover:text-text">
             {t('auth.footer.terms')}
           </a>
           <a href="/contact" className="py-3 hover:text-text">

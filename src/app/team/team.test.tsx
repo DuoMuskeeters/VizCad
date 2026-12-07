@@ -20,7 +20,7 @@ const Ready = ({ children }: { children: React.ReactNode }) => {
 type Call = { operation: string; body: Record<string, unknown> }
 
 /** The in-memory API, with every product call recorded. `override` can answer an operation itself. */
-const setup = (scenario: string, override?: (operation: string) => Response | undefined) => {
+const setup = (scenario: string, override?: (operation: string) => Response | undefined, locale: 'en' | 'de' = 'en') => {
   const calls: Call[] = []
   const inner = fixtureFetch(scenario)
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -34,7 +34,7 @@ const setup = (scenario: string, override?: (operation: string) => Response | un
     return inner(input, init)
   }) as unknown as typeof fetch
   render(
-    <I18nProvider initialLocale="en">
+    <I18nProvider initialLocale={locale}>
       <UiProvider>
         <SessionProvider fetcher={fetcher}>
           <WorkspaceProvider>
@@ -55,6 +55,15 @@ const failure = (status: number, error: string, reason?: string) =>
 const inviteButton = () => screen.findByRole('button', { name: 'Invite members' })
 
 describe('invite form', () => {
+  it('the invitation email goes out in the chosen language, even when the app is shown in English', async () => {
+    const { calls, user } = setup('owner', undefined, 'de')
+    await user.click(await inviteButton())
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox'), 'elif.new@demirmakina.com ')
+    await user.click(within(dialog).getByRole('button', { name: 'Send invitations' }))
+    await waitFor(() => expect(calls.find((c) => c.operation === 'inviteMember')?.body['locale']).toBe('de'))
+  })
+
   it('sends one invitation per address with the chosen role and reports the count', async () => {
     const { calls, user } = setup('owner')
     await user.click(await inviteButton())

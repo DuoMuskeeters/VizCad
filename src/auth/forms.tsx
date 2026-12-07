@@ -177,7 +177,7 @@ export const SignInForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 // ---------------------------------------------------------------- sign up
 
 export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() }: FormDeps & { google?: boolean }) => {
-  const { t, locale } = useI18n()
+  const { t, chosen } = useI18n()
   const { pending, run } = useSubmitGuard()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -206,7 +206,7 @@ export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
         '/sign-up/email',
         { name: name.trim(), email: normalizeEmail(email), password, callbackURL: VERIFIED_PATH },
         // The language the legal links were shown in: the acceptance rows record that version (docs/12 §8.3).
-        { headers: { [TURNSTILE_HEADER]: token, [SIGNUP_LOCALE_HEADER]: locale }, fetcher },
+        { headers: { [TURNSTILE_HEADER]: token, [SIGNUP_LOCALE_HEADER]: chosen }, fetcher },
       )
       if (result.ok) {
         rememberPendingEmail(normalizeEmail(email))
@@ -294,11 +294,11 @@ export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
       </Button>
       <p className="text-sm leading-normal text-text-3">
         {t('auth.signUp.termsAgreement')}{' '}
-        <TextLink href={paths.legal(locale, 'terms')} className="font-regular text-text-2">
+        <TextLink href={paths.legal(chosen, 'terms')} className="font-regular text-text-2">
           {t('auth.signUp.termsLink')}
         </TextLink>{' '}
         {t('auth.signUp.and')}{' '}
-        <TextLink href={paths.legal(locale, 'privacy')} className="font-regular text-text-2">
+        <TextLink href={paths.legal(chosen, 'privacy')} className="font-regular text-text-2">
           {t('auth.signUp.privacyLink')}
         </TextLink>
         {t('auth.signUp.termsSuffix')}
