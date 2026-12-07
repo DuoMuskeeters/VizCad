@@ -10,7 +10,7 @@ import {
   WorkspaceUnavailable,
   WriteConflict,
 } from '../errors'
-import { type DenialReason, decidePermission, type PermissionInput, type WorkspaceRole } from '../permissions'
+import { ACCESS_LEVELS, type DenialReason, decidePermission, type PermissionInput, type WorkspaceRole } from '../permissions'
 import { isBanned } from '../services/accountStatus'
 import { type Database, Db } from '../services/Db'
 import { fromUnixSeconds, millisToUnixSeconds, toUnixSeconds } from '../time'
@@ -354,3 +354,29 @@ export const accountOf = Effect.fnUntraced(function* (userId: string, now: numbe
 /** Write-time condition: the account is not suspended (a ban that has not expired), for guarded batches. */
 export const notSuspended = (userId: string, now: number) =>
   sql`NOT EXISTS (SELECT 1 FROM user WHERE id = ${userId} AND banned = 1 AND (banExpires IS NULL OR banExpires > ${now}))`
+
+/** SQL rank of a level column (0 for anything unknown), in permissions.ts order. */
+const levelRank = (level: SQL) =>
+  sql`(CASE ${level} ${sql.join(ACCESS_LEVELS.map((name, i) => sql`WHEN ${name} THEN ${i + 1}`), sql` `)} ELSE 0 END)`
+
+/**
+ * The `ON CONFLICT DO UPDATE` set for a guest grant that arrives on top of an existing row (an accepted invitation): the
+ * result is never weaker than the live grant already there (review 2026-12-07 S-F7). Level: the higher of the two. Expiry:
+ * the later of the two (a guest grant always has one). An existing grant that is already expired, or has no expiry (worth
+ * nothing to a guest), counts as absent, so it can never come back with its old level. The granter of the stronger level
+ * stays on the row. An explicit grant from the share dialog is a replacement, not a merge, and does not use this.
+ */
+export const mergeGuestGrant = (
+  table: typeof schema.fileAccess | typeof schema.projectAccess,
+  incoming: { readonly level: string; readonly expiresAt: Date; readonly grantedByUserId: string; readonly at: Date },
+  now: number,
+) => {
+  const live = sql`(${table.expiresAt} IS NOT NULL AND ${table.expiresAt} > ${now})`
+  const keepsLevel = sql`(${live} AND ${levelRank(sql`${table.level}`)} >= ${levelRank(sql`${incoming.level}`)})`
+  return {
+    level: sql`CASE WHEN ${keepsLevel} THEN ${table.level} ELSE ${incoming.level} END`,
+    expiresAt: sql`CASE WHEN ${live} AND ${table.expiresAt} > ${toSeconds(incoming.expiresAt)} THEN ${table.expiresAt} ELSE ${toSeconds(incoming.expiresAt)} END`,
+    grantedByUserId: sql`CASE WHEN ${keepsLevel} THEN ${table.grantedByUserId} ELSE ${incoming.grantedByUserId} END`,
+    updatedAt: incoming.at,
+  }
+}

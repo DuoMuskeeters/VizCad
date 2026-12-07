@@ -151,14 +151,11 @@ const allow: PermissionDecision = Object.freeze({ allowed: true, reason: 'ALLOWE
 const deny = (reason: DenialReason): PermissionDecision => ({ allowed: false, reason })
 const roleAllows = (condition: boolean) => condition ? allow : deny('ROLE_LIMIT')
 
+/** Access levels, weakest first. `rank` and the SQL grant merge (programs/shared.ts `mergeGuestGrant`) both use this order. */
+export const ACCESS_LEVELS: ReadonlyArray<AccessLevel> = ['view', 'comment', 'download', 'edit']
+
 function rank(level: string): number {
-  switch (level) {
-    case 'view': return 1
-    case 'comment': return 2
-    case 'download': return 3
-    case 'edit': return 4
-    default: return 0
-  }
+  return (ACCESS_LEVELS as ReadonlyArray<string>).indexOf(level) + 1
 }
 
 function roleCap(role: string): number {

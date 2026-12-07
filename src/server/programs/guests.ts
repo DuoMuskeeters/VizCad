@@ -15,7 +15,7 @@ import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { authorizeGrant, checkExpiry, fileContext, memberRole, projectContext } from './access'
 import { limitInvites, normalizeEmail, sendInvitation } from './invitationMail'
-import { accountOf, activity, authorize, type Caller, guard, liveGuestScope, newId, notSuspended, nowSeconds, runBatch, stillRole, toDate, toSeconds } from './shared'
+import { accountOf, activity, authorize, type Caller, guard, liveGuestScope, mergeGuestGrant, newId, notSuspended, nowSeconds, runBatch, stillRole, toDate, toSeconds } from './shared'
 
 export type GuestLevel = 'view' | 'comment' | 'download'
 export type GuestTarget = { readonly fileId: string } | { readonly projectId: string }
@@ -184,6 +184,8 @@ export const acceptGuestInvitation = Effect.fn('acceptGuestInvitation')(function
   ]
   const at = toDate(now)
   const accessExpiresAt = invitation.accessExpiresAt
+  // An existing grant is merged, never lowered: a weaker or shorter invitation keeps what the guest already has (S-F7).
+  const incoming = { level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, at }
   const memberId = yield* newId
   const activityId = yield* newId
   yield* runBatch((d) => [
@@ -195,14 +197,14 @@ export const acceptGuestInvitation = Effect.fn('acceptGuestInvitation')(function
         .values({ workspaceId, fileId: target.fileId, userId: caller.userId, level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, source: 'grant', createdAt: at, updatedAt: at })
         .onConflictDoUpdate({
           target: [schema.fileAccess.fileId, schema.fileAccess.userId],
-          set: { level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, updatedAt: at },
+          set: mergeGuestGrant(schema.fileAccess, incoming, now),
           setWhere: eq(schema.fileAccess.source, 'grant'),
         })
       : d.insert(schema.projectAccess)
         .values({ workspaceId, projectId: target.projectId, userId: caller.userId, level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, createdAt: at, updatedAt: at })
         .onConflictDoUpdate({
           target: [schema.projectAccess.projectId, schema.projectAccess.userId],
-          set: { level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, updatedAt: at },
+          set: mergeGuestGrant(schema.projectAccess, incoming, now),
         }),
     activity(d, { workspaceId, caller, targetKind: 'guest_invitation', targetId: invitation.id, action: 'guest.joined', at: now }, activityId),
   ]).pipe(
