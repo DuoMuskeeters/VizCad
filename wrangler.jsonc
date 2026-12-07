@@ -26,8 +26,11 @@
  * Faz 6d adds optional CONTACT_RECIPIENT (contact form recipient when the admin setting `contact.recipient` is unset).
  *
  * Durable Objects: RATE_LIMITER (class RateLimiter, SQLite-backed) holds the shared rate-limit counters.
- * Bindings and migrations are not inherited by `env.production`, so both blocks declare them. The migration tag
- * is applied on that Worker's first deploy; do not deploy production before the cutover.
+ * Staging declares the class with `exports` (the declarative flow Alchemy deploys with, docs/13-infra-alchemy.md):
+ * once a Worker has deployed with `exports`, Cloudflare rejects the older `migrations` list for it.
+ * `exports` IS inherited by environments, so env.production sets it to {} and keeps its own `migrations`
+ * (production has never been deployed from here; its tag is applied on the first deploy, at the cutover).
+ * Bindings are not inherited, so both blocks declare them. Do not deploy production before the cutover.
  * Do not add any of the old secret names under `env.production.vars`: a var that collides with a secret fails
  * the deploy. Staging presign credentials (when added) must be an R2 token scoped to vizcad-files-staging only.
  */
@@ -57,7 +60,7 @@
 	// verification, password reset and invites go to arbitrary users.
 	"send_email": [{ "name": "EMAIL" }],
 	"durable_objects": { "bindings": [{ "name": "RATE_LIMITER", "class_name": "RateLimiter" }] },
-	"migrations": [{ "tag": "v1-rate-limiter", "new_sqlite_classes": ["RateLimiter"] }],
+	"exports": { "RateLimiter": { "type": "durable-object", "storage": "sqlite" } },
 	// Cron triggers (docs/09 §9.2). Wrangler inherits `triggers` into environments, so env.production overrides it with an
 	// empty list: production gets no crons before the cutover (scripts/wranglerCrons.test.ts checks both). Keep the expressions equal to HOURLY, DAILY and PURGE in src/server/programs/cron.ts.
 	//   0 * * * *    expire abandoned upload sessions, drain the R2 deletion queue
@@ -92,6 +95,8 @@
 			"triggers": { "crons": [] },
 			"send_email": [{ "name": "EMAIL" }],
 			"durable_objects": { "bindings": [{ "name": "RATE_LIMITER", "class_name": "RateLimiter" }] },
+			// Overrides the inherited top-level `exports` (staging); production keeps the migrations flow until the cutover.
+			"exports": {},
 			"migrations": [{ "tag": "v1-rate-limiter", "new_sqlite_classes": ["RateLimiter"] }],
 			"d1_databases": [
 				{
