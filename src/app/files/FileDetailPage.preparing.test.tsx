@@ -29,7 +29,7 @@ vi.mock('./UploadProvider', async () => {
       useEffect(() => {
         uploads.rerender = () => bump((n) => n + 1)
       }, [])
-      return { items: [], allowed: true, pick: () => {}, start: () => {}, setProject: () => {}, finished: 0, preparing: uploads.preparing }
+      return { items: [], allowed: true, pick: () => {}, start: () => {}, setProject: () => {}, finished: 0, finishedFor: new Map(), preparing: uploads.preparing }
     },
   }
 })

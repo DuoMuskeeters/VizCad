@@ -198,6 +198,21 @@ describe('Shared lists', () => {
   })
 })
 
+describe('paged lists (C-M12)', () => {
+  it('shows a row once when the next page of shared files overlaps the first', async () => {
+    const item = (id: string, name: string) => ({ id, name, extension: 'step', size: 1, updatedAt: 1, thumbnailAvailable: false, level: 'view', expiresAt: null, sharedAt: 1, sharedBy: null })
+    const page = (items: unknown[], nextCursor: string | null) => new Response(JSON.stringify({ ok: true, data: { items, nextCursor } }), { headers: { 'content-type': 'application/json' } })
+    const { user } = app(<SharedPage />, 'admin', (operation, body) => {
+      if (operation !== 'listSharedWithMe') return undefined
+      return body['cursor'] === undefined ? page([item('a', 'A.step'), item('b', 'B.step')], 'c2') : page([item('b', 'B.step'), item('c', 'C.step')], null)
+    })
+    await screen.findByRole('link', { name: 'B.step' })
+    await user.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(await screen.findByRole('link', { name: 'C.step' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'B.step' })).toHaveLength(1)
+  })
+})
+
 describe('Activity', () => {
   it('lists the workspace log for admins and filters by type', async () => {
     const { user } = app(<ActivityPage />)

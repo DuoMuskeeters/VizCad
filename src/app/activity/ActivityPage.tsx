@@ -9,12 +9,9 @@ import { Select } from '#/components/ui/Select'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useI18n, type I18nKey } from '#/i18n'
 import { useUploads } from '../files/UploadProvider'
-import { useSession } from '../session'
-import { useLoad } from '../useLoad'
+import { usePagedList } from '../usePagedList'
 import { useWorkspace } from '../workspace'
 import { ActivityList, type ActivityCategory, type ActivityItem, actorLabel, categoryOf } from './ActivityList'
-
-type Page = { items: ActivityItem[]; nextCursor: string | null }
 
 const TYPES: readonly ActivityCategory[] = ['all', 'views', 'uploads', 'sharing', 'members', 'comments']
 const EVERYONE = '__all__'
@@ -22,17 +19,15 @@ const LINKS = '__links__'
 
 const ActivityLog = () => {
   const { t } = useI18n()
-  const { call } = useSession()
   const { active } = useWorkspace()
   const uploads = useUploads()
-  const first = useLoad<Page>('listActivity', { workspaceId: active.id, limit: 50 })
-  const [more, setMore] = useState<{ items: ActivityItem[]; nextCursor: string | null } | null>(null)
-  const [loadingMore, setLoadingMore] = useState(false)
+  const first = usePagedList<ActivityItem>('listActivity', { workspaceId: active.id, limit: 50 })
   const [type, setType] = useState<ActivityCategory>('all')
   const [person, setPerson] = useState(EVERYONE)
 
-  const loaded = first.state.status === 'ready' ? [...first.state.data.items, ...(more?.items ?? [])] : []
-  const nextCursor = more ? more.nextCursor : first.state.status === 'ready' ? first.state.data.nextCursor : null
+  const loaded = first.state.status === 'ready' ? first.state.items : []
+  const nextCursor = first.state.status === 'ready' ? first.state.nextCursor : null
+  const loadingMore = first.state.status === 'ready' && first.state.loadingMore
 
   const people = useMemo(() => [...new Set(loaded.filter((i) => i.actorKind === 'user').map((i) => actorLabel(i, t)))].sort((a, b) => a.localeCompare(b)), [loaded, t])
   const filtered = loaded.filter((item) => {
@@ -43,13 +38,7 @@ const ActivityLog = () => {
   })
   const filtering = type !== 'all' || person !== EVERYONE
 
-  const loadMore = async () => {
-    if (nextCursor === null || loadingMore) return
-    setLoadingMore(true)
-    const result = await call<Page>('listActivity', { workspaceId: active.id, limit: 50, cursor: nextCursor })
-    setLoadingMore(false)
-    if (result.ok) setMore({ items: [...(more?.items ?? []), ...result.data.items], nextCursor: result.data.nextCursor })
-  }
+  const { loadMore } = first
 
   return (
     <>

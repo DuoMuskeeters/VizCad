@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { EllipsisVertical, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '#/components/ui/Button'
 import { DataList, DataListBody, DataListCell, DataListHead, DataListHeader, DataListPrimary, DataListRow, FileTile } from '#/components/ui/DataList'
@@ -10,17 +10,12 @@ import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
 import { useI18n } from '#/i18n'
 import type { TrashItem } from '#/shared/fileViews'
-import type { AppFailure } from '../api'
 import { ConfirmDialog } from '../team/ConfirmDialog'
 import { failureKey } from '../errors'
 import { formatBytes, formatWhen, tileText } from '../files/format'
 import { useSession } from '../session'
+import { usePagedList } from '../usePagedList'
 import { useWorkspace } from '../workspace'
-
-type State =
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly failure: AppFailure }
-  | { readonly status: 'ready'; readonly items: readonly TrashItem[]; readonly nextCursor: string | null; readonly loadingMore: boolean }
 
 const columns = 'app:grid-cols-[minmax(0,1fr)_140px_120px_140px_170px]'
 const DAY = 86_400
@@ -33,12 +28,14 @@ const remaining = (purgeAt: number, t: ReturnType<typeof useI18n>['t'], now = Ma
 
 export const TrashPage = () => {
   const { t, locale } = useI18n()
-  const { call, expire } = useSession()
+  const { call } = useSession()
   const { toast } = useToast()
   const { active } = useWorkspace()
   const workspaceId = active.id
   const manager = active.role === 'owner' || active.role === 'admin'
-  const [state, setState] = useState<State>({ status: 'loading' })
+  const list = usePagedList<TrashItem>('listTrash', { workspaceId, limit: 30 })
+  const { state, loadMore } = list
+  const load = list.retry
   const [busyId, setBusyId] = useState<string | null>(null)
   const [purging, setPurging] = useState<TrashItem | null>(null)
   const [emptying, setEmptying] = useState(false)
@@ -46,32 +43,7 @@ export const TrashPage = () => {
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setState({ status: 'loading' })
-    const result = await call<{ items: TrashItem[]; nextCursor: string | null }>('listTrash', { workspaceId, limit: 30 })
-    if (result.ok) setState({ status: 'ready', items: result.data.items, nextCursor: result.data.nextCursor, loadingMore: false })
-    else if (result.error === 'Unauthenticated') expire()
-    else setState({ status: 'error', failure: result })
-  }, [call, expire, workspaceId])
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  const loadMore = async () => {
-    if (state.status !== 'ready' || state.nextCursor === null || state.loadingMore) return
-    const cursor = state.nextCursor
-    setState({ ...state, loadingMore: true })
-    const result = await call<{ items: TrashItem[]; nextCursor: string | null }>('listTrash', { workspaceId, limit: 30, cursor })
-    setState((current) => {
-      if (current.status !== 'ready') return current
-      if (!result.ok) return { ...current, loadingMore: false }
-      const known = new Set(current.items.map((i) => i.id))
-      return { status: 'ready', items: [...current.items, ...result.data.items.filter((i) => !known.has(i.id))], nextCursor: result.data.nextCursor, loadingMore: false }
-    })
-  }
-
-  const drop = (id: string) => setState((current) => (current.status === 'ready' ? { ...current, items: current.items.filter((i) => i.id !== id) } : current))
+  const drop = (id: string) => list.remove(new Set([id]))
 
   const restore = async (item: TrashItem) => {
     setBusyId(item.id)

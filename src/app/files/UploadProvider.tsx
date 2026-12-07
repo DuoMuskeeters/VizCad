@@ -19,33 +19,7 @@ import { uploadThumbnail } from './thumbnail'
 import type { UploadedFile } from './types'
 import { createThumbnailQueue } from './thumbnailQueue'
 import { runUpload, xhrPut, type Put, type UploadFailureReason } from './upload'
-
-/** Where an upload goes, fixed when it is queued: a later workspace switch or project page never moves it (C-H1). */
-export type UploadTarget =
-  | { readonly kind: 'new'; readonly projectId: string | null }
-  | { readonly kind: 'version'; readonly fileId: string }
-
-export type UploadPhase =
-  | { readonly status: 'queued' }
-  | { readonly status: 'uploading'; readonly progress: number }
-  | { readonly status: 'done'; readonly fileId: string }
-  | { readonly status: 'error'; readonly reason: UploadFailureReason }
-
-export type UploadItem = {
-  readonly id: number
-  readonly file: File
-  readonly name: string
-  readonly workspaceId: string
-  readonly target: UploadTarget
-} & UploadPhase
-
-const withPhase = ({ id, file, name, workspaceId, target }: UploadItem, phase: UploadPhase): UploadItem => ({ id, file, name, workspaceId, target, ...phase })
-
-export const progressOf = (item: UploadItem): number => (item.status === 'uploading' ? item.progress : item.status === 'done' ? 1 : 0)
-
-/** A queued or running upload of a new version of `fileId`. */
-export const isPendingVersionOf = (item: UploadItem, fileId: string): boolean =>
-  item.target.kind === 'version' && item.target.fileId === fileId && (item.status === 'queued' || item.status === 'uploading')
+import { progressOf, withPhase, type UploadItem, type UploadPhase, type UploadTarget } from './uploadItem'
 
 type Uploads = {
   readonly items: readonly UploadItem[]

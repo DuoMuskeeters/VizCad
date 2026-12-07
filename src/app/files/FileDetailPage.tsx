@@ -39,7 +39,8 @@ import { formatBytes, formatDateTime, tileText } from './format'
 import { ShareDialog } from './ShareDialog'
 import { uploadThumbnail } from './thumbnail'
 import { abilitiesOf, contentUrl, isFullView, modelUrl, thumbnailUrl, type AnyFileView } from './types'
-import { isPendingVersionOf, type UploadItem, UploadPill, useUploads } from './UploadProvider'
+import { UploadPill, useUploads } from './UploadProvider'
+import { isPendingVersionOf, type UploadItem } from './uploadItem'
 import { FolderView } from './studio/FolderView'
 import { baseName, counted, formatSize, makeNamer, pathNames } from './studio/names'
 import { CanvasTool, PathBar, SelectionBar } from './studio/Overlays'
@@ -227,8 +228,13 @@ export const FileDetailPage = () => {
   const api = useRef<ViewerApi | null>(null)
   const [thumbnails] = useState(createThumbnailStore)
 
+  // Latest wins (C-M11): the page stays mounted when `$id` changes (back/forward, the upload card's Open link), so an
+  // answer for the previous file, or an older read of this one, must never land after a newer one.
+  const reads = useRef(0)
   const load = useCallback(async () => {
+    const mine = ++reads.current
     const result = await call<AnyFileView>('getFile', { workspaceId: active.id, fileId: id })
+    if (mine !== reads.current) return
     if (result.ok) setState({ status: 'ready', file: result.data })
     else if (result.error === 'Unauthenticated') expire()
     else setState({ status: result.error === 'ResourceUnavailable' || result.error === 'PermissionDenied' ? 'missing' : 'error' })
@@ -240,7 +246,9 @@ export const FileDetailPage = () => {
   }, [load])
   // A reload while the page is in use (a pin met a newer version): a failure keeps the page and what is typed in it.
   const refresh = useCallback(async () => {
+    const mine = ++reads.current
     const result = await call<AnyFileView>('getFile', { workspaceId: active.id, fileId: id })
+    if (mine !== reads.current) return
     if (result.ok) setState({ status: 'ready', file: result.data })
     else if (result.error === 'Unauthenticated') expire()
   }, [call, expire, active.id, id])
@@ -296,14 +304,16 @@ export const FileDetailPage = () => {
     }
   }, [held, preparingHere, load])
 
-  // A new version finished uploading: the file card and the version list change.
+  // A new version of this file finished uploading (or its thumbnail or GLB was stored): the file card and the version
+  // list change. Uploads of other files in this tab do not touch the page.
+  const finishedHere = uploads.finishedFor.get(id) ?? 0
   useEffect(() => {
-    if (uploads.finished > 0) {
+    if (finishedHere > 0) {
       void load()
       setVersionKey((key) => key + 1)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uploads.finished])
+  }, [finishedHere])
 
   // Another model (a new version, another file) or Preparing (no viewer, so no model): the studio starts over at once
   // (during render, so no frame shows the old tree) and the old thumbnails are freed.

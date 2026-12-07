@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Link2, RefreshCw, Share2, Users } from 'lucide-react'
 import { Badge } from '#/components/ui/Badge'
@@ -10,41 +10,14 @@ import { PageHeader } from '#/components/ui/PageHeader'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/Tabs'
 import { useI18n, type I18nKey } from '#/i18n'
-import type { SharedByMeItem, SharedPage as Page, SharedWithMeItem } from '#/shared/fileViews'
-import type { AppFailure } from '../api'
+import type { SharedByMeItem, SharedWithMeItem } from '#/shared/fileViews'
 import { formatBytes, formatDay, formatWhen, tileText } from '../files/format'
 import { ShareDialog, type ShareTarget } from '../files/ShareDialog'
-import { useSession } from '../session'
+import { usePagedList } from '../usePagedList'
 import { useWorkspace } from '../workspace'
 
-type State<T> =
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly failure: AppFailure }
-  | { readonly status: 'ready'; readonly items: readonly T[]; readonly nextCursor: string | null; readonly loadingMore: boolean }
-
 /** A paged shared list (`listSharedWithMe` / `listSharedByMe`), loaded when its tab first opens. */
-const useShared = <T,>(operation: string, workspaceId: string) => {
-  const { call, expire } = useSession()
-  const [state, setState] = useState<State<T>>({ status: 'loading' })
-  const load = useCallback(async () => {
-    setState({ status: 'loading' })
-    const result = await call<Page<T>>(operation, { workspaceId, limit: 30 })
-    if (result.ok) setState({ status: 'ready', items: result.data.items, nextCursor: result.data.nextCursor, loadingMore: false })
-    else if (result.error === 'Unauthenticated') expire()
-    else setState({ status: 'error', failure: result })
-  }, [call, expire, operation, workspaceId])
-  useEffect(() => {
-    void load()
-  }, [load])
-  const more = async () => {
-    if (state.status !== 'ready' || state.nextCursor === null || state.loadingMore) return
-    const cursor = state.nextCursor
-    setState({ ...state, loadingMore: true })
-    const result = await call<Page<T>>(operation, { workspaceId, limit: 30, cursor })
-    setState((current) => (current.status !== 'ready' ? current : result.ok ? { status: 'ready', items: [...current.items, ...result.data.items], nextCursor: result.data.nextCursor, loadingMore: false } : { ...current, loadingMore: false }))
-  }
-  return { state, retry: load, more }
-}
+const useShared = <T extends { readonly id: string }>(operation: 'listSharedWithMe' | 'listSharedByMe', workspaceId: string) => usePagedList<T>(operation, { workspaceId, limit: 30 })
 
 const Rows = () => (
   <div role="status" aria-busy="true" className="grid gap-px pt-2">
@@ -129,7 +102,7 @@ const WithMe = ({ workspaceId }: { workspaceId: string }) => {
           ))}
         </DataListBody>
       </DataList>
-      {list.state.nextCursor !== null ? <MoreButton loading={list.state.loadingMore} onClick={() => void list.more()} /> : null}
+      {list.state.nextCursor !== null ? <MoreButton loading={list.state.loadingMore} onClick={() => void list.loadMore()} /> : null}
     </>
   )
 }
@@ -181,7 +154,7 @@ const ByMe = ({ workspaceId }: { workspaceId: string }) => {
           ))}
         </DataListBody>
       </DataList>
-      {list.state.nextCursor !== null ? <MoreButton loading={list.state.loadingMore} onClick={() => void list.more()} /> : null}
+      {list.state.nextCursor !== null ? <MoreButton loading={list.state.loadingMore} onClick={() => void list.loadMore()} /> : null}
       {managing ? (
         <ShareDialog
           key={managing.id}
