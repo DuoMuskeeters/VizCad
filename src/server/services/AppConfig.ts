@@ -18,7 +18,7 @@ export interface CachePurge {
 export type AppEnv = 'production' | 'staging' | 'development'
 
 /** Operations the shared RateLimit service protects (docs/08 §1). Each has a per-target and a per-IP counter. */
-export const rateLimitActions = ['signIn', 'signUp', 'passwordReset', 'verificationEmail', 'invite', 'inviteAccept', 'inviteLookup', 'createWorkspace', 'upload', 'linkOpen', 'linkScene', 'linkDeliver', 'linkPassword', 'linkPasswordLink', 'thumbnailPut', 'comment', 'derivativeStart', 'cmsWrite', 'cmsAsset', 'contact'] as const
+export const rateLimitActions = ['signIn', 'signUp', 'passwordReset', 'verificationEmail', 'invite', 'inviteAccept', 'inviteLookup', 'createWorkspace', 'upload', 'linkOpen', 'linkScene', 'linkDeliver', 'linkPassword', 'linkPasswordFree', 'linkPasswordLink', 'thumbnailPut', 'comment', 'derivativeStart', 'cmsWrite', 'cmsAsset', 'contact'] as const
 export type RateLimitAction = (typeof rateLimitActions)[number]
 
 export type { RateLimitRule }
@@ -74,6 +74,10 @@ export const defaultRateLimits: Record<RateLimitAction, RateLimitRules> = {
   // Link password tries. The target is `<ip>|<link digest>` (one visitor on one link), so a stranger cannot lock the real
   // recipient out; the IP counter bounds guessing across links. Turnstile joins in after three failures (programs/shareLinks.ts).
   linkPassword: { target: { limit: 10, windowSeconds: 15 * 60 }, ip: { limit: 30, windowSeconds: 15 * 60 } },
+  // Link password tries without Turnstile across every visitor (target = link digest, no IP), counted atomically before the
+  // hashing: past ten the next tries need Turnstile, even when parallel guesses have not written their failures to the
+  // security log yet (review 2026-12-07 S-F4). Exceeding it never answers 429, it asks for Turnstile.
+  linkPasswordFree: { target: { limit: 10, windowSeconds: 15 * 60 }, ip: { limit: 10, windowSeconds: 15 * 60 } },
   // Link password tries across every visitor (target = link digest, no IP): a last-resort cap. Past ten failures on a link
   // every try needs Turnstile (programs/shareLinks.ts) and only tries that reach PBKDF2 count, so a few addresses cannot
   // lock the real recipient out (review 2026-12-07 S-F4); the cap only stops a Turnstile-solving flood.

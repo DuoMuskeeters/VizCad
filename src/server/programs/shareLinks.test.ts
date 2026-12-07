@@ -309,6 +309,19 @@ describe('password gate and proof cookie', () => {
     })),
   )
 
+  it.effect('S-F4: parallel guesses without Turnstile reach the hashing at most ten times per link', () =>
+    run(Effect.gen(function* () {
+      yield* world
+      const { token } = yield* share({ password: 'correct horse' })
+      const results = yield* Effect.forEach(Array.from({ length: 40 }, (_, i) => i), (i) =>
+        verifyLinkPassword(visitor(null, `192.0.2.${i + 1}`), { token, password: 'guess guess guess' }).pipe(Effect.flip, Effect.map((e) => e._tag)),
+      { concurrency: 'unbounded' })
+      assert.strictEqual(results.filter((tag) => tag === 'LinkPasswordInvalid').length, 10)
+      assert.strictEqual(results.filter((tag) => tag === 'CaptchaFailed').length, 30)
+      assert.strictEqual((yield* accessRows).filter((l) => l.outcome === 'denied').length, 10, 'only ten tries were hashed')
+    })),
+  )
+
   it.effect('a hard per-link cap still bounds a Turnstile-solving flood from many addresses, before any hashing', () =>
     run(Effect.gen(function* () {
       yield* world

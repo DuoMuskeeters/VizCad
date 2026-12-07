@@ -194,8 +194,15 @@ export const verifyLinkPassword = Effect.fn('verifyLinkPassword')(function* (
   // `captchaRequired` is only a hint for the page; the server asks for Turnstile whenever the thresholds say so. Past the
   // link-wide failure threshold everyone proves they are human, so guessing from many addresses never locks the real
   // recipient out (review 2026-12-07 S-F4).
+  // The security log is written only after PBKDF2, so parallel guesses all read it below the thresholds; the atomic
+  // per-link counter of tries without Turnstile closes that gap (its exhaustion asks for Turnstile, never a 429).
   const failures = yield* recentFailures(row.link.id, truncateIp(request.ip), now)
-  if (failures.mine >= CAPTCHA_AFTER_IP_FAILURES || failures.total >= CAPTCHA_AFTER_LINK_FAILURES) {
+  const byLog = failures.mine >= CAPTCHA_AFTER_IP_FAILURES || failures.total >= CAPTCHA_AFTER_LINK_FAILURES
+  const captchaRequired = byLog || (yield* (yield* RateLimit).hit({ action: 'linkPasswordFree', target: digest }).pipe(
+    Effect.as(false),
+    Effect.catchTag('RateLimitExceeded', () => Effect.succeed(true)),
+  ))
+  if (captchaRequired) {
     if (input.turnstileToken === undefined || input.turnstileToken === '') return yield* new CaptchaFailed({ reason: 'required' })
     yield* (yield* Turnstile).verify({ token: input.turnstileToken, action: 'share-password', ip: request.ip })
   }
@@ -209,7 +216,7 @@ export const verifyLinkPassword = Effect.fn('verifyLinkPassword')(function* (
       reason: 'password', security: true, trace: traceOf(request), now,
     })
     return yield* new LinkPasswordInvalid({
-      captchaRequired: failures.mine + 1 >= CAPTCHA_AFTER_IP_FAILURES || failures.total + 1 >= CAPTCHA_AFTER_LINK_FAILURES,
+      captchaRequired: captchaRequired || failures.mine + 1 >= CAPTCHA_AFTER_IP_FAILURES || failures.total + 1 >= CAPTCHA_AFTER_LINK_FAILURES,
     })
   }
   const ends = [seconds(row.link.expiresAt), seconds(row.link.legacyMaxExpiresAt)].filter((end): end is number => end !== null)
