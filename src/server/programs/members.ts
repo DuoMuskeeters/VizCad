@@ -53,7 +53,7 @@ const seatsUsed = Effect.fnUntraced(function* (workspaceId: string, now: number,
   return row?.used ?? 0
 })
 
-export interface Usage {
+interface Usage {
   readonly used: number
   /** `null`: the plan has no limit. */
   readonly limit: number | null
@@ -317,7 +317,7 @@ export const transferOwnership = Effect.fn('transferOwnership')(function* (calle
   return { ownerUserId: input.userId }
 })
 
-export interface MemberView {
+interface MemberView {
   readonly userId: string
   readonly name: string
   readonly email: string

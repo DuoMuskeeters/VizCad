@@ -31,7 +31,7 @@ const ss = schema.siteSettings
 const defaultOgKey = (locale: Locale) => `defaultOg.${locale}` as const
 
 /** Every key this module owns. */
-export const SETTING_KEYS = [
+const SETTING_KEYS = [
   'organization.legalName',
   'organization.sameAs',
   'organization.logoAssetId',

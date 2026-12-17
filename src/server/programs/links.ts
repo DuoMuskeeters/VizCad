@@ -10,8 +10,8 @@ import { openFile } from './fileContext'
 import { activity, authorize, type Caller, guard, maxUnixSeconds, newId, newUlid, runBatch, stillRole, toDate, toSeconds } from './shared'
 
 /** Link password length (docs/09 §4.2). */
-export const PASSWORD_MIN = 8
-export const PASSWORD_MAX = 128
+const PASSWORD_MIN = 8
+const PASSWORD_MAX = 128
 
 export type LinkLevel = (typeof schema.shareLinks.$inferSelect)['level']
 
@@ -32,7 +32,7 @@ export interface ShareLinkSummary {
   readonly expired: boolean
 }
 
-export interface ShareSettings {
+interface ShareSettings {
   readonly links: ReadonlyArray<ShareLinkSummary>
 }
 

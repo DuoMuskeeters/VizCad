@@ -460,7 +460,7 @@ export interface ContentActor {
   readonly emailVerified: boolean
 }
 
-export type ContentDenialReason = 'NOT_PLATFORM_ADMIN' | 'ACCOUNT_SUSPENDED' | 'EMAIL_UNVERIFIED'
+type ContentDenialReason = 'NOT_PLATFORM_ADMIN' | 'ACCOUNT_SUSPENDED' | 'EMAIL_UNVERIFIED'
 
 export type ContentDecision = { readonly allowed: true } | { readonly allowed: false; readonly reason: ContentDenialReason }
 

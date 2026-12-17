@@ -9,9 +9,9 @@ import { RateLimit } from '../services/RateLimit'
 import { activity, type Caller, guard, liveGuestScope, newId, nowSeconds, runBatch, toDate } from './shared'
 
 /** Deterministic personal workspace ids: the backfill script (scripts/backfillPersonalWorkspaces.ts) uses the same scheme. */
-export const personalWorkspaceId = (userId: string) => `personal-${userId}`
-export const personalSlug = (userId: string) => `personal-${userId}`
-export const personalOwnerMemberId = (userId: string) => `personal-owner-${userId}`
+const personalWorkspaceId = (userId: string) => `personal-${userId}`
+const personalSlug = (userId: string) => `personal-${userId}`
+const personalOwnerMemberId = (userId: string) => `personal-owner-${userId}`
 
 /** URL slug from a display name plus a random suffix; never in the `personal-` namespace. */
 export const slugFrom = (name: string, suffix: string) => {
@@ -88,7 +88,7 @@ export const ensurePersonalWorkspace = Effect.fn('ensurePersonalWorkspace')(func
   return found[0]?.id ?? personalWorkspaceId(userId)
 })
 
-export interface WorkspaceSummary {
+interface WorkspaceSummary {
   readonly id: string
   readonly name: string
   readonly kind: 'personal' | 'company'

@@ -4,8 +4,8 @@
  * (they are route parts under `/blog/`). Legacy slugs that break the rule are still read and kept until changed.
  */
 export const SLUG_MAX = 96
-export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-export const RESERVED_SLUGS: ReadonlyArray<string> = ['page', 'rss.xml']
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const RESERVED_SLUGS: ReadonlyArray<string> = ['page', 'rss.xml']
 
 const LETTERS: Readonly<Record<string, string>> = {
   ı: 'i',

@@ -112,7 +112,7 @@ export const countIntoLog = (d: Database, column: 'purged' | 'dropped', rows: Re
   )
 }
 
-export interface DrainSummary {
+interface DrainSummary {
   /** Set when the drain did nothing on purpose. */
   readonly skipped?: 'not-configured'
   /** Queue rows removed after a successful purge. */

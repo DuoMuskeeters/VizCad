@@ -16,11 +16,11 @@ import { isolated, newUlid, nowSeconds, toDate } from './shared'
 /** Delivery attempts per message: the submit itself plus cron retries. Past this the message stays unsent (docs/12 §3.1). */
 export const MAX_EMAIL_ATTEMPTS = 5
 /** Messages the hourly cron retries per run. */
-export const RETRY_BATCH = 5
+const RETRY_BATCH = 5
 /** The cron leaves fresh rows alone, so it never races the submit request's own send. */
 export const RETRY_MIN_AGE_SECONDS = 5 * 60
 /** Messages are deleted after this many days (docs/12 §1.3, the daily cron). */
-export const CONTACT_RETENTION_DAYS = 365
+const CONTACT_RETENTION_DAYS = 365
 /** Site setting key of the recipient (docs/12 §1.3 `site_settings`). */
 export const CONTACT_RECIPIENT_KEY = 'contact.recipient'
 
@@ -33,7 +33,7 @@ const Line = (max: number) => Schema.Trim.check(Schema.isMinLength(1), Schema.is
  * `POST /api/contact` body (JSON, or the plain form's fields). Name and email can never carry CR/LF: email becomes the
  * `Reply-To` header and name sits in the subject. An empty company is absent. Unknown fields are refused.
  */
-export const ContactSubmission = Schema.Struct({
+const ContactSubmission = Schema.Struct({
   name: Line(CONTACT_LIMITS.name),
   email: EmailAddress,
   company: Schema.optional(Schema.Trim.check(Schema.isMaxLength(CONTACT_LIMITS.company), Schema.isPattern(SINGLE_LINE))),
@@ -42,7 +42,7 @@ export const ContactSubmission = Schema.Struct({
   /** Absent when the visitor's browser ran no script (the widget writes it): that is a failed check, not a bad body. */
   turnstileToken: Schema.optional(Schema.String.check(Schema.isMaxLength(2048))),
 })
-export type ContactSubmission = typeof ContactSubmission.Type
+type ContactSubmission = typeof ContactSubmission.Type
 
 export interface ContactVisitor {
   /** `cf-connecting-ip`: the per-IP rate limit and Turnstile's `remoteip`. Never stored. */
@@ -151,7 +151,7 @@ export const pruneContactMessages = Effect.fn('pruneContactMessages')(function* 
   return { deleted: deleted.length }
 })
 
-export const CONTACT_PAGE_SIZE = 50
+const CONTACT_PAGE_SIZE = 50
 
 /**
  * Admin list (`/admin/cms/messages`): newest first, `CONTACT_PAGE_SIZE` per page, with the counts the settings screen

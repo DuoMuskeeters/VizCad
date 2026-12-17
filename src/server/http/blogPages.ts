@@ -22,8 +22,8 @@ export type PageResult<A> =
  * 404, never a 500: the routes check the same limits (`BLOG_PAGE_MAX`, `BLOG_SLUG_MAX`) before they call.
  */
 const LocaleParam = Schema.Literals(LOCALES)
-export const ListInput = Schema.Struct({ locale: LocaleParam, page: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: BLOG_PAGE_MAX })) })
-export const SlugInput = Schema.Struct({ locale: LocaleParam, slug: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(BLOG_SLUG_MAX)) })
+const ListInput = Schema.Struct({ locale: LocaleParam, page: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: BLOG_PAGE_MAX })) })
+const SlugInput = Schema.Struct({ locale: LocaleParam, slug: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(BLOG_SLUG_MAX)) })
 
 const decode = <S extends Schema.Top & { readonly DecodingServices: never }, E>(schema: S, input: unknown, missing: () => E) =>
   Schema.decodeUnknownEffect(schema)(input).pipe(Effect.mapError(missing))

@@ -16,7 +16,7 @@ export const enqueueDeletion = (d: Database, key: string, reason: DeletionReason
   d.insert(schema.storageDeletions).values({ key, reason, createdAt: toDate(now), attempts: 0, notBefore: toDate(notBefore) }).onConflictDoNothing()
 
 /** How long a reserved key waits before the drain looks at it: far longer than one request lives. */
-export const RESERVATION_SECONDS = 15 * 60
+const RESERVATION_SECONDS = 15 * 60
 
 /**
  * Queues `key` BEFORE the Worker writes it to R2 (review 2026-12-07 S-F2). If the request dies between the put and the
@@ -41,7 +41,7 @@ const referenced = (d: Database, key: string) =>
     OR EXISTS (SELECT 1 FROM derivative_sessions WHERE r2Key = ${key} AND status = 'pending')
   ) AS referenced`)
 
-export interface DrainSummary {
+interface DrainSummary {
   readonly deleted: number
   /** Queue rows dropped without touching R2: the key is still referenced in D1, or is a protected key. */
   readonly skipped: number

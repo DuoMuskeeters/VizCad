@@ -33,7 +33,7 @@ export type Counter = (name: string, rule: RateLimitRule) => Effect.Effect<Count
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
 
 /** SHA-256 so counter names (and Durable Object names) never contain an email address or IP. */
-export const counterName = (action: RateLimitAction, scope: 'target' | 'ip', value: string) =>
+const counterName = (action: RateLimitAction, scope: 'target' | 'ip', value: string) =>
   Effect.tryPromise({
     try: () => crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)),
     catch: (cause) => new RateLimitError({ cause }),

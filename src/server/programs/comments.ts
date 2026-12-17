@@ -22,7 +22,7 @@ const INTERNAL_ROLE_LIST = sql`(${sql.join(INTERNAL_ROLES.map((role) => sql`${ro
  * `internal` whose author is an internal member of the workspace right now. A comment with a NULL scope (legacy) is
  * never visible. Equivalence with `decidePermission` is pinned by a test over every combination.
  */
-export const guestVisible = (c: typeof schema.fileComments, workspaceId: string, me: string) =>
+const guestVisible = (c: typeof schema.fileComments, workspaceId: string, me: string) =>
   sql`(${c.userId} = ${me} OR (${c.authorScopeAtWrite} = 'internal' AND EXISTS (
     SELECT 1 FROM member m WHERE m.organizationId = ${workspaceId} AND m.userId = ${c.userId} AND m.role IN ${INTERNAL_ROLE_LIST})))`
 

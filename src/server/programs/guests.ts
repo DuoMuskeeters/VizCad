@@ -21,7 +21,7 @@ export type GuestLevel = 'view' | 'comment' | 'download'
 export type GuestTarget = { readonly fileId: string } | { readonly projectId: string }
 
 /** 32 random bytes, base64url: the secret in the guest invitation link. Only its SHA-256 is stored. */
-export const newToken = Effect.sync(() =>
+const newToken = Effect.sync(() =>
   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''))
 
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')

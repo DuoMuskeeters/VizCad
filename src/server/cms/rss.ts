@@ -5,7 +5,7 @@
 import type { Locale } from '#/i18n/locales'
 import { escapeXml } from './sitemap'
 
-export interface RssItem {
+interface RssItem {
   readonly title: string
   /** Absolute post URL; also the permalink guid. */
   readonly url: string

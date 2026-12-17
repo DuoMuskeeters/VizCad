@@ -32,8 +32,8 @@ import type { Actor } from './posts'
 const ca = schema.cmsAssets
 type AssetRow = typeof schema.cmsAssets.$inferSelect
 
-export const ASSET_ALT_MAX = 200
-export const ASSET_PAGE_SIZE = 60
+const ASSET_ALT_MAX = 200
+const ASSET_PAGE_SIZE = 60
 /** The one variant there is: an 800 px wide copy (`variants` key, `?variant=800`). */
 export const VARIANT = String(ASSET_UPLOAD.variantWidth)
 const VARIANT_WIDTH = ASSET_UPLOAD.variantWidth

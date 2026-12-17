@@ -33,7 +33,7 @@ import { isOneOf } from '#/shared/domain'
 const ps = schema.pageSeo
 const st = schema.siteTexts
 
-export const isSeoPage = isOneOf(SEO_PAGES)
+const isSeoPage = isOneOf(SEO_PAGES)
 
 const requirePage = (pageKey: string) => (isSeoPage(pageKey) ? Effect.succeed(pageKey) : Effect.fail(new UnknownPage()))
 

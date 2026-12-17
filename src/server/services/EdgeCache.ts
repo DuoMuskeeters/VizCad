@@ -49,7 +49,7 @@ export const sanitizeForSsr = (request: Request): Request => {
 }
 
 /** The response may be stored: 200 or 301, no Set-Cookie, no opt-out header. 404 and 410 are never stored. */
-export const isCacheableResponse = (response: Response): boolean =>
+const isCacheableResponse = (response: Response): boolean =>
   (response.status === 200 || response.status === 301) && !response.headers.has('set-cookie') && !response.headers.has(NO_STORE_HEADER)
 
 /** Whether a miss fills the cache: GET only (a body-less HEAD answer must never fill a key that GETs read). */
@@ -108,7 +108,7 @@ const withHeaders = (response: Response, edit: (headers: Headers) => void, body:
 }
 
 /** The copy stored at the edge: long `s-maxage`, the ETag and `Last-Modified`; no per-request status header. */
-export const edgeCopy = (response: Response, buildId: string, nowMillis: number): Response =>
+const edgeCopy = (response: Response, buildId: string, nowMillis: number): Response =>
   withHeaders(response, (h) => {
     h.set('cache-control', EDGE_CACHE_CONTROL)
     h.set('etag', makeEtag(buildId, nowMillis))
@@ -117,7 +117,7 @@ export const edgeCopy = (response: Response, buildId: string, nowMillis: number)
   })
 
 /** What the browser gets from a cacheable page: revalidating Cache-Control, the status header, 304 on a matching validator, no body for HEAD. */
-export const browserResponse = (response: Response, request: Request, cache: 'hit' | 'miss'): Response => {
+const browserResponse = (response: Response, request: Request, cache: 'hit' | 'miss'): Response => {
   const edit = (h: Headers) => {
     h.set('cache-control', BROWSER_CACHE_CONTROL)
     h.set(CACHE_STATUS_HEADER, cache)
@@ -171,7 +171,7 @@ export const isCompleteHtml = (html: string): boolean =>
 const isHtml = (response: Response) => (response.headers.get('content-type') ?? '').toLowerCase().startsWith('text/html')
 
 /** What a broken render answers instead of its 200: a 500 that nothing stores, the browser included. */
-export const brokenRenderResponse = (): Response =>
+const brokenRenderResponse = (): Response =>
   new Response('Something went wrong. Try again in a moment.', {
     status: 500,
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', [CACHE_STATUS_HEADER]: 'miss' },

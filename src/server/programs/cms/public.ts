@@ -26,7 +26,7 @@ import { LEGAL_DESCRIPTIONS, LEGAL_TITLES } from '#/shared/legalTitles'
  */
 
 /** Pages listed in the sitemaps (each in its live locales). A sitemap must never list a 404: only pages with a route. */
-export const SITEMAP_PAGES: ReadonlyArray<SeoPage> = ['landing', 'pricing', 'faq', 'contact']
+const SITEMAP_PAGES: ReadonlyArray<SeoPage> = ['landing', 'pricing', 'faq', 'contact']
 
 /** Locales with a sitemap, in LOCALES order. */
 export const sitemapLocalesOf = (pages: ReadonlyArray<SitemapPage>, legal: ReadonlyArray<SitemapLegal> = []): ReadonlyArray<Locale> =>
@@ -38,8 +38,8 @@ export const sitemapLocalesOf = (pages: ReadonlyArray<SitemapPage>, legal: Reado
       legal.some((doc) => doc.lastmod[locale] !== undefined),
   )
 
-export const BLOG_NAME = 'VizCad Blog'
-export const BLOG_DESCRIPTION = 'Guides and notes on viewing, sharing and reviewing 3D CAD files.'
+const BLOG_NAME = 'VizCad Blog'
+const BLOG_DESCRIPTION = 'Guides and notes on viewing, sharing and reviewing 3D CAD files.'
 
 export const robotsTxt = Effect.gen(function* () {
   const { appEnv, siteUrl } = yield* AppConfig
@@ -140,7 +140,7 @@ export const rssXml = Effect.fn('rssXml')(function* (locale: Locale) {
   })
 })
 
-export const LLMS_BLOG_POSTS = 30
+const LLMS_BLOG_POSTS = 30
 
 /**
  * `/llms.txt` (§6.6): English. The summary is the `landing.llms.summary` site text; the pages that exist (landing,

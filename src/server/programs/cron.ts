@@ -42,7 +42,7 @@ const job = <A, E, R>(name: string, run: Effect.Effect<A, E, R>) =>
   )
 
 /** What the cron jobs may use (entry.cron.ts provides exactly these). */
-export type CronServices = Db | Storage | AppConfig | Email | Entitlements | Cache
+type CronServices = Db | Storage | AppConfig | Email | Entitlements | Cache
 
 export type Jobs = ReadonlyArray<readonly [name: string, run: Effect.Effect<unknown, unknown, CronServices>]>
 

@@ -66,7 +66,7 @@ export class Storage extends Context.Service<
 >()('vizcad/Storage') {}
 
 /** Copies any accepted body into bytes (the in-memory layer keeps its own copy). */
-export const toBytes = (key: string, body: PutBody) => {
+const toBytes = (key: string, body: PutBody) => {
   if (typeof body === 'string') return Effect.succeed(new TextEncoder().encode(body))
   if (body instanceof Uint8Array) return Effect.succeed(body.slice())
   if (body instanceof ArrayBuffer) return Effect.succeed(new Uint8Array(body.slice(0)))

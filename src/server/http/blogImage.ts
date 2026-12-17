@@ -14,7 +14,7 @@ import { handle, type RequestMeta } from './respond'
  * - `immutable` for a year (a new upload gets a new key), the R2 ETag, `nosniff`. SVG and any type that is not a
  *   raster image get `Content-Security-Policy: sandbox`: a stored SVG or HTML file can never run script on our origin.
  */
-export const BLOG_IMAGE_PATH = '/api/blog/image/'
+const BLOG_IMAGE_PATH = '/api/blog/image/'
 const RASTER = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'])
 
 /** The R2 key of a blog image request path, or null (not under `blog/`, malformed, traversal). */
@@ -51,7 +51,7 @@ const headersOf = ({ contentType, etag, size }: ObjectInfo): Record<string, stri
  * HEAD and a revalidation (`If-None-Match`) read only the object's metadata: no R2 body is opened that nobody reads
  * (review 2026-12-07 S-F12), and a matching ETag is a 304 without the bytes.
  */
-export const blogImage = (request: Request) =>
+const blogImage = (request: Request) =>
   Effect.gen(function* () {
     const key = blogImageKeyOf(new URL(request.url).pathname)
     if (key === null) return yield* new ResourceUnavailable()

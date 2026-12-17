@@ -63,8 +63,6 @@ export interface AuthOptionsInput {
   readonly onUserCreated?: (userId: string, headers: Headers | undefined) => Promise<void>
 }
 
-export { isBanned }
-
 /** better-auth options. Pure (no I/O besides what the adapter does lazily), so tests can inspect them. */
 export const authOptions = (input: AuthOptionsInput) => {
   const secure = input.siteUrl.protocol === 'https:'

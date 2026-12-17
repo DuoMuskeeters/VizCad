@@ -135,7 +135,7 @@ const hmac = (key: Uint8Array, message: string) =>
   Effect.tryPromise({ try: () => hmacRaw(key, message), catch: () => cryptoFailed('HMAC failed') })
 
 /** Delivery audit window (docs/09 §3.4): one audit row per actor, object and purpose in ten minutes. */
-export const AUDIT_WINDOW_SECONDS = 600
+const AUDIT_WINDOW_SECONDS = 600
 
 /**
  * `HMAC(proofKey, "audit" ‖ purpose ‖ actor ‖ fileId ‖ objectKey ‖ floor(now / 600))` as hex: the primary key of the audit rows of

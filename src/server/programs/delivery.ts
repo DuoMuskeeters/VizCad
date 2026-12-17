@@ -161,7 +161,7 @@ export const deliverContent = Effect.fn('deliverContent')(function* (
 })
 
 /** The derivative's MIME type (docs/11 §2.4); the source keeps `application/octet-stream`. */
-export const GLB_CONTENT_TYPE = 'model/gltf-binary'
+const GLB_CONTENT_TYPE = 'model/gltf-binary'
 
 /** `Bracket.step` -> `Bracket.glb`: the derivative is saved under its own extension if someone keeps the response. */
 const glbName = (name: string) => {

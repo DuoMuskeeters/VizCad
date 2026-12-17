@@ -6,7 +6,7 @@
 export const escapeXml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 
-export interface SitemapAlternate {
+interface SitemapAlternate {
   /** A locale or `x-default`. */
   readonly hreflang: string
   readonly href: string

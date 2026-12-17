@@ -8,7 +8,7 @@ export type AuditActor =
   | { readonly kind: 'user'; readonly userId: string }
   | { readonly kind: 'link'; readonly linkId: string }
 
-export type DeliveryPurpose = 'download' | 'preview' | 'open'
+type DeliveryPurpose = 'download' | 'preview' | 'open'
 
 const OF_PURPOSE = {
   download: { action: 'file.downloaded', security: 'file_downloaded' },

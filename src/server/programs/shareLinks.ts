@@ -33,8 +33,8 @@ const traceOf = (request: LinkRequest): Trace => ({
 })
 
 /** Failures that make the visitor prove they are human (docs/09 §4.2): three from this address, ten from anyone, in 15 minutes. */
-export const CAPTCHA_AFTER_IP_FAILURES = 3
-export const CAPTCHA_AFTER_LINK_FAILURES = 10
+const CAPTCHA_AFTER_IP_FAILURES = 3
+const CAPTCHA_AFTER_LINK_FAILURES = 10
 const FAILURE_WINDOW_SECONDS = 15 * 60
 
 /** The link, its file and the context permissions.ts needs, read in one query by the token's digest. */

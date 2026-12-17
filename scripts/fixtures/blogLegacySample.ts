@@ -18,9 +18,9 @@ const T = 1_764_000_000 // 2025-11-24
 const q = (value: string | null) => (value === null ? 'NULL' : `'${value.replace(/'/g, "''")}'`)
 const img = (name: string) => `/api/blog/image/${encodeURIComponent(`blog/fixture/${name}`)}`
 
-export const IMAGES = ['cover-step.png', 'step-tree.png'] as const
+const IMAGES = ['cover-step.png', 'step-tree.png'] as const
 
-export const STEP_POST = `STEP and IGES are the two neutral formats most CAD tools can write. This guide shows what each keeps, what each loses and how to open both in the browser.
+const STEP_POST = `STEP and IGES are the two neutral formats most CAD tools can write. This guide shows what each keeps, what each loses and how to open both in the browser.
 
 ## What a STEP file keeps
 

@@ -1,4 +1,4 @@
-import { type AnyColumn, and, eq, gt, or, type SQL, sql } from 'drizzle-orm'
+import { type AnyColumn, and, eq, or, type SQL, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { Cause, Clock, Effect, Option, Predicate } from 'effect'
 import * as schema from '../db/schema'
@@ -61,7 +61,7 @@ export const newId = Effect.sync(() => crypto.randomUUID())
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
 /** A ULID (26 Crockford base32 characters: 48-bit millisecond time, 80 random bits). Sorts by creation time. */
-export const ulidAt = (millis: number) => {
+const ulidAt = (millis: number) => {
   let time = ''
   for (let rest = Math.floor(millis), i = 0; i < 10; i++, rest = Math.floor(rest / 32)) time = CROCKFORD[rest % 32] + time
   const random = crypto.getRandomValues(new Uint8Array(16))
@@ -70,7 +70,7 @@ export const ulidAt = (millis: number) => {
 
 export const newUlid = Clock.currentTimeMillis.pipe(Effect.map(ulidAt))
 
-export interface WorkspaceRow {
+interface WorkspaceRow {
   readonly id: string
   readonly name: string
   readonly kind: 'personal' | 'company'
@@ -122,7 +122,7 @@ const messages = (error: unknown) => {
 }
 
 /** True when a DbError came from the named constraint (`UNIQUE constraint failed: organization.slug`, a CHECK name, ...). */
-export const violates = (error: DbError, constraint: string) => messages(error.cause).includes(constraint)
+const violates = (error: DbError, constraint: string) => messages(error.cause).includes(constraint)
 
 type Statements = (d: Database) => ReadonlyArray<BatchItem<'sqlite'>>
 
@@ -312,12 +312,6 @@ export const liveGuestScope = (workspaceId: string | AnyColumn, userId: string |
       AND f.isDeleted = 0
       AND (f.projectId IS NULL OR EXISTS (SELECT 1 FROM projects p WHERE p.id = f.projectId AND p.archivedAt IS NULL)))`,
   )
-
-export const notExpired = (column: typeof schema.invitation.expiresAt | typeof schema.resourceInvitations.expiresAt, now: number) =>
-  gt(column, toDate(now))
-
-export const pendingInvitation = (now: number) =>
-  and(eq(schema.invitation.status, 'pending'), notExpired(schema.invitation.expiresAt, now))
 
 
 /** The tag of a failure for logs: the typed error's `_tag`, or `Defect` for a thrown or unexpected one. Never its payload. */

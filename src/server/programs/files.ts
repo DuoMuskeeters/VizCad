@@ -12,7 +12,7 @@ import {
 } from './fileContext'
 import { activity, authorize, type Caller, guard, newUlid, opt, projectForPermission, requireMembership, runBatch, stillRole, toDate } from './shared'
 
-export type FileFilter = 'all' | 'recent' | 'starred' | 'mine'
+type FileFilter = 'all' | 'recent' | 'starred' | 'mine'
 export type FileSort = 'updated' | 'created' | 'name' | 'size'
 
 /** Rows read from the database per round; below D1's 100 bound parameters for the grant look-up. */
@@ -20,7 +20,7 @@ const SCAN_BATCH = 40
 const MAX_ROUNDS = 10
 
 /** `recent` (docs/09 §5.1): the caller's last 50 distinct files by logged activity of their own (opened, downloaded, uploaded). */
-export const RECENT_FILES = 50
+const RECENT_FILES = 50
 const RECENT_ACTIONS = sql`('file.previewed', 'file.downloaded', 'file.uploaded', 'file.version_uploaded')`
 
 const sortColumn = (sort: FileSort) => {

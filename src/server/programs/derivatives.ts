@@ -26,7 +26,7 @@ import { drainStorageDeletions, enqueueDeletion } from './storageCleanup'
 import { guard, newUlid, nowSeconds, runBatch, stillRole, toDate, toSeconds, type Caller } from './shared'
 import { objectKey, UPLOAD_CONTENT_TYPE, uploadTtlSeconds } from './uploads'
 
-export interface DerivativeTicket {
+interface DerivativeTicket {
   readonly sessionId: string
   /** Presigned PUT URL: exactly `headers` and the declared number of bytes. */
   readonly url: string
@@ -38,7 +38,7 @@ export interface DerivativeTicket {
 type SessionRow = typeof schema.derivativeSessions.$inferSelect
 
 /** The derivative of a file's current version is keyed next to its objects: `w/{ws}/f/{file}/{ulid}.glb` (docs/11 §2.2). */
-export const derivativeKey = (workspaceId: string, fileId: string, objectId: string) => `${objectKey(workspaceId, fileId, objectId)}.glb`
+const derivativeKey = (workspaceId: string, fileId: string, objectId: string) => `${objectKey(workspaceId, fileId, objectId)}.glb`
 
 /** The file is still on the version (source object) the conversion started from, untrashed. Evaluated in the batch. */
 const onSource = (fileId: string, sourceR2Key: string) => sql`EXISTS (SELECT 1 FROM files WHERE id = ${fileId} AND r2Key = ${sourceR2Key})`

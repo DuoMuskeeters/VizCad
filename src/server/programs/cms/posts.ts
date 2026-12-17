@@ -83,7 +83,7 @@ const blankToNull = (value: string | null) => (value === null || value.trim() ==
 const cleanList = (values: ReadonlyArray<string>) => [...new Set(values.map((v) => v.trim()).filter((v) => v !== ''))]
 
 /** Normalises draft fields and enforces the limits (`TextTooLong` names the field and its limit). */
-export const checkDraft = Effect.fnUntraced(function* (input: DraftInput) {
+const checkDraft = Effect.fnUntraced(function* (input: DraftInput) {
   const fields: DraftInput = {
     slug: input.slug.trim(),
     title: input.title.trim(),
@@ -242,7 +242,7 @@ export const getPostAdmin = Effect.fn('getPostAdmin')(function* (postId: string)
   } satisfies AdminPost
 })
 
-export const ADMIN_PAGE_SIZE = 50
+const ADMIN_PAGE_SIZE = 50
 
 /** `cursor` is `{updatedAt seconds}:{id}` of the last row of the previous page (newest first). */
 const parseCursor = (cursor: string | undefined) => {

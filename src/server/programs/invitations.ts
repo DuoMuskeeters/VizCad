@@ -34,7 +34,7 @@ export interface InvitationDetails {
 }
 
 /** Everything that must not tell the caller anything: unknown id, other address, closed workspace. One shape for all. */
-export interface OtherAccount {
+interface OtherAccount {
   readonly state: 'other_account'
 }
 

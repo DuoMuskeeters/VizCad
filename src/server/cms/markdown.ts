@@ -28,7 +28,7 @@ import type { Locale } from '#/i18n/locales'
 import { decodeComponent } from '../uri.ts'
 import { slugify } from './slug.ts'
 
-export interface TocEntry {
+interface TocEntry {
   readonly depth: number
   readonly id: string
   readonly text: string
@@ -50,7 +50,7 @@ export interface RenderOptions {
   readonly imageOrigins?: ReadonlyArray<string>
 }
 
-export interface RenderWarnings {
+interface RenderWarnings {
   /** Tag names of raw HTML that was escaped to text, sorted and unique. */
   readonly rawHtmlTags: ReadonlyArray<string>
   /** Link URLs that were not allowed and lost their link. */
@@ -72,9 +72,9 @@ export interface Rendered {
 }
 
 /** Words per minute per locale (§4.3). */
-export const WORDS_PER_MINUTE: Readonly<Record<Locale, number>> = { en: 230, tr: 190, de: 200, es: 220, fr: 210 }
+const WORDS_PER_MINUTE: Readonly<Record<Locale, number>> = { en: 230, tr: 190, de: 200, es: 220, fr: 210 }
 
-export const BLOG_IMAGE_PREFIX = '/api/blog/image/'
+const BLOG_IMAGE_PREFIX = '/api/blog/image/'
 const DEFAULT_IMAGE_ORIGINS = ['https://viz-cad.com']
 
 /** `/api/blog/image/{encodeURIComponent(r2Key)}`: the legacy URL shape, kept for new uploads too (§7.3). */

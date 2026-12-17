@@ -79,7 +79,7 @@ export const STATUS: Record<AppError['_tag'], number> = {
 }
 
 /** Denial reasons the UI may show ("disabled + why", docs/08 §4). Everything else stays a server diagnostic. */
-export const SAFE_REASONS: ReadonlySet<string> = new Set([
+const SAFE_REASONS: ReadonlySet<string> = new Set([
   'INSUFFICIENT_LEVEL', 'ROLE_LIMIT', 'FEATURE_UNAVAILABLE', 'LINK_NO_COMMENTS', 'LAST_OWNER', 'PROJECT_MANAGER_REQUIRED',
 ])
 
@@ -107,7 +107,7 @@ export const logFields = (error: AppError, meta: RequestMeta) => ({
 })
 
 /** Clients get the error tag only; 5xx are logged with logFields. */
-export const errorResponse = (error: AppError, meta: RequestMeta) =>
+const errorResponse = (error: AppError, meta: RequestMeta) =>
   Effect.gen(function* () {
     const status = STATUS[error._tag]
     if (status >= 500) yield* Effect.logError('request failed').pipe(Effect.annotateLogs(logFields(error, meta)))

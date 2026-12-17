@@ -22,10 +22,10 @@ import { hashPassword, verifyPassword } from '../shareCrypto'
 
 const normalized = (password: string) => password.normalize('NFKC')
 
-export const hashLoginPassword = (password: string) => hashPassword(normalized(password))
+const hashLoginPassword = (password: string) => hashPassword(normalized(password))
 
 /** True for a stored hash in the PBKDF2 format (what `verify` routes to PBKDF2 instead of scrypt). */
-export const isPbkdf2Hash = (stored: string) => stored.startsWith('p1$')
+const isPbkdf2Hash = (stored: string) => stored.startsWith('p1$')
 
 /** The SDK's scrypt check; a malformed stored value (the SDK throws) is simply a failed check. */
 const checkScrypt = (hash: string, password: string) =>
@@ -54,7 +54,7 @@ const rehash = (db: DrizzleD1Database<typeof schema>, oldHash: string, password:
     Effect.catch((error) => Effect.logError('password rehash failed').pipe(Effect.annotateLogs({ error: error._tag }))),
   )
 
-export const verifyLoginPassword = (db: DrizzleD1Database<typeof schema>, rehashEnabled: boolean, stored: string, password: string) =>
+const verifyLoginPassword = (db: DrizzleD1Database<typeof schema>, rehashEnabled: boolean, stored: string, password: string) =>
   Effect.gen(function* () {
     if (isPbkdf2Hash(stored)) return yield* verifyPassword(stored, normalized(password))
     const ok = yield* checkScrypt(stored, password)

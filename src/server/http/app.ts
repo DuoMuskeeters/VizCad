@@ -313,7 +313,7 @@ const sealed = (data: unknown, extra?: Headers) => {
  * suspended account counts as none) -> rate limit where needed -> body schema (400) -> program. Responses are never
  * cached. better-auth's `/organization/*` stays closed; programs write the organization tables themselves.
  */
-export const appProgram = (request: Request) =>
+const appProgram = (request: Request) =>
   Effect.gen(function* () {
     const { pathname } = new URL(request.url)
     const name = pathname.startsWith(PREFIX) ? pathname.slice(PREFIX.length) : ''

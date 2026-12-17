@@ -29,7 +29,7 @@ export const uploadTtlSeconds = (size: number) => Math.min(3600, Math.max(600, M
  */
 export const objectKey = (workspaceId: string, fileId: string, objectId: string) => `w/${workspaceId}/f/${fileId}/${objectId}`
 
-export interface UploadTicket {
+interface UploadTicket {
   readonly uploadId: string
   /** Presigned PUT URL. The browser sends exactly `headers` (and the declared number of bytes). */
   readonly url: string
@@ -38,7 +38,7 @@ export interface UploadTicket {
   readonly expiresAt: number
 }
 
-export interface UploadedFile {
+interface UploadedFile {
   readonly fileId: string
   readonly name: string
   readonly extension: string

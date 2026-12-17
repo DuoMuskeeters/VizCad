@@ -14,7 +14,7 @@ import {
 export type FullFileRow = typeof schema.files.$inferSelect
 
 /** A file of this workspace that finished uploading (trashed or not). Pending or foreign ids are unavailable. */
-export const loadLiveRow = Effect.fnUntraced(function* (workspaceId: string, fileId: string) {
+const loadLiveRow = Effect.fnUntraced(function* (workspaceId: string, fileId: string) {
   const db = yield* Db
   const rows = yield* db.use((d) =>
     d.select().from(schema.files)
@@ -61,7 +61,7 @@ export interface GrantWithName<G> {
 }
 
 /** The caller's project grants in the workspace, keyed by project id. */
-export const projectGrantsOf = Effect.fnUntraced(function* (workspaceId: string, userId: string) {
+const projectGrantsOf = Effect.fnUntraced(function* (workspaceId: string, userId: string) {
   const db = yield* Db
   const rows = yield* db.use((d) =>
     d.select({ g: schema.projectAccess, name: schema.user.name }).from(schema.projectAccess)
