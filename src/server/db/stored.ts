@@ -33,29 +33,25 @@ const warnSkipped = (where: StoredLocation) =>
  * Decodes a `json_group_array(locale)` container and keeps known locales (`isLocale`), logging a warning (tag +
  * table/column only, never the skipped value) instead of failing the whole list page on one unknown locale.
  */
-export const decodeStoredLocales =
-  (where: StoredLocation) =>
-  (value: unknown): Effect.Effect<ReadonlyArray<Locale>, StoredDataInvalid> =>
-    Effect.gen(function* () {
-      const raw = yield* decodeStored(StringListJson, where)(value)
-      const known = raw.filter(isLocale)
-      if (known.length !== raw.length) yield* warnSkipped(where)
-      return known
-    })
+export const decodeStoredLocales = (where: StoredLocation) =>
+  Effect.fnUntraced(function* (value: unknown): Effect.fn.Return<ReadonlyArray<Locale>, StoredDataInvalid> {
+    const raw = yield* decodeStored(StringListJson, where)(value)
+    const known = raw.filter(isLocale)
+    if (known.length !== raw.length) yield* warnSkipped(where)
+    return known
+  })
 
 /**
  * Decodes a `json_group_array(json_array(locale, value))` container and keeps entries whose locale is known, logging a
  * warning (tag + table/column only, never the skipped value) instead of failing the whole post on one unknown alternate.
  */
-export const decodeStoredLocalePairs =
-  (where: StoredLocation) =>
-  (value: unknown): Effect.Effect<ReadonlyArray<readonly [Locale, string]>, StoredDataInvalid> =>
-    Effect.gen(function* () {
-      const raw = yield* decodeStored(LocalePairListJson, where)(value)
-      const known: Array<readonly [Locale, string]> = []
-      for (const [locale, rest] of raw) {
-        if (isLocale(locale)) known.push([locale, rest])
-      }
-      if (known.length !== raw.length) yield* warnSkipped(where)
-      return known
-    })
+export const decodeStoredLocalePairs = (where: StoredLocation) =>
+  Effect.fnUntraced(function* (value: unknown): Effect.fn.Return<ReadonlyArray<readonly [Locale, string]>, StoredDataInvalid> {
+    const raw = yield* decodeStored(LocalePairListJson, where)(value)
+    const known: Array<readonly [Locale, string]> = []
+    for (const [locale, rest] of raw) {
+      if (isLocale(locale)) known.push([locale, rest])
+    }
+    if (known.length !== raw.length) yield* warnSkipped(where)
+    return known
+  })
