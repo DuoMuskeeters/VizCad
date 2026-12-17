@@ -20,7 +20,7 @@ Sağlayıcılar (26 Kasım kararı): **Codex artık kullanılmıyor.** İşler C
 
 - **Branch'ler:** `main` = canlı site (dokunulmaz, Faz 9'a kadar). `rewrite` = yeniden yazımın ana branch'i; dokümanlar ve tasarım burada. Her faz kendi branch'inde ve worktree'sinde (`rewrite-faz1`, `rewrite-faz3` …), bitince incelenip `rewrite`'a birleşir.
 - **Hosting:** `rewrite` branch'i ayrı bir Worker'a (`vizcad-rewrite`, workers.dev adresi) ve **ayrı staging kaynaklarına** (D1 `vizcad-staging`, R2 `vizcad-files-staging`) yayınlanır. Production D1/R2'ye dokunulmaz; staging'de sahte veri.
-- **Kalite kapısı:** her birleştirmeden önce `pnpm check` + `pnpm build` yeşil, yeni her program için test, ekranlarda 390/1280 px ve açık/koyu kontrol.
+- **Kalite kapısı:** her birleştirmeden önce `pnpm check` + `pnpm build` yeşil (`.github/workflows/check.yml` `rewrite` ve `rewrite-*` branch'lerinde otomatik koşturur), yeni her program için test, ekranlarda 390/1280 px ve açık/koyu kontrol. Staging yayınları `scripts/staging.ts` kapılarından geçer (temiz ağaç + `rewrite` branch'i, `pnpm check`, bekleyen D1 migration denetimi, `pnpm build`, yayın ve sağlık/rota/önbellek smoke kontrolleri); yayındaki CPU bütçesi `pnpm staging:cpu` ile ölçülür (ayrıntılar: `docs/13-infra-alchemy.md` §2).
 
 ## Şu an (25 Kasım 2026)
 
