@@ -9,40 +9,76 @@ import { afterEach, beforeEach } from 'vitest'
 
 const EFFECT_ERROR = /^\[[^\]]*\] (ERROR|FATAL) \(#/
 
-let allowed = false
-let seen: Array<string> = []
-const patterns: Array<RegExp> = []
-
-/** The current test expects error logs (they are still printed). */
-export const allowErrorLogs = () => {
-  allowed = true
+export type ConsoleSink = {
+  error: (...args: Array<unknown>) => void
+  log: (...args: Array<unknown>) => void
 }
 
-/** Every test of this file may log lines matching `pattern` (call it at the top level of the test file). */
-export const allowErrorLogsMatching = (pattern: RegExp) => {
-  patterns.push(pattern)
+export type ErrorLogGuard = {
+  readonly allowErrorLogs: () => void
+  readonly allowErrorLogsMatching: (pattern: RegExp) => void
+  readonly beginTest: () => void
+  readonly endTest: () => void
+  readonly uninstall: () => void
 }
 
 const text = (args: ReadonlyArray<unknown>) => args.map((arg) => (arg instanceof Error ? (arg.stack ?? arg.message) : String(arg))).join(' ')
 
-export const installErrorLogGuard = () => {
-  const original = { error: console.error, log: console.log }
-  console.error = (...args: Array<unknown>) => {
+export const createErrorLogGuard = (sink: ConsoleSink): ErrorLogGuard => {
+  const original = { error: sink.error, log: sink.log }
+  let allowed = false
+  let seen: Array<string> = []
+  const patterns: Array<RegExp> = []
+
+  sink.error = (...args: Array<unknown>) => {
     seen.push(text(args))
-    original.error(...args)
+    original.error.apply(sink, args)
   }
-  console.log = (...args: Array<unknown>) => {
+  sink.log = (...args: Array<unknown>) => {
     if (typeof args[0] === 'string' && EFFECT_ERROR.test(args[0])) seen.push(text(args))
-    original.log(...args)
+    original.log.apply(sink, args)
   }
-  beforeEach(() => {
-    allowed = false
-    seen = []
-  })
-  afterEach(() => {
-    const lines = seen.filter((line) => !patterns.some((pattern) => pattern.test(line)))
-    seen = []
-    if (allowed || lines.length === 0) return
-    throw new Error(`Unexpected error log (call allowErrorLogs() in a test that expects one):\n${lines.map((line) => line.slice(0, 500)).join('\n')}`)
-  })
+
+  return {
+    allowErrorLogs: () => {
+      allowed = true
+    },
+    allowErrorLogsMatching: (pattern: RegExp) => {
+      patterns.push(pattern)
+    },
+    beginTest: () => {
+      allowed = false
+      seen = []
+    },
+    endTest: () => {
+      const lines = seen.filter((line) => !patterns.some((pattern) => pattern.test(line)))
+      seen = []
+      if (allowed || lines.length === 0) return
+      throw new Error(`Unexpected error log (call allowErrorLogs() in a test that expects one):\n${lines.map((line) => line.slice(0, 500)).join('\n')}`)
+    },
+    uninstall: () => {
+      sink.error = original.error
+      sink.log = original.log
+    },
+  }
+}
+
+let active: ErrorLogGuard | undefined
+
+/** The current test expects error logs (they are still printed). */
+export const allowErrorLogs = () => {
+  active?.allowErrorLogs()
+}
+
+/** Every test of this file may log lines matching `pattern` (call it at the top level of the test file). */
+export const allowErrorLogsMatching = (pattern: RegExp) => {
+  active?.allowErrorLogsMatching(pattern)
+}
+
+export const installErrorLogGuard = () => {
+  const guard = createErrorLogGuard(console)
+  active = guard
+  beforeEach(() => guard.beginTest())
+  afterEach(() => guard.endTest())
+  return guard
 }
