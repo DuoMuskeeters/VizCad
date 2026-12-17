@@ -3,7 +3,6 @@ import { Effect, Option, Schema } from 'effect'
 import * as schema from '../db/schema'
 import { CommentUnavailable, PermissionDenied, ValidationError, VersionChanged } from '../errors'
 import { decidePermission } from '../permissions'
-import { INTERNAL_ROLES } from '#/shared/domain'
 import type { CommentPage, CommentView } from '../../shared/fileViews'
 import { Db } from '../services/Db'
 import { decodeCursor, encodeCursor, activity } from './activity'
@@ -13,13 +12,10 @@ import { fromUnixSeconds, toUnixSeconds } from '../time'
 import { authorize } from './authorize'
 import { guard, runBatch } from './batch'
 import { type Caller, newUlid } from './ids'
-import { stillRole } from './tenancy/membership'
+import { isInternalMemberSql, memberRoleOf, stillRole } from './tenancy/membership'
 
 /** Longest comment (docs/09 §6). The text is plain; the client renders it as text, never as HTML. */
 export const MAX_COMMENT_LENGTH = 4000
-
-/** Roles whose comments a guest may see (when written as `internal`): every internal role (permissions.ts `roleCap > 0`, not `guest`). */
-const INTERNAL_ROLE_LIST = sql`(${sql.join(INTERNAL_ROLES.map((role) => sql`${role}`), sql`, `)})`
 
 /**
  * SQL form of permissions.ts `viewComment` for a guest viewer: the viewer's own comments, and comments written as
@@ -27,8 +23,7 @@ const INTERNAL_ROLE_LIST = sql`(${sql.join(INTERNAL_ROLES.map((role) => sql`${ro
  * never visible. Equivalence with `decidePermission` is pinned by a test over every combination.
  */
 const guestVisible = (c: typeof schema.fileComments, workspaceId: string, me: string) =>
-  sql`(${c.userId} = ${me} OR (${c.authorScopeAtWrite} = 'internal' AND EXISTS (
-    SELECT 1 FROM member m WHERE m.organizationId = ${workspaceId} AND m.userId = ${c.userId} AND m.role IN ${INTERNAL_ROLE_LIST})))`
+  sql`(${c.userId} = ${me} OR (${c.authorScopeAtWrite} = 'internal' AND ${isInternalMemberSql(workspaceId, c.userId)}))`
 
 interface CommentRow {
   readonly id: string
@@ -131,15 +126,15 @@ export const addComment = Effect.fn('addComment')(function* (
   const parentId = input.parentId ?? null
   if (parentId !== null) {
     const parent = (yield* db.use((d) =>
-      d.select({ userId: c.userId, parentId: c.parentId, deletedAt: c.deletedAt, scope: c.authorScopeAtWrite, authorRole: schema.member.role })
+      d.select({ userId: c.userId, parentId: c.parentId, deletedAt: c.deletedAt, scope: c.authorScopeAtWrite })
         .from(c)
-        .leftJoin(schema.member, and(eq(schema.member.organizationId, input.workspaceId), eq(schema.member.userId, c.userId)))
         .where(and(eq(c.id, parentId), eq(c.fileId, file.id))).limit(1),
     ))[0]
     if (parent === undefined || parent.parentId !== null || parent.deletedAt !== null) return yield* new CommentUnavailable()
+    const authorRole = yield* memberRoleOf(input.workspaceId, parent.userId)
     const visible = decidePermission({
       ...base,
-      action: { kind: 'viewComment', authorUserId: parent.userId, authorScopeAtWrite: parent.scope, authorRole: parent.authorRole },
+      action: { kind: 'viewComment', authorUserId: parent.userId, authorScopeAtWrite: parent.scope, authorRole },
     })
     if (!visible.allowed) return yield* new CommentUnavailable()
   }
@@ -183,18 +178,18 @@ export const deleteComment = Effect.fn('deleteComment')(function* (caller: Calle
   const db = yield* Db
   const c = schema.fileComments
   const found = (yield* db.use((d) =>
-    d.select({ fileId: c.fileId, userId: c.userId, deletedAt: c.deletedAt, scope: c.authorScopeAtWrite, authorRole: schema.member.role })
+    d.select({ fileId: c.fileId, userId: c.userId, deletedAt: c.deletedAt, scope: c.authorScopeAtWrite })
       .from(c)
       .innerJoin(schema.files, and(eq(schema.files.id, c.fileId), eq(schema.files.workspaceId, input.workspaceId)))
-      .leftJoin(schema.member, and(eq(schema.member.organizationId, input.workspaceId), eq(schema.member.userId, c.userId)))
       .where(eq(c.id, input.commentId)).limit(1),
   ))[0]
   if (found === undefined) return yield* new CommentUnavailable()
   const { base, file, role, still } = yield* openFile(caller, input.workspaceId, found.fileId)
   yield* authorize({ ...base, action: { kind: 'view' } })
+  const authorRole = yield* memberRoleOf(input.workspaceId, found.userId)
   const visible = decidePermission({
     ...base,
-    action: { kind: 'viewComment', authorUserId: found.userId, authorScopeAtWrite: found.scope, authorRole: found.authorRole },
+    action: { kind: 'viewComment', authorUserId: found.userId, authorScopeAtWrite: found.scope, authorRole },
   })
   if (!visible.allowed) return yield* new CommentUnavailable()
   const manager = role === 'owner' || role === 'admin'

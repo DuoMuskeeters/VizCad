@@ -77,6 +77,10 @@ export class Entitlements extends Context.Service<
     readonly limits: (workspaceId: string) => Effect.Effect<WorkspaceLimits, DbError>
     /** Limits that apply to a user's own actions before any workspace exists (creating one, per-user quotas). */
     readonly userLimits: (userId: string) => Effect.Effect<WorkspaceLimits, DbError>
+    /** Shortest trash retention across all plans, used by the daily purge job to narrow SQL candidates. */
+    readonly shortestTrashRetentionDays: Effect.Effect<number>
+    /** Shortest access-log retention across all plans, used by the daily prune job to narrow SQL candidates. */
+    readonly shortestAuditRetentionDays: Effect.Effect<number>
   }
 >()('vizcad/Entitlements') {}
 
@@ -113,7 +117,15 @@ export const defaultPlan: WorkspaceLimits = {
 
 /** Every workspace gets `limits`. Tests override single fields with `memory({ ...defaultPlan, seats: 2 })`. */
 export const memory = (limits: WorkspaceLimits) =>
-  Layer.succeed(Entitlements, Entitlements.of({ limits: () => Effect.succeed(limits), userLimits: () => Effect.succeed(limits) }))
+  Layer.succeed(
+    Entitlements,
+    Entitlements.of({
+      limits: () => Effect.succeed(limits),
+      userLimits: () => Effect.succeed(limits),
+      shortestTrashRetentionDays: Effect.succeed(limits.trashRetentionDays),
+      shortestAuditRetentionDays: Effect.succeed(limits.auditRetentionDays),
+    }),
+  )
 
 /**
  * Every workspace is on `defaultPlan`, except that a personal workspace keeps the legacy per-user quota when it is larger
@@ -141,6 +153,8 @@ export const live = Layer.effect(
             })),
           ),
       userLimits: () => Effect.succeed(defaultPlan),
+      shortestTrashRetentionDays: Effect.succeed(defaultPlan.trashRetentionDays),
+      shortestAuditRetentionDays: Effect.succeed(defaultPlan.auditRetentionDays),
     })
   }),
 )

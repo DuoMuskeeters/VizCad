@@ -20,6 +20,7 @@ import type { SceneAnswer } from '../../shared/scene'
 import { toUnixSeconds } from '../time'
 import { fileForPermission } from './authorize'
 import { nowSeconds, truncateIp, truncateUserAgent, type Trace } from './ids'
+import { workspaceOf } from './tenancy/membership'
 
 /** What the link endpoints know about a request: no session, only the visitor's address, agent and cookies. */
 export interface LinkRequest {
@@ -55,7 +56,6 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
         // NULL currentVersionNumber is a legacy row: COUNT(file_versions) + 1 (docs/09 §1.4).
         versionNumber: sql<number>`COALESCE(${f.currentVersionNumber}, (SELECT count(*) FROM file_versions v WHERE v.fileId = ${f.id}) + 1)`,
       },
-      workspace: { id: schema.organization.id, name: schema.organization.name, kind: schema.organization.kind, archivedAt: schema.organization.archivedAt },
       project: {
         id: schema.projects.id, workspaceId: schema.projects.workspaceId, accessMode: schema.projects.accessMode, archivedAt: schema.projects.archivedAt,
         createdByUserId: schema.projects.createdByUserId, creatorManagerUserId: schema.projects.creatorManagerUserId,
@@ -63,7 +63,6 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
       sharer: { name: schema.user.name, banned: schema.user.banned, banExpires: schema.user.banExpires },
     }).from(schema.shareLinks)
       .innerJoin(f, and(eq(f.id, schema.shareLinks.fileId), eq(f.workspaceId, schema.shareLinks.workspaceId)))
-      .innerJoin(schema.organization, eq(schema.organization.id, schema.shareLinks.workspaceId))
       .leftJoin(schema.projects, eq(schema.projects.id, f.projectId))
       .leftJoin(schema.user, eq(schema.user.id, schema.shareLinks.createdByUserId))
       .where(eq(schema.shareLinks.tokenDigest, digest))
@@ -71,7 +70,9 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
   )
   const row = rows[0]
   if (row === undefined || row.file.workspaceId === null) return yield* new LinkUnavailable()
-  return { ...row, workspaceId: row.file.workspaceId }
+  const workspace = yield* workspaceOf(row.file.workspaceId)
+  if (workspace === undefined) return yield* new LinkUnavailable()
+  return { ...row, workspace, workspaceId: row.file.workspaceId }
 })
 
 type Loaded = Effect.Success<ReturnType<typeof loadByToken>>
@@ -90,7 +91,7 @@ const inputFor = (row: Loaded, now: number, proof: PasswordProof | undefined): O
     },
     ...(proof === undefined ? {} : { passwordProof: proof }),
   },
-  workspace: { id: row.workspace.id, kind: row.workspace.kind, archived: row.workspace.archivedAt !== null },
+  workspace: { id: row.workspace.id, kind: row.workspace.kind, archived: row.workspace.archived },
   file: fileForPermission({ id: row.file.id, workspaceId: row.workspaceId, projectId: row.file.projectId, isDeleted: row.file.isDeleted, status: row.file.status }, row.workspaceId),
   ...(row.project === null || row.project.id === null ? {} : {
     project: {

@@ -6,7 +6,7 @@ import { decidePermission, type WorkspaceRole } from '../permissions'
 import type { TrashItem } from '../../shared/fileViews'
 import { AppConfig } from '../services/AppConfig'
 import { Db } from '../services/Db'
-import { defaultPlan, Entitlements } from '../services/Entitlements'
+import { Entitlements } from '../services/Entitlements'
 import { fileGrantsOf, loadScope, openFile, personOf, scopedInput } from './fileContext'
 import { drainStorageDeletions } from './storageCleanup'
 import { fromUnixSeconds } from '../time'
@@ -258,7 +258,8 @@ export const purgeExpiredTrash = Effect.fn('purgeExpiredTrash')(function* () {
   const { trashRetentionFloor: floor } = yield* AppConfig
   const f = schema.files
   const start = retentionStart(floor)
-  const minCutoff = now - defaultPlan.trashRetentionDays * DAY
+  const minRetentionDays = yield* entitlements.shortestTrashRetentionDays
+  const minCutoff = now - minRetentionDays * DAY
   const retention = new Map<string, number>()
   let purged = 0
   let failed = 0

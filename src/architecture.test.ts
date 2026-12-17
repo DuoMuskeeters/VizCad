@@ -274,14 +274,13 @@ const CORE = ['files', 'comments', 'links', 'shareLinks', 'sharedFiles', 'versio
   (name) => `src/server/programs/${name}.ts`,
 )
 const ALLOWED: Readonly<Record<string, ReadonlyArray<string>>> = {
-  'src/server/programs/comments.ts': ['tenancy tables'],
+  // Plan limits are read only through the Entitlements service (CLAUDE.md "Commercial"); never directly from plans or Billing.
   'src/server/programs/derivatives.ts': ['Entitlements'],
   'src/server/programs/files.ts': ['Entitlements'],
   'src/server/programs/links.ts': ['Entitlements'],
-  'src/server/programs/move.ts': ['tenancy tables'],
   'src/server/programs/scenes.ts': ['Entitlements'],
-  'src/server/programs/shareLinks.ts': ['Entitlements', 'tenancy tables'],
-  'src/server/programs/trash.ts': ['Entitlements', 'defaultPlan'],
+  'src/server/programs/shareLinks.ts': ['Entitlements'],
+  'src/server/programs/trash.ts': ['Entitlements'],
   'src/server/programs/uploads.ts': ['Entitlements'],
 }
 

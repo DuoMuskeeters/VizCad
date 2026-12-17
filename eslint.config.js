@@ -147,7 +147,7 @@ export default tseslint.config(
       ...syntax('server-date-now', 'warn'),
     },
   },
-  { files: CORE, ignores: TESTS, rules: syntax('core-layering', 'warn') },
+  { files: CORE, ignores: TESTS, rules: syntax('core-layering', 'error') },
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: [...SERVER, ...TESTS],

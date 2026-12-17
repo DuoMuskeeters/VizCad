@@ -5,7 +5,7 @@ import * as schema from '../db/schema'
 import { seedUser, seedWorkspace } from '../testing/fixtures'
 import * as DbMemory from './Db.memory'
 import { Db } from './Db'
-import { defaultPlan, Entitlements, live } from './Entitlements'
+import { defaultPlan, Entitlements, live, memory } from './Entitlements'
 
 const MB = 1024 * 1024
 const GB = 1024 * MB
@@ -52,4 +52,15 @@ describe('Entitlements.live', () => {
       assert.strictEqual((yield* limitsOf('p-sam')).storageBytes, 5 * GB) // default quota 5
       assert.deepStrictEqual({ ...(yield* limitsOf('p-ada')), storageBytes: 0 }, { ...defaultPlan, storageBytes: 0 })
     }).pipe(Effect.provide(layer)))
+
+  it.effect('reports shortest retention days from the plan and from memory overrides', () =>
+    Effect.gen(function* () {
+      const liveTrash = yield* Entitlements.use((e) => e.shortestTrashRetentionDays).pipe(Effect.provide(layer))
+      const liveAudit = yield* Entitlements.use((e) => e.shortestAuditRetentionDays).pipe(Effect.provide(layer))
+      assert.strictEqual(liveTrash, defaultPlan.trashRetentionDays)
+      assert.strictEqual(liveAudit, defaultPlan.auditRetentionDays)
+      const custom = memory({ ...defaultPlan, trashRetentionDays: 7, auditRetentionDays: 90 })
+      assert.strictEqual(yield* Entitlements.use((e) => e.shortestTrashRetentionDays).pipe(Effect.provide(custom)), 7)
+      assert.strictEqual(yield* Entitlements.use((e) => e.shortestAuditRetentionDays).pipe(Effect.provide(custom)), 90)
+    }))
 })

@@ -2,7 +2,7 @@ import { and, asc, gt, inArray, lt, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { Db } from '../services/Db'
-import { defaultPlan, Entitlements } from '../services/Entitlements'
+import { Entitlements } from '../services/Entitlements'
 import { fromUnixSeconds } from '../time'
 import { isolated } from './batch'
 import { nowSeconds } from './ids'
@@ -24,7 +24,8 @@ export const pruneAccessLog = Effect.fn('pruneAccessLog')(function* () {
   const entitlements = yield* Entitlements
   const now = yield* nowSeconds
   const log = schema.accessLog
-  const minCutoff = fromUnixSeconds(now - defaultPlan.auditRetentionDays * DAY)
+  const minRetentionDays = yield* entitlements.shortestAuditRetentionDays
+  const minCutoff = fromUnixSeconds(now - minRetentionDays * DAY)
   let total = 0
   let failed = 0
   let rounds = 0
