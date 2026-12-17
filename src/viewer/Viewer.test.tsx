@@ -181,7 +181,7 @@ describe('Viewer', () => {
     expect(await screen.findByText('12 triangles · 1 part')).toBeInTheDocument()
     expect(h.parses).toEqual([])
     expect(onDerivative).not.toHaveBeenCalled()
-    expect(h.modelsShown).toHaveLength(1)
+    expect(h.modelsShown).toEqual([expect.objectContaining({ name: 'glb' })])
   })
 
   it('a broken GLB is an error state', async () => {

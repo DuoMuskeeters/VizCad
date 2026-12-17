@@ -457,7 +457,7 @@ export const FileDetailPage = () => {
                 viewReason={viewReason}
                 viewWriteReason={viewWriteReason}
                 comments={pins.comments}
-                commentPins={pins.commentPins}
+                commentPins={modelOpen ? pins.commentPins : undefined}
                 versionKey={versionKey}
                 onIsolate={(path) => go({ node: path })}
                 onWhole={() => go({ node: null })}

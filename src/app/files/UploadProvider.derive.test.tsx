@@ -129,6 +129,8 @@ describe('after an upload', () => {
     const { user } = renderApp(<UploadProvider put={okPut}><Probe file={step()} /></UploadProvider>, 'admin')
     await user.click(await screen.findByRole('button', { name: 'go' }))
     await waitFor(() => expect(screen.getByTestId('finished')).toHaveTextContent('1'))
+    expect(screen.getByTestId('preparing')).toHaveTextContent('')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(worker.derive).not.toHaveBeenCalled()
     expect(posts).toEqual([])
   })
