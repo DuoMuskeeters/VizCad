@@ -15,7 +15,10 @@ import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { authorizeGrant, checkExpiry, fileContext, memberRole, projectContext } from './access'
 import { limitInvites, normalizeEmail, sendInvitation } from './invitationMail'
-import { accountOf, activity, authorize, type Caller, guard, liveGuestScope, mergeGuestGrant, newId, notSuspended, nowSeconds, runBatch, stillRole, toDate, toSeconds } from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import {
+  accountOf, activity, authorize, type Caller, guard, liveGuestScope, mergeGuestGrant, newId, notSuspended, nowSeconds, runBatch, stillRole,
+} from './shared'
 
 export type GuestLevel = 'view' | 'comment' | 'download'
 export type GuestTarget = { readonly fileId: string } | { readonly projectId: string }
@@ -100,11 +103,11 @@ export const inviteGuest = Effect.fn('inviteGuest')(function* (
   const digest = yield* tokenDigest(token)
   const pending = yield* db.use((d) =>
     d.select({ id: schema.resourceInvitations.id }).from(schema.resourceInvitations)
-      .where(and(sameTarget(input.target), eq(schema.resourceInvitations.email, address), eq(schema.resourceInvitations.status, 'pending'), gt(schema.resourceInvitations.expiresAt, toDate(now))))
+      .where(and(sameTarget(input.target), eq(schema.resourceInvitations.email, address), eq(schema.resourceInvitations.status, 'pending'), gt(schema.resourceInvitations.expiresAt, fromUnixSeconds(now))))
       .limit(1),
   )
   const id = pending[0]?.id ?? (yield* newId)
-  const values = { level: input.level, expiresAt: toDate(expiresAt), accessExpiresAt: toDate(input.accessExpiresAt), tokenDigest: digest, inviterId: caller.userId }
+  const values = { level: input.level, expiresAt: fromUnixSeconds(expiresAt), accessExpiresAt: fromUnixSeconds(input.accessExpiresAt), tokenDigest: digest, inviterId: caller.userId }
   const activityId = yield* newId
   const targetKind = 'fileId' in input.target ? 'file' as const : 'project' as const
   const targetId = 'fileId' in input.target ? input.target.fileId : input.target.projectId
@@ -112,10 +115,10 @@ export const inviteGuest = Effect.fn('inviteGuest')(function* (
     (d) => [
       guard(d, pending[0] === undefined ? still : sql`${still} AND EXISTS (SELECT 1 FROM resource_invitations WHERE id = ${id} AND status = 'pending')`),
       d.update(schema.resourceInvitations).set({ status: 'canceled' })
-        .where(and(sameTarget(input.target), eq(schema.resourceInvitations.email, address), eq(schema.resourceInvitations.status, 'pending'), lte(schema.resourceInvitations.expiresAt, toDate(now)))),
+        .where(and(sameTarget(input.target), eq(schema.resourceInvitations.email, address), eq(schema.resourceInvitations.status, 'pending'), lte(schema.resourceInvitations.expiresAt, fromUnixSeconds(now)))),
       pending[0] === undefined
         ? d.insert(schema.resourceInvitations).values({
-          id, workspaceId: input.workspaceId, ...targetColumns(input.target), email: address, status: 'pending', createdAt: toDate(now), ...values,
+          id, workspaceId: input.workspaceId, ...targetColumns(input.target), email: address, status: 'pending', createdAt: fromUnixSeconds(now), ...values,
         })
         : d.update(schema.resourceInvitations).set(values).where(and(eq(schema.resourceInvitations.id, id), eq(schema.resourceInvitations.status, 'pending'))),
       activity(d, { workspaceId: input.workspaceId, caller, targetKind, targetId, action: pending[0] === undefined ? 'guest.invited' : 'guest.invite_resent', at: now }, activityId),
@@ -143,7 +146,7 @@ export const acceptGuestInvitation = Effect.fn('acceptGuestInvitation')(function
   if (invitation.status === 'accepted' && invitation.acceptedByUserId === caller.userId) return done
   if (invitation.status !== 'pending') return yield* new InvitationUnavailable()
   const now = yield* nowSeconds
-  if (now >= toSeconds(invitation.expiresAt)) return yield* new InvitationExpired()
+  if (now >= toUnixSeconds(invitation.expiresAt)) return yield* new InvitationExpired()
   const workspaceId = invitation.workspaceId
   const live = yield* db.use((d) => d.select({ id: schema.organization.id }).from(schema.organization).where(and(eq(schema.organization.id, workspaceId), isNull(schema.organization.archivedAt))).limit(1))
   if (live[0] === undefined) return yield* new WorkspaceUnavailable()
@@ -156,7 +159,7 @@ export const acceptGuestInvitation = Effect.fn('acceptGuestInvitation')(function
   // Sending needs a verified address (inviteGuest, inviteMember); accepting holds the inviter to the same rule.
   if (account === undefined || account.suspended || !account.emailVerified) return yield* new InvitationUnavailable()
   const inviter: Caller = { userId: invitation.inviterId, email: account.email, emailVerified: account.emailVerified, requestId: caller.requestId, ip: null }
-  const { still } = yield* guestGrantDecision(inviter, workspaceId, target, invitation.level, toSeconds(invitation.accessExpiresAt)).pipe(
+  const { still } = yield* guestGrantDecision(inviter, workspaceId, target, invitation.level, toUnixSeconds(invitation.accessExpiresAt)).pipe(
     Effect.catchTags({
       PermissionDenied: () => Effect.fail(new InvitationUnavailable()),
       ResourceUnavailable: () => Effect.fail(new InvitationUnavailable()),
@@ -182,7 +185,7 @@ export const acceptGuestInvitation = Effect.fn('acceptGuestInvitation')(function
       : sql`NOT EXISTS (SELECT 1 FROM member WHERE organizationId = ${workspaceId} AND userId = ${caller.userId})`,
     ...(current._tag === 'None' && limits.guests !== null ? [sql`${guestCount} < ${limits.guests}`] : []),
   ]
-  const at = toDate(now)
+  const at = fromUnixSeconds(now)
   const accessExpiresAt = invitation.accessExpiresAt
   // An existing grant is merged, never lowered: a weaker or shorter invitation keeps what the guest already has (S-F7).
   const incoming = { level: invitation.level, expiresAt: accessExpiresAt, grantedByUserId: invitation.inviterId, at }

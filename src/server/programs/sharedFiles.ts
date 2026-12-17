@@ -7,7 +7,8 @@ import type { SharedByMeItem, SharedPage, SharedWithMeItem } from '../../shared/
 import { Db } from '../services/Db'
 import { decodeCursor, encodeCursor } from './activity'
 import { fileGrantsOf, loadScope, scopedInput } from './fileContext'
-import { type Caller, toSeconds } from './shared'
+import { toUnixSeconds } from '../time'
+import { type Caller } from './shared'
 
 const isLevel = isOneOf(ACCESS_LEVELS)
 
@@ -86,12 +87,12 @@ export const listSharedWithMe = Effect.fn('listSharedWithMe')(function* (
       const level = grant?.grant.level
       if (base === undefined || grant === undefined || !isLevel(level) || !decidePermission({ ...base, action: { kind: 'view' } }).allowed) return undefined
       return {
-        id: row.id, name: row.name, extension: row.extension, size: row.size, updatedAt: toSeconds(row.updatedAt),
+        id: row.id, name: row.name, extension: row.extension, size: row.size, updatedAt: toUnixSeconds(row.updatedAt),
         thumbnailAvailable: row.hasThumbnail === 1, level, expiresAt: grant.grant.expiresAt,
-        sharedAt: toSeconds(row.sharedAt), sharedBy: row.sharedBy === null ? null : { displayName: row.sharedBy },
+        sharedAt: toUnixSeconds(row.sharedAt), sharedBy: row.sharedBy === null ? null : { displayName: row.sharedBy },
       }
     }))),
-    positionOf: (row) => ({ createdAt: toSeconds(row.sharedAt), id: row.id }),
+    positionOf: (row) => ({ createdAt: toUnixSeconds(row.sharedAt), id: row.id }),
   })
 })
 
@@ -138,7 +139,7 @@ export const listSharedByMe = Effect.fn('listSharedByMe')(function* (
       const base = scopedInput(scope, row, grants.get(row.id))
       if (base === undefined || !decidePermission({ ...base, action: { kind: 'view' } }).allowed) return undefined
       return {
-        id: row.id, name: row.name, extension: row.extension, size: row.size, updatedAt: toSeconds(row.updatedAt),
+        id: row.id, name: row.name, extension: row.extension, size: row.size, updatedAt: toUnixSeconds(row.updatedAt),
         thumbnailAvailable: row.hasThumbnail === 1, grants: row.grants, linkActive: row.linkActive === 1, sharedAt: row.sharedAt,
       }
     }))),

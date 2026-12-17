@@ -54,8 +54,6 @@ export const traceOf = (caller: Caller): Trace => ({ requestId: caller.requestId
 export const nowSeconds = Clock.currentTimeMillis.pipe(Effect.map(millisToUnixSeconds))
 /** 2100-01-01T00:00:00Z: the largest timestamp any input may carry (a Date holds far more; stored values stay sane). */
 export const maxUnixSeconds = 4102444800
-export const toDate = fromUnixSeconds
-export const toSeconds = toUnixSeconds
 export const newId = Effect.sync(() => crypto.randomUUID())
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
@@ -222,7 +220,7 @@ export const activity = (d: Database, input: ActivityInput, id: string) =>
     action: input.action,
     outcome: 'allowed',
     requestId: input.caller?.requestId ?? 'cron',
-    createdAt: toDate(input.at),
+    createdAt: fromUnixSeconds(input.at),
     reason: null,
   })
 
@@ -239,7 +237,7 @@ export const projectGrantOf = Effect.fnUntraced(function* (workspaceId: string, 
       .limit(1),
   )
   return Option.fromNullishOr(rows[0]).pipe(
-    Option.map((g) => ({ workspaceId: g.workspaceId, projectId: g.projectId, userId: g.userId, level: g.level, expiresAt: g.expiresAt === null ? null : toSeconds(g.expiresAt) })),
+    Option.map((g) => ({ workspaceId: g.workspaceId, projectId: g.projectId, userId: g.userId, level: g.level, expiresAt: g.expiresAt === null ? null : toUnixSeconds(g.expiresAt) })),
     Option.getOrUndefined,
   )
 })
@@ -252,7 +250,7 @@ export const fileGrantOf = Effect.fnUntraced(function* (workspaceId: string, fil
       .limit(1),
   )
   return Option.fromNullishOr(rows[0]).pipe(
-    Option.map((g) => ({ workspaceId: g.workspaceId, fileId: g.fileId, userId: g.userId, level: g.level, source: g.source, expiresAt: g.expiresAt === null ? null : toSeconds(g.expiresAt) })),
+    Option.map((g) => ({ workspaceId: g.workspaceId, fileId: g.fileId, userId: g.userId, level: g.level, source: g.source, expiresAt: g.expiresAt === null ? null : toUnixSeconds(g.expiresAt) })),
     Option.getOrUndefined,
   )
 })
@@ -366,12 +364,12 @@ export const mergeGuestGrant = (
   now: number,
 ) => {
   const live = sql`(${table.expiresAt} IS NOT NULL AND ${table.expiresAt} > ${now})`
-  const dominates = sql`(${levelRank(sql`${incoming.level}`)} >= ${levelRank(sql`${table.level}`)} AND ${toSeconds(incoming.expiresAt)} >= ${table.expiresAt})`
+  const dominates = sql`(${levelRank(sql`${incoming.level}`)} >= ${levelRank(sql`${table.level}`)} AND ${toUnixSeconds(incoming.expiresAt)} >= ${table.expiresAt})`
   const keeps = sql`(${live} AND NOT ${dominates})`
   return {
     level: sql`CASE WHEN ${keeps} THEN ${table.level} ELSE ${incoming.level} END`,
-    expiresAt: sql`CASE WHEN ${keeps} THEN ${table.expiresAt} ELSE ${toSeconds(incoming.expiresAt)} END`,
+    expiresAt: sql`CASE WHEN ${keeps} THEN ${table.expiresAt} ELSE ${toUnixSeconds(incoming.expiresAt)} END`,
     grantedByUserId: sql`CASE WHEN ${keeps} THEN ${table.grantedByUserId} ELSE ${incoming.grantedByUserId} END`,
-    updatedAt: sql`CASE WHEN ${keeps} THEN ${table.updatedAt} ELSE ${toSeconds(incoming.at)} END`,
+    updatedAt: sql`CASE WHEN ${keeps} THEN ${table.updatedAt} ELSE ${toUnixSeconds(incoming.at)} END`,
   }
 }

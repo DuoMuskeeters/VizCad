@@ -6,7 +6,8 @@ import type { GuestLevel, InvitableRole } from '#/shared/domain'
 import { Db } from '../services/Db'
 import { normalizeEmail } from './invitationMail'
 import { tokenDigest } from './guests'
-import { type Caller, nowSeconds, toSeconds } from './shared'
+import { toUnixSeconds } from '../time'
+import { type Caller, nowSeconds } from './shared'
 
 /** `member`: by invitation id (the `/invite/<id>` link). `guest`: by link token (`/guest-invite/<token>`). */
 export type InvitationRef = { readonly kind: 'member'; readonly invitationId: string } | { readonly kind: 'guest'; readonly token: string }
@@ -67,7 +68,7 @@ export const getInvitation = Effect.fn('getInvitation')(function* (caller: Calle
     const [workspace] = yield* workspaceOf(row.organizationId)
     if (workspace === undefined) return OTHER
     const [inviter] = yield* inviterOf(row.inviterId)
-    const expiresAt = toSeconds(row.expiresAt)
+    const expiresAt = toUnixSeconds(row.expiresAt)
     return {
       state: workspace.archivedAt === null ? stateOf(row.status, expiresAt, now) : 'canceled',
       kind: 'member', workspaceName: workspace.name, inviterEmail: inviter?.verified ? inviter.email : null,
@@ -80,7 +81,7 @@ export const getInvitation = Effect.fn('getInvitation')(function* (caller: Calle
   const row = found[0]
   if (row === undefined) return OTHER
   const emailMatches = row.email === mine
-  const expiresAt = toSeconds(row.expiresAt)
+  const expiresAt = toUnixSeconds(row.expiresAt)
   const state = stateOf(row.status, expiresAt, now)
   if (!emailMatches && state !== 'pending') return OTHER
   const [workspace] = yield* workspaceOf(row.workspaceId)
@@ -90,6 +91,6 @@ export const getInvitation = Effect.fn('getInvitation')(function* (caller: Calle
     state: workspace.archivedAt === null ? state : 'canceled',
     kind: 'guest', workspaceName: workspace.name, inviterEmail: inviter?.verified ? inviter.email : null,
     role: null, level: row.level, target: row.fileId !== null ? 'file' : 'project', expiresAt,
-    accessExpiresAt: toSeconds(row.accessExpiresAt), emailMatches,
+    accessExpiresAt: toUnixSeconds(row.accessExpiresAt), emailMatches,
   } satisfies InvitationDetails
 })

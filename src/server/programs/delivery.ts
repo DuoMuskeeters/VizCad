@@ -13,7 +13,8 @@ import { objectKey } from './uploads'
 import { recordDenied, recordDelivery } from './audit'
 import { can, currentVersionOf, openFile } from './fileContext'
 import { drainStorageDeletions, reserveKey } from './storageCleanup'
-import { authorize, type Caller, guard, newUlid, opt, runBatch, stillRole, toDate, traceOf, type Trace } from './shared'
+import { fromUnixSeconds } from '../time'
+import { authorize, type Caller, guard, newUlid, opt, runBatch, stillRole, traceOf, type Trace } from './shared'
 
 /** What the HTTP layer sends: a status, headers, and the bytes (a stream for content, bytes for a thumbnail). */
 export interface Delivery {
@@ -266,7 +267,7 @@ export const putThumbnail = Effect.fn('putThumbnail')(function* (
   const storage = yield* Storage
   yield* reserveKey(key, base.now)
   yield* storage.put(key, input.bytes, { contentType: imageContentType(kind) })
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(workspaceId, caller.userId, [role])} AND ${still(false)} AND EXISTS (
       SELECT 1 FROM files WHERE id = ${file.id} AND r2Key = ${file.r2Key})`),

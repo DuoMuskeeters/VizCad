@@ -23,7 +23,8 @@ import { normalizeEtag, readBytes, Storage } from '../services/Storage'
 import { authorizeDelivery, workspaceOfFile } from './delivery'
 import { currentVersionOf, openFile } from './fileContext'
 import { drainStorageDeletions, enqueueDeletion } from './storageCleanup'
-import { guard, newUlid, nowSeconds, runBatch, stillRole, toDate, toSeconds, type Caller } from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import { guard, newUlid, nowSeconds, runBatch, stillRole, type Caller } from './shared'
 import { objectKey, UPLOAD_CONTENT_TYPE, uploadTtlSeconds } from './uploads'
 
 interface DerivativeTicket {
@@ -94,14 +95,14 @@ export const startDerivative = Effect.fn('startDerivative')(function* (
     ], sql` AND `)),
     d.insert(schema.derivativeSessions).values({
       id: sessionId, workspaceId, fileId: file.id, sourceR2Key: file.r2Key, userId: caller.userId, r2Key: key, declaredSize: input.size,
-      status: 'pending', expiresAt: toDate(now + ttl), createdAt: toDate(now), completedAt: null,
+      status: 'pending', expiresAt: fromUnixSeconds(now + ttl), createdAt: fromUnixSeconds(now), completedAt: null,
     }),
   ]).pipe(Effect.catchTag('WriteConflict', () => Effect.fail(new VersionChanged())))
   return { sessionId, url: url.toString(), headers: { 'Content-Type': UPLOAD_CONTENT_TYPE, 'If-None-Match': '*' }, expiresAt: now + ttl } satisfies DerivativeTicket
 })
 
 /** The signed URL may be used until the session's expiry; its queue row must outlive it (plus clock slack). */
-const urlDeadAt = (session: SessionRow) => toSeconds(session.expiresAt) + 5 * 60
+const urlDeadAt = (session: SessionRow) => toUnixSeconds(session.expiresAt) + 5 * 60
 
 /** Marks the session rejected and queues its object (D1 first), tries the deletion now; always ends in `error`. */
 const reject = Effect.fnUntraced(function* <E>(session: SessionRow, now: number, error: E) {
@@ -159,7 +160,7 @@ export const completeDerivative = Effect.fn('completeDerivative')(function* (
   const session = yield* loadSession(caller.userId, input.fileId, input.sessionId)
   if (session.status === 'completed') return { state: 'ready' as const }
   const now = yield* nowSeconds
-  if (session.status !== 'pending' || toSeconds(session.expiresAt) <= now) return yield* new UploadUnavailable()
+  if (session.status !== 'pending' || toUnixSeconds(session.expiresAt) <= now) return yield* new UploadUnavailable()
   const { file, role, still } = yield* openFile(caller, session.workspaceId, session.fileId).pipe(
     Effect.tap((opened) => authorizeDelivery(opened.base, { kind: 'edit' })),
   )
@@ -190,7 +191,7 @@ export const completeDerivative = Effect.fn('completeDerivative')(function* (
     queueSnapshotDerivatives(d, file.id, session.sourceR2Key, session.r2Key, now),
     d.update(schema.files).set(ready).where(and(eq(schema.files.id, file.id), eq(schema.files.r2Key, session.sourceR2Key))),
     d.update(schema.fileVersions).set(ready).where(and(eq(schema.fileVersions.fileId, file.id), eq(schema.fileVersions.r2Key, session.sourceR2Key))),
-    d.update(schema.derivativeSessions).set({ status: 'completed', completedAt: toDate(now) }).where(eq(schema.derivativeSessions.id, session.id)),
+    d.update(schema.derivativeSessions).set({ status: 'completed', completedAt: fromUnixSeconds(now) }).where(eq(schema.derivativeSessions.id, session.id)),
   ]).pipe(
     // A concurrent call completed this very session (same answer), or the file moved on (the GLB is stale).
     Effect.catchTag('WriteConflict', (conflict) =>
@@ -244,7 +245,7 @@ export const expireDerivativeSessions = Effect.fn('expireDerivativeSessions')(fu
   const now = yield* nowSeconds
   const stale = yield* db.use((d) =>
     d.select({ id: schema.derivativeSessions.id, r2Key: schema.derivativeSessions.r2Key }).from(schema.derivativeSessions)
-      .where(and(eq(schema.derivativeSessions.status, 'pending'), lt(schema.derivativeSessions.expiresAt, toDate(now - EXPIRY_GRACE_SECONDS))))
+      .where(and(eq(schema.derivativeSessions.status, 'pending'), lt(schema.derivativeSessions.expiresAt, fromUnixSeconds(now - EXPIRY_GRACE_SECONDS))))
       .orderBy(schema.derivativeSessions.expiresAt)
       .limit(EXPIRE_BATCH),
   )

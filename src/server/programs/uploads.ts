@@ -12,9 +12,9 @@ import {
   extensionOf, fileTypeOfExtension, hasValidSignature, isValidFileName, SIGNATURE_BYTES, signatureNeedsTail,
 } from '../../shared/fileTypes'
 import { drainStorageDeletions, enqueueDeletion } from './storageCleanup'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
 import {
-  activity, authorize, type Caller, fileForPermission, fileGrantOf, guard, loadProject, newUlid, nowSeconds, permissionActor,
-  projectForPermission, projectGrantOf, projectStill, requireMembership, runBatch, snapshotCurrentVersion, stillRole, toDate, toSeconds,
+  activity, authorize, type Caller, fileForPermission, fileGrantOf, guard, loadProject, newUlid, nowSeconds, permissionActor, projectForPermission, projectGrantOf, projectStill, requireMembership, runBatch, snapshotCurrentVersion, stillRole,
 } from './shared'
 
 /** The one content type of every presigned upload; the file's real type comes from its extension and bytes. */
@@ -177,7 +177,7 @@ export const requestUpload = Effect.fn('requestUpload')(function* (
     d.insert(schema.uploadSessions).values({
       id: uploadId, workspaceId: input.workspaceId, projectId: access.projectId, fileId, targetFileId: access.file?.id ?? null,
       userId: caller.userId, r2Key: key, objectId, name: input.name, extension, declaredSize: input.size, status: 'pending',
-      expiresAt: toDate(now + ttl), createdAt: toDate(now), completedAt: null,
+      expiresAt: fromUnixSeconds(now + ttl), createdAt: fromUnixSeconds(now), completedAt: null,
     }),
   ])
   return {
@@ -216,7 +216,7 @@ const uploadedFile = Effect.fnUntraced(function* (session: SessionRow) {
 })
 
 /** The signed PUT URL may still be used until the session's expiry; the queue row must outlive it (plus clock slack). */
-const urlDeadAt = (session: SessionRow) => toSeconds(session.expiresAt) + 5 * 60
+const urlDeadAt = (session: SessionRow) => toUnixSeconds(session.expiresAt) + 5 * 60
 
 /**
  * Marks the session rejected and queues its object for deletion in one batch (D1 first), then tries the deletion right
@@ -243,7 +243,7 @@ export const completeUpload = Effect.fn('completeUpload')(function* (caller: Cal
   const session = yield* loadSession(caller.userId, input.uploadId)
   if (session.status === 'completed') return yield* uploadedFile(session)
   const now = yield* nowSeconds
-  if (session.status !== 'pending' || toSeconds(session.expiresAt) <= now) return yield* new UploadUnavailable()
+  if (session.status !== 'pending' || toUnixSeconds(session.expiresAt) <= now) return yield* new UploadUnavailable()
 
   const access = yield* authorizeUpload(caller, session.workspaceId, { projectId: session.targetFileId === null ? session.projectId : null, fileId: session.targetFileId }, now)
   // The file may have changed since the request (legacy rows keep their original case): compare again, case-insensitively.
@@ -287,7 +287,7 @@ export const completeUpload = Effect.fn('completeUpload')(function* (caller: Cal
       ...(access.projectId !== null && access.projectMode !== null ? [projectStill(access.projectId, access.projectMode)] : []),
       ...extra,
     ], sql` AND `)
-  const at = toDate(now)
+  const at = fromUnixSeconds(now)
   const activityId = yield* newUlid
   const done = { status: 'completed', completedAt: at } as const
 

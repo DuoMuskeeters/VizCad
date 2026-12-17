@@ -10,7 +10,10 @@ import { Entitlements } from '../services/Entitlements'
 import {
   fileGrantsOf, guestView, internalView, loadScope, openFile, scopedInput, summarySelect, type SummaryRow,
 } from './fileContext'
-import { activity, authorize, type Caller, guard, newUlid, opt, projectForPermission, requireMembership, runBatch, stillRole, toDate } from './shared'
+import { fromUnixSeconds } from '../time'
+import {
+  activity, authorize, type Caller, guard, newUlid, opt, projectForPermission, requireMembership, runBatch, stillRole,
+} from './shared'
 
 type FileFilter = 'all' | 'recent' | 'starred' | 'mine'
 export type FileSort = 'updated' | 'created' | 'name' | 'size'
@@ -186,7 +189,7 @@ export const renameFile = Effect.fn('renameFile')(function* (caller: Caller, inp
   const name = renamedTo(file, input.name)
   if (name === undefined) return yield* new ValidationError({ message: 'invalid file name' })
   yield* authorize({ ...base, action: { kind: 'edit' } })
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   const activityId = yield* newUlid
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])} AND ${still(false)}`),

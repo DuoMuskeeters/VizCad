@@ -36,6 +36,7 @@ const syntaxRules = {
     { selector: 'ThrowStatement', message: 'Fail with a tagged error from errors.ts (CLAUDE.md).' },
     { selector: "CallExpression[callee.property.name='transaction']", message: 'D1 has no interactive transactions: use db.batch([...]).' },
     { selector: "MemberExpression[object.name='process'][property.name='env']", message: 'Config via the AppConfig service (CLAUDE.md).' },
+    { selector: "ImportSpecifier[imported.name=/^(toDate|toSeconds)$/]", message: 'Use fromUnixSeconds / toUnixSeconds from time.ts (A-F10).' },
   ],
   'client-dynamic-import': [
     { selector: 'ImportExpression[source.value=/^(effect|drizzle-orm|better-auth|aws4fetch)(\\/|$)|^@effect\\//]', message: 'Server-only packages never reach the browser or a route chunk; import #/server/http/entry.* instead.' },

@@ -9,7 +9,8 @@ import { Db } from '../services/Db'
 import { decodeCursor, encodeCursor } from './activity'
 import { currentVersionOf, openFile } from './fileContext'
 import { StoredAnchor, type CommentAnchor } from '../scene'
-import { activity, authorize, type Caller, guard, newUlid, runBatch, stillRole, toDate, toSeconds } from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import { activity, authorize, type Caller, guard, newUlid, runBatch, stillRole } from './shared'
 
 /** Longest comment (docs/09 §6). The text is plain; the client renders it as text, never as HTML. */
 export const MAX_COMMENT_LENGTH = 4000
@@ -47,7 +48,7 @@ const project = (row: CommentRow, me: string, manager: boolean): CommentView => 
   author: row.authorName === null ? null : { displayName: row.authorName },
   content: row.deletedAt === null ? row.content : '',
   deleted: row.deletedAt !== null,
-  createdAt: toSeconds(row.createdAt),
+  createdAt: toUnixSeconds(row.createdAt),
   versionNumber: row.versionNumber,
   // A deleted comment keeps no pin.
   anchor: row.deletedAt === null ? readAnchor(row.anchor) : null,
@@ -80,7 +81,7 @@ export const listComments = Effect.fn('listComments')(function* (
   const conditions: Array<SQL | undefined> = [
     eq(c.fileId, file.id),
     role === 'guest' ? guestVisible(c, input.workspaceId, caller.userId) : undefined,
-    after === null ? undefined : or(gt(c.createdAt, toDate(after.createdAt)), and(eq(c.createdAt, toDate(after.createdAt)), gt(c.id, after.id))),
+    after === null ? undefined : or(gt(c.createdAt, fromUnixSeconds(after.createdAt)), and(eq(c.createdAt, fromUnixSeconds(after.createdAt)), gt(c.id, after.id))),
   ]
   const rows = yield* db.use((d) =>
     d.select(commentColumns()).from(c)
@@ -92,7 +93,7 @@ export const listComments = Effect.fn('listComments')(function* (
   const manager = role === 'owner' || role === 'admin'
   const page = rows.slice(0, input.limit).map((r) => project(r, caller.userId, manager))
   const last = rows[input.limit - 1]
-  return { items: page, nextCursor: rows.length > input.limit && last !== undefined ? encodeCursor(toSeconds(last.createdAt), last.id) : null } satisfies CommentPage
+  return { items: page, nextCursor: rows.length > input.limit && last !== undefined ? encodeCursor(toUnixSeconds(last.createdAt), last.id) : null } satisfies CommentPage
 })
 
 /**
@@ -197,7 +198,7 @@ export const deleteComment = Effect.fn('deleteComment')(function* (caller: Calle
   if (found.userId !== caller.userId && !manager) return yield* new PermissionDenied({ reason: 'ROLE_LIMIT' })
   if (found.deletedAt !== null) return { commentId: input.commentId, deleted: true }
   const activityId = yield* newUlid
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])} AND ${still(false)}
       AND EXISTS (SELECT 1 FROM file_comments WHERE id = ${input.commentId} AND fileId = ${file.id} AND deletedAt IS NULL)`),

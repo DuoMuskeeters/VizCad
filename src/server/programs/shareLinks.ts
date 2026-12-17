@@ -17,7 +17,8 @@ import { recordDenied, recordDelivery } from './audit'
 import { modelTarget, streamContent, streamModel, streamThumbnail } from './delivery'
 import { bodyOf, sceneModelKey } from './scenes'
 import type { SceneAnswer } from '../../shared/scene'
-import { fileForPermission, nowSeconds, toSeconds, truncateIp, truncateUserAgent, type Trace } from './shared'
+import { toUnixSeconds } from '../time'
+import { fileForPermission, nowSeconds, truncateIp, truncateUserAgent, type Trace } from './shared'
 
 /** What the link endpoints know about a request: no session, only the visitor's address, agent and cookies. */
 export interface LinkRequest {
@@ -74,7 +75,7 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
 
 type Loaded = Effect.Success<ReturnType<typeof loadByToken>>
 
-const seconds = (date: Date | null) => (date === null ? null : toSeconds(date))
+const seconds = (date: Date | null) => (date === null ? null : toUnixSeconds(date))
 
 /** The permission input for the link as it is now, with the password proof only when its MAC checked out. */
 const inputFor = (row: Loaded, now: number, proof: PasswordProof | undefined): Omit<PermissionInput, 'action'> => ({
@@ -127,7 +128,7 @@ const fileView = (row: Loaded, input: Omit<PermissionInput, 'action'>, maxConver
   name: row.file.name,
   extension: row.file.extension,
   size: row.file.size,
-  updatedAt: toSeconds(row.file.updatedAt),
+  updatedAt: toUnixSeconds(row.file.updatedAt),
   currentVersion: { number: row.file.versionNumber },
   thumbnailAvailable: row.file.thumbnailR2Key !== null,
   model: modelPreview(row.file, download, maxConvertBytes),
@@ -312,7 +313,7 @@ export const getLinkScene = Effect.fn('getLinkScene')(function* (request: LinkRe
   const found = (yield* db.use((d) =>
     d.select({ revision: s.revision, body: s.body, updatedAt: s.updatedAt }).from(s).where(and(eq(s.fileId, row.file.id), eq(s.modelR2Key, key))).limit(1),
   ))[0]
-  return answer(found === undefined ? null : { revision: found.revision, body: bodyOf(found.body), updatedAt: toSeconds(found.updatedAt), updatedBy: null })
+  return answer(found === undefined ? null : { revision: found.revision, body: bodyOf(found.body), updatedAt: toUnixSeconds(found.updatedAt), updatedBy: null })
 })
 
 /** `GET /s/{token}/thumbnail`: the current thumbnail for any live link (`view` suffices); audited as `file.previewed`. */

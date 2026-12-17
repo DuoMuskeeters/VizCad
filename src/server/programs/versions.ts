@@ -5,7 +5,8 @@ import { VersionUnavailable } from '../errors'
 import type { VersionEntry } from '../../shared/fileViews'
 import { Db } from '../services/Db'
 import { openFile, personOf, summarySelect } from './fileContext'
-import { activity, authorize, type Caller, guard, newUlid, runBatch, snapshotCurrentVersion, stillRole, toDate, toSeconds } from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import { activity, authorize, type Caller, guard, newUlid, runBatch, snapshotCurrentVersion, stillRole } from './shared'
 
 /** The version history, newest first: the current version as `current`, then the snapshots (docs/09 §5.2). Internal roles only. */
 export const listVersions = Effect.fn('listVersions')(function* (caller: Caller, input: { readonly workspaceId: string; readonly fileId: string }) {
@@ -27,12 +28,12 @@ export const listVersions = Effect.fn('listVersions')(function* (caller: Caller,
   const row = summary[0]
   const current: VersionEntry = {
     id: 'current', number: row?.versionNumber ?? 1, size: file.size, uploadedBy: personOf(row?.uploaderName ?? null),
-    createdAt: toSeconds(file.updatedAt), thumbnailAvailable: file.thumbnailR2Key !== null,
+    createdAt: toUnixSeconds(file.updatedAt), thumbnailAvailable: file.thumbnailR2Key !== null,
   }
   return {
     current,
     versions: snapshots.map((v): VersionEntry => ({
-      id: v.id, number: v.number, size: v.size, uploadedBy: personOf(v.uploader), createdAt: toSeconds(v.createdAt), thumbnailAvailable: v.thumb !== null,
+      id: v.id, number: v.number, size: v.size, uploadedBy: personOf(v.uploader), createdAt: toUnixSeconds(v.createdAt), thumbnailAvailable: v.thumb !== null,
     })),
   }
 })
@@ -62,7 +63,7 @@ export const restoreVersion = Effect.fn('restoreVersion')(function* (
   const currentNumber = file.currentVersionNumber ?? versions + 1
   const snapshotId = yield* newUlid
   const activityId = yield* newUlid
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   yield* runBatch((d) => [
     guard(d, sql.join([
       stillRole(input.workspaceId, caller.userId, [role]),

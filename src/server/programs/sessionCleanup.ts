@@ -2,7 +2,8 @@ import { inArray, lt } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { Db } from '../services/Db'
-import { nowSeconds, toDate } from './shared'
+import { fromUnixSeconds } from '../time'
+import { nowSeconds } from './shared'
 
 /** Days a session row is kept after it expires (docs/12 §8, privacy policy "Sessions"). Sign-out deletes the row at once (better-auth). */
 export const SESSION_RETENTION_DAYS = 30
@@ -19,7 +20,7 @@ const MAX_ROUNDS = 20
  */
 export const pruneExpiredSessions = Effect.fn('pruneExpiredSessions')(function* () {
   const db = yield* Db
-  const cutoff = toDate((yield* nowSeconds) - SESSION_RETENTION_DAYS * DAY)
+  const cutoff = fromUnixSeconds((yield* nowSeconds) - SESSION_RETENTION_DAYS * DAY)
   const session = schema.session
   let total = 0
   for (let round = 0; round < MAX_ROUNDS; round++) {

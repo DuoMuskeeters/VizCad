@@ -4,8 +4,9 @@ import * as schema from '../db/schema'
 import { WriteConflict } from '../errors'
 import { Db } from '../services/Db'
 import { openFile } from './fileContext'
+import { fromUnixSeconds } from '../time'
 import {
-  activity, authorize, type Caller, guard, loadProject, newUlid, opt, projectGrantOf, projectStill, runBatch, stillRole, toDate,
+  activity, authorize, type Caller, guard, loadProject, newUlid, opt, projectGrantOf, projectStill, runBatch, stillRole,
 } from './shared'
 
 /** What a move into a restricted project takes away (docs/08 §4 step 5, docs/09 §5.4). All zero for any other target. */
@@ -82,7 +83,7 @@ export const moveFile = Effect.fn('moveFile')(function* (
     || expected.guestGrants !== effects.guestGrants || expected.memberGrants !== effects.memberGrants)) {
     return yield* new WriteConflict()
   }
-  const at = toDate(plan.base.now)
+  const at = fromUnixSeconds(plan.base.now)
   const activityId = yield* newUlid
   yield* runBatch((d) => [
     guard(d, sql.join([

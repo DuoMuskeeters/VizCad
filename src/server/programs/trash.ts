@@ -9,9 +9,8 @@ import { Db } from '../services/Db'
 import { defaultPlan, Entitlements } from '../services/Entitlements'
 import { fileGrantsOf, loadScope, openFile, personOf, scopedInput } from './fileContext'
 import { drainStorageDeletions } from './storageCleanup'
-import {
-  activity, authorize, type Caller, guard, isolated, newUlid, nowSeconds, runBatch, stillRole, toDate,
-} from './shared'
+import { fromUnixSeconds } from '../time'
+import { activity, authorize, type Caller, guard, isolated, newUlid, nowSeconds, runBatch, stillRole } from './shared'
 
 const DAY = 24 * 60 * 60
 
@@ -37,7 +36,7 @@ export const restoredName = (name: string, extension: string, taken: ReadonlySet
 export const trashFile = Effect.fn('trashFile')(function* (caller: Caller, input: { readonly workspaceId: string; readonly fileId: string }) {
   const { base, file, role, still } = yield* openFile(caller, input.workspaceId, input.fileId)
   yield* authorize({ ...base, action: { kind: 'trashFile' } })
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   const activityId = yield* newUlid
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])} AND ${still(false)}`),

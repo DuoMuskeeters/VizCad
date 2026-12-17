@@ -1,7 +1,8 @@
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { auditId, proofKey } from '../shareCrypto'
-import { newUlid, runBatch, toDate, type Trace } from './shared'
+import { fromUnixSeconds } from '../time'
+import { newUlid, runBatch, type Trace } from './shared'
 
 /** Who a delivery or link event is attributed to. Users by id, links by link id (never by token). */
 export type AuditActor =
@@ -48,7 +49,7 @@ export const recordDelivery = Effect.fnUntraced(function* (input: DeliveryAudit)
     Effect.flatMap((key) => auditId(key, `${input.purpose}.security`, `${input.actor.kind === 'user' ? `user:${input.actor.userId}` : `link:${input.actor.linkId}`}|ip:${input.trace.ip ?? 'none'}`, input.fileId, input.objectKey, input.now)),
   )
   const { action, security } = OF_PURPOSE[input.purpose]
-  const at = toDate(input.now)
+  const at = fromUnixSeconds(input.now)
   yield* runBatch((d) => [
     d.insert(schema.accessLog).values({
       id, workspaceId: input.workspaceId, ...actorColumns(input.actor), targetKind: 'file', targetId: input.fileId, action,
@@ -79,7 +80,7 @@ export interface DeniedAudit {
 /** The two kinds of refusal the access log records (docs/09 §7.1): a wrong link password and a failed integrity check. */
 export const recordDenied = Effect.fnUntraced(function* (input: DeniedAudit) {
   const id = yield* newUlid
-  const at = toDate(input.now)
+  const at = fromUnixSeconds(input.now)
   yield* runBatch((d) => [
     d.insert(schema.accessLog).values({
       id, workspaceId: input.workspaceId, ...actorColumns(input.actor), targetKind: 'file', targetId: input.fileId, action: input.action,

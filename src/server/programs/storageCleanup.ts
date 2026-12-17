@@ -3,7 +3,8 @@ import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { Db, type Database } from '../services/Db'
 import { Storage } from '../services/Storage'
-import { isolated, runBatch, nowSeconds, toDate, toSeconds } from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import { isolated, runBatch, nowSeconds } from './shared'
 
 type DeletionReason = (typeof schema.storageDeletionReasons)[number]
 
@@ -13,7 +14,7 @@ type DeletionReason = (typeof schema.storageDeletionReasons)[number]
  * the URL is dead, or a late PUT would leave an object nobody deletes.
  */
 export const enqueueDeletion = (d: Database, key: string, reason: DeletionReason, now: number, notBefore: number = now) =>
-  d.insert(schema.storageDeletions).values({ key, reason, createdAt: toDate(now), attempts: 0, notBefore: toDate(notBefore) }).onConflictDoNothing()
+  d.insert(schema.storageDeletions).values({ key, reason, createdAt: fromUnixSeconds(now), attempts: 0, notBefore: fromUnixSeconds(notBefore) }).onConflictDoNothing()
 
 /** How long a reserved key waits before the drain looks at it: far longer than one request lives. */
 const RESERVATION_SECONDS = 15 * 60
@@ -63,7 +64,7 @@ export const drainStorageDeletions = Effect.fn('drainStorageDeletions')(function
   const rows = yield* db.use((d) =>
     d.select().from(schema.storageDeletions)
       .where(options.keys === undefined
-        ? lte(schema.storageDeletions.notBefore, toDate(now))
+        ? lte(schema.storageDeletions.notBefore, fromUnixSeconds(now))
         : inArray(schema.storageDeletions.key, [...options.keys]))
       .orderBy(asc(schema.storageDeletions.notBefore))
       .limit(options.limit ?? 100),
@@ -76,7 +77,7 @@ export const drainStorageDeletions = Effect.fn('drainStorageDeletions')(function
     const outcome = yield* isolated('storage.drain', logKey(row.key), Effect.gen(function* () {
       const drop = db.use((d) => d.delete(schema.storageDeletions).where(eq(schema.storageDeletions.key, row.key)))
       // Not due yet (an immediate `keys` run): the object is deleted as usual but the row stays for the final pass.
-      const notDue = toSeconds(row.notBefore) > now
+      const notDue = toUnixSeconds(row.notBefore) > now
       if (row.key.startsWith(PROTECTED_PREFIX) || ((yield* db.use((d) => referenced(d, row.key)))?.referenced ?? 0) === 1) {
         if (!notDue) yield* drop
         return 'skipped' as const
@@ -91,7 +92,7 @@ export const drainStorageDeletions = Effect.fn('drainStorageDeletions')(function
       const backoff = Math.min(BACKOFF_BASE_SECONDS * 2 ** attempts, BACKOFF_MAX_SECONDS)
       yield* db.use((d) =>
         d.update(schema.storageDeletions)
-          .set({ attempts, lastError: 'StorageError', notBefore: toDate(Math.max(toSeconds(row.notBefore), now + backoff)) })
+          .set({ attempts, lastError: 'StorageError', notBefore: fromUnixSeconds(Math.max(toUnixSeconds(row.notBefore), now + backoff)) })
           .where(eq(schema.storageDeletions.key, row.key)),
       )
       return 'failed' as const
@@ -116,7 +117,7 @@ export const expireUploadSessions = Effect.fn('expireUploadSessions')(function* 
   const now = yield* nowSeconds
   const stale = yield* db.use((d) =>
     d.select({ id: schema.uploadSessions.id, r2Key: schema.uploadSessions.r2Key }).from(schema.uploadSessions)
-      .where(and(eq(schema.uploadSessions.status, 'pending'), lt(schema.uploadSessions.expiresAt, toDate(now - EXPIRY_GRACE_SECONDS))))
+      .where(and(eq(schema.uploadSessions.status, 'pending'), lt(schema.uploadSessions.expiresAt, fromUnixSeconds(now - EXPIRY_GRACE_SECONDS))))
       .orderBy(asc(schema.uploadSessions.expiresAt))
       .limit(EXPIRE_BATCH),
   )
@@ -135,7 +136,7 @@ const PRUNE_MAX_ROUNDS = 20
 /** Daily: deletes `security_log` rows older than `retentionDays` (D21: 90), at most 20 000 per run. */
 export const pruneSecurityLog = Effect.fn('pruneSecurityLog')(function* (retentionDays: number) {
   const db = yield* Db
-  const cutoff = toDate((yield* nowSeconds) - retentionDays * 24 * 60 * 60)
+  const cutoff = fromUnixSeconds((yield* nowSeconds) - retentionDays * 24 * 60 * 60)
   let total = 0
   for (let round = 0; round < PRUNE_MAX_ROUNDS; round++) {
     const gone = yield* db.use((d) =>

@@ -8,27 +8,9 @@ import { ACCESS_LEVELS, isOneOf, WORKSPACE_ROLES, type WorkspaceRole } from '#/s
 import type { FileAccessEntry, FileAccessList } from '../../shared/fileViews'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
 import {
-  activity,
-  authorize,
-  type Caller,
-  fileForPermission,
-  fileGrantOf,
-  guard,
-  loadFile,
-  loadProject,
-  newId,
-  nowSeconds,
-  opt,
-  permissionActor,
-  projectForPermission,
-  projectGrantOf,
-  projectStill,
-  requireMembership,
-  runBatch,
-  stillRole,
-  toDate,
-  toSeconds,
+  activity, authorize, type Caller, fileForPermission, fileGrantOf, guard, loadFile, loadProject, newId, nowSeconds, opt, permissionActor, projectForPermission, projectGrantOf, projectStill, requireMembership, runBatch, stillRole,
 } from './shared'
 
 /** The recipient's role in the workspace, or MemberUnavailable. */
@@ -123,7 +105,7 @@ export const grantFileAccess = Effect.fn('grantFileAccess')(function* (caller: C
   // The uploader row is ownership, not a grant: refuse instead of writing an activity row for a no-op.
   const held = yield* fileGrantOf(input.workspaceId, input.fileId, input.userId)
   if (held?.source === 'uploader') return yield* new AlreadyHasAccess()
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   const activityId = yield* newId
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])} AND ${stillRole(input.workspaceId, input.userId, [recipientRole])} AND ${still}
@@ -131,11 +113,11 @@ export const grantFileAccess = Effect.fn('grantFileAccess')(function* (caller: C
     d.insert(schema.fileAccess)
       .values({
         workspaceId: input.workspaceId, fileId: input.fileId, userId: input.userId, level: input.level,
-        expiresAt: input.expiresAt === null ? null : toDate(input.expiresAt), grantedByUserId: caller.userId, source: 'grant', createdAt: at, updatedAt: at,
+        expiresAt: input.expiresAt === null ? null : fromUnixSeconds(input.expiresAt), grantedByUserId: caller.userId, source: 'grant', createdAt: at, updatedAt: at,
       })
       .onConflictDoUpdate({
         target: [schema.fileAccess.fileId, schema.fileAccess.userId],
-        set: { level: input.level, expiresAt: input.expiresAt === null ? null : toDate(input.expiresAt), grantedByUserId: caller.userId, updatedAt: at },
+        set: { level: input.level, expiresAt: input.expiresAt === null ? null : fromUnixSeconds(input.expiresAt), grantedByUserId: caller.userId, updatedAt: at },
         setWhere: eq(schema.fileAccess.source, 'grant'),
       }),
     activity(d, { workspaceId: input.workspaceId, caller, targetKind: 'file', targetId: input.fileId, action: 'file.access_granted', at: base.now }, activityId),
@@ -181,8 +163,8 @@ export const grantProjectAccess = Effect.fn('grantProjectAccess')(function* (cal
     checkExpiry(input.workspaceId, recipientRole, input.expiresAt, base.now),
     { ...base, action: { kind: 'grantProjectAccess', recipient, level: input.level, expiresAt: input.expiresAt } },
   )
-  const at = toDate(base.now)
-  const expiresAt = input.expiresAt === null ? null : toDate(input.expiresAt)
+  const at = fromUnixSeconds(base.now)
+  const expiresAt = input.expiresAt === null ? null : fromUnixSeconds(input.expiresAt)
   const activityId = yield* newId
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])} AND ${stillRole(input.workspaceId, input.userId, [recipientRole])} AND ${still}`),
@@ -266,7 +248,7 @@ const accessList = (caller: Caller, workspaceId: string, target: Target, base: O
     const people: FileAccessEntry[] = []
     for (const row of rows) {
       if (!isLevel(row.level) || !isRole(row.role)) continue
-      const expiresAt = row.expiresAt === null ? null : toSeconds(row.expiresAt)
+      const expiresAt = row.expiresAt === null ? null : toUnixSeconds(row.expiresAt)
       const grant = { workspaceId, resourceId: target.id, role: row.role, grantedByUserId: row.grantedByUserId }
       const canRevoke = row.source === 'grant' && decidePermission({ ...input, action: { kind: target.kind === 'file' ? 'revokeFileAccess' : 'revokeProjectAccess', target: grant } }).allowed
       people.push({
@@ -290,7 +272,7 @@ const accessList = (caller: Caller, workspaceId: string, target: Target, base: O
       : []
     return {
       canManage: manage, people,
-      invitations: invites.map((i) => ({ id: i.id, email: i.email, level: i.level, accessExpiresAt: toSeconds(i.accessExpiresAt) })),
+      invitations: invites.map((i) => ({ id: i.id, email: i.email, level: i.level, accessExpiresAt: toUnixSeconds(i.accessExpiresAt) })),
     } satisfies FileAccessList
   })
 

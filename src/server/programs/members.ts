@@ -16,22 +16,9 @@ import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { memberRole } from './access'
 import { limitInvites, normalizeEmail, sendInvitation } from './invitationMail'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
 import {
-  accountOf,
-  activity,
-  authorize,
-  type Caller,
-  guard,
-  liveGuestScope,
-  newId,
-  notSuspended,
-  nowSeconds,
-  permissionActor,
-  requireMembership,
-  runBatch,
-  stillRole,
-  toDate,
-  toSeconds,
+  accountOf, activity, authorize, type Caller, guard, liveGuestScope, newId, notSuspended, nowSeconds, permissionActor, requireMembership, runBatch, stillRole,
 } from './shared'
 
 type InternalRole = 'admin' | 'member' | 'commenter'
@@ -103,7 +90,7 @@ export const inviteMember = Effect.fn('inviteMember')(function* (
   const db = yield* Db
   const pending = yield* db.use((d) =>
     d.select({ id: schema.invitation.id }).from(schema.invitation)
-      .where(and(eq(schema.invitation.organizationId, workspace.id), eq(schema.invitation.email, address), eq(schema.invitation.status, 'pending'), gt(schema.invitation.expiresAt, toDate(now))))
+      .where(and(eq(schema.invitation.organizationId, workspace.id), eq(schema.invitation.email, address), eq(schema.invitation.status, 'pending'), gt(schema.invitation.expiresAt, fromUnixSeconds(now))))
       .limit(1),
   )
   const id = pending[0]?.id ?? (yield* newId)
@@ -119,13 +106,13 @@ export const inviteMember = Effect.fn('inviteMember')(function* (
     (d) => [
       guard(d, sql.join(conditions, sql` AND `)),
       d.update(schema.invitation).set({ status: 'canceled' })
-        .where(and(eq(schema.invitation.organizationId, workspace.id), eq(schema.invitation.email, address), eq(schema.invitation.status, 'pending'), lte(schema.invitation.expiresAt, toDate(now)))),
+        .where(and(eq(schema.invitation.organizationId, workspace.id), eq(schema.invitation.email, address), eq(schema.invitation.status, 'pending'), lte(schema.invitation.expiresAt, fromUnixSeconds(now)))),
       pending[0] === undefined
         ? d.insert(schema.invitation).values({
           id, organizationId: workspace.id, email: address, role: input.role, status: 'pending',
-          expiresAt: toDate(expiresAt), createdAt: toDate(now), inviterId: caller.userId,
+          expiresAt: fromUnixSeconds(expiresAt), createdAt: fromUnixSeconds(now), inviterId: caller.userId,
         })
-        : d.update(schema.invitation).set({ role: input.role, expiresAt: toDate(expiresAt), inviterId: caller.userId })
+        : d.update(schema.invitation).set({ role: input.role, expiresAt: fromUnixSeconds(expiresAt), inviterId: caller.userId })
           .where(and(eq(schema.invitation.id, id), eq(schema.invitation.status, 'pending'))),
       activity(d, { workspaceId: workspace.id, caller, targetKind: 'invitation', targetId: id, action: pending[0] === undefined ? 'member.invited' : 'member.invite_resent', at: now }, activityId),
     ],
@@ -150,7 +137,7 @@ export const acceptInvitation = Effect.fn('acceptInvitation')(function* (caller:
   if (invitation.status === 'accepted' && invitation.acceptedByUserId === caller.userId) return done
   if (invitation.status !== 'pending') return yield* new InvitationUnavailable()
   const now = yield* nowSeconds
-  if (now >= toSeconds(invitation.expiresAt)) return yield* new InvitationExpired()
+  if (now >= toUnixSeconds(invitation.expiresAt)) return yield* new InvitationExpired()
 
   const workspaceId = invitation.organizationId
   const workspaces = yield* db.use((d) => d.select().from(schema.organization).where(and(eq(schema.organization.id, workspaceId), isNull(schema.organization.archivedAt))).limit(1))
@@ -193,7 +180,7 @@ export const acceptInvitation = Effect.fn('acceptInvitation')(function* (caller:
     current._tag === 'Some'
       ? d.update(schema.member).set({ role: invitation.role })
         .where(and(eq(schema.member.organizationId, workspaceId), eq(schema.member.userId, caller.userId), eq(schema.member.role, 'guest')))
-      : d.insert(schema.member).values({ id: memberId, organizationId: workspaceId, userId: caller.userId, role: invitation.role, createdAt: toDate(now) }),
+      : d.insert(schema.member).values({ id: memberId, organizationId: workspaceId, userId: caller.userId, role: invitation.role, createdAt: fromUnixSeconds(now) }),
     activity(d, { workspaceId, caller, targetKind: 'member', targetId: caller.userId, action: 'member.joined', at: now }, activityId),
   ]).pipe(
     // A concurrent accept by the same account already did the work: same answer.
@@ -277,7 +264,7 @@ export const changeRole = Effect.fn('changeRole')(function* (
 export const removeMember = Effect.fn('removeMember')(function* (caller: Caller, input: { readonly workspaceId: string; readonly userId: string }) {
   const { workspace, role, targetRole, now, actor, target } = yield* memberTarget(caller, input.workspaceId, input.userId)
   yield* authorize({ actor, workspace, now, action: { kind: 'removeMember', target } })
-  const at = toDate(now)
+  const at = fromUnixSeconds(now)
   const activityId = yield* newId
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(workspace.id, caller.userId, [role])} AND ${stillRole(workspace.id, input.userId, [targetRole])}`),
@@ -349,7 +336,7 @@ export const listMembers = Effect.fn('listMembers')(function* (caller: Caller, i
     userId: r.userId,
     name: r.name,
     role: r.role,
-    joinedAt: toSeconds(r.joinedAt),
+    joinedAt: toUnixSeconds(r.joinedAt),
     email: r.email,
   }))
   const manages = decidePermission({ actor: permissionActor(caller, workspace.id, role), workspace, now, action: { kind: 'manageMembers' } }).allowed
@@ -359,10 +346,10 @@ export const listMembers = Effect.fn('listMembers')(function* (caller: Caller, i
   const invitations = yield* db.use((d) =>
     d.select({ id: schema.invitation.id, email: schema.invitation.email, role: schema.invitation.role, expiresAt: schema.invitation.expiresAt })
       .from(schema.invitation)
-      .where(and(eq(schema.invitation.organizationId, workspace.id), eq(schema.invitation.status, 'pending'), gt(schema.invitation.expiresAt, toDate(now))))
+      .where(and(eq(schema.invitation.organizationId, workspace.id), eq(schema.invitation.status, 'pending'), gt(schema.invitation.expiresAt, fromUnixSeconds(now))))
       .orderBy(asc(schema.invitation.createdAt)),
   )
-  return { members, invitations: invitations.map((i) => ({ ...i, expiresAt: toSeconds(i.expiresAt) })), usage }
+  return { members, invitations: invitations.map((i) => ({ ...i, expiresAt: toUnixSeconds(i.expiresAt) })), usage }
 })
 
 export interface RemovalPreview {

@@ -6,7 +6,8 @@ import { Auth, type SelectableWorkspaceId } from '../services/Auth'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { RateLimit } from '../services/RateLimit'
-import { activity, type Caller, guard, liveGuestScope, newId, nowSeconds, runBatch, toDate } from './shared'
+import { fromUnixSeconds } from '../time'
+import { activity, type Caller, guard, liveGuestScope, newId, nowSeconds, runBatch } from './shared'
 
 /** Deterministic personal workspace ids: the backfill script (scripts/backfillPersonalWorkspaces.ts) uses the same scheme. */
 const personalWorkspaceId = (userId: string) => `personal-${userId}`
@@ -44,8 +45,8 @@ export const createWorkspace = Effect.fn('createWorkspace')(function* (caller: C
   yield* runBatch(
     (d) => [
       guard(d, sql`${ownedCompanies(caller.userId)} < ${limits.ownedWorkspaces}`),
-      d.insert(schema.organization).values({ id, name: input.name, slug, createdAt: toDate(now), kind: 'company' }),
-      d.insert(schema.member).values({ id: memberId, organizationId: id, userId: caller.userId, role: 'owner', createdAt: toDate(now) }),
+      d.insert(schema.organization).values({ id, name: input.name, slug, createdAt: fromUnixSeconds(now), kind: 'company' }),
+      d.insert(schema.member).values({ id: memberId, organizationId: id, userId: caller.userId, role: 'owner', createdAt: fromUnixSeconds(now) }),
       activity(d, { workspaceId: id, caller, targetKind: 'workspace', targetId: id, action: 'workspace.created', at: now }, activityId),
     ],
     [['organization.slug', () => new SlugTaken()]],
@@ -63,7 +64,7 @@ export const ensurePersonalWorkspace = Effect.fn('ensurePersonalWorkspace')(func
   const userId = caller.userId
   yield* runBatch((d) => [
     d.insert(schema.organization)
-      .values({ id: personalWorkspaceId(userId), name: 'Personal', slug: personalSlug(userId), createdAt: toDate(now), kind: 'personal', personalOwnerUserId: userId })
+      .values({ id: personalWorkspaceId(userId), name: 'Personal', slug: personalSlug(userId), createdAt: fromUnixSeconds(now), kind: 'personal', personalOwnerUserId: userId })
       .onConflictDoNothing(),
     // The personal workspace may predate this scheme (any id); attach the owner to whichever one exists.
     d.insert(schema.member).select(
@@ -162,7 +163,7 @@ export const completeOnboarding = Effect.fn('completeOnboarding')(function* (cal
   yield* ensurePersonalWorkspace(caller)
   const now = yield* nowSeconds
   yield* runBatch((d) => [
-    d.update(schema.organization).set({ onboardingCompletedAt: toDate(now) })
+    d.update(schema.organization).set({ onboardingCompletedAt: fromUnixSeconds(now) })
       .where(and(eq(schema.organization.personalOwnerUserId, caller.userId), isNull(schema.organization.onboardingCompletedAt))),
   ])
   return { completed: true }
