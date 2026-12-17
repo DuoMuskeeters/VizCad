@@ -440,7 +440,7 @@ export function decidePermission(input: PermissionInput): PermissionDecision {
       // For guests, the caller evaluates each candidate scope until one live grant is found.
       return guest ? requireLevel('view') : allow
     default:
-      return deny('RESOURCE_UNAVAILABLE')
+      return unreachable(action, deny('RESOURCE_UNAVAILABLE'))
   }
 }
 
