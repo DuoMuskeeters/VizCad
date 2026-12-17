@@ -99,7 +99,7 @@ export const meshOfGeometry = (geometry: BufferGeometry, name: string): MeshData
     const [normal, vertexColor] = clean.perVertex
     return { name, color: null, position: clean.position, normal: normal ?? flatNormals(clean.position), index: null, vertexColor: vertexColor ?? null, groups: [] }
   }
-  const index = validIndex(geometry.index.array as ArrayLike<number>, position)
+  const index = validIndex(geometry.index.array, position)
   let normal = floats(geometry, 'normal')
   if (normal === null || normal.length !== position.length) {
     // Normals from the kept triangles only: a dropped one must not spread NaN into its neighbours.

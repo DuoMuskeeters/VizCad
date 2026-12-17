@@ -165,7 +165,7 @@ export const fixtureCmsFetch = (scenario: AdminScenario): typeof fetch => {
     const siteAnswer = site(operation, body, ok, fail)
     if (siteAnswer !== null) return siteAnswer
     if (operation.includes('Legal')) {
-      const current = (await site('getSettings', {}, ok, fail)?.json()) as { data?: { settings?: { legalController?: unknown } } } | undefined
+      const current = await site('getSettings', {}, ok, fail)?.json<{ data?: { settings?: { legalController?: unknown } } }>()
       const legalAnswer = legal(operation, body, ok, fail, current?.data?.settings?.legalController != null)
       if (legalAnswer !== null) return legalAnswer
     }

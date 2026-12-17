@@ -41,4 +41,4 @@ export const shareFixtureFetch = (scenario: string): typeof fetch =>
       default:
         return json(200, { ok: true, data: { kind: 'file', file: file() } })
     }
-  }) as typeof fetch
+  })

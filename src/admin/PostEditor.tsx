@@ -149,7 +149,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
 
   const base = baseline[locale] ?? sourceFields(post, locale)
   const form = forms[locale] ?? base
-  const dirtyLocales = LOCALES.filter((l) => forms[l] !== undefined && !sameFields(forms[l] as TranslationFields, baseline[l] ?? sourceFields(post, l)))
+  const dirtyLocales = LOCALES.filter((l) => forms[l] !== undefined && !sameFields(forms[l], baseline[l] ?? sourceFields(post, l)))
   const dirty = dirtyLocales.length > 0
   const state = post.locales[locale]
   const publishable = post.publishable.includes(locale)

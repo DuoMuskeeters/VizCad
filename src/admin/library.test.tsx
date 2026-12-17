@@ -191,7 +191,7 @@ describe('editor 6c-2', () => {
     const alt = await screen.findByRole('textbox', { name: /Alt text for this image/ })
     expect(alt).toHaveValue('A STEP assembly in the viewer')
     await user.click(screen.getByRole('button', { name: 'Insert' }))
-    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Text (Markdown)' }) as HTMLTextAreaElement).value).toContain('![A STEP assembly in the viewer](data:image/svg+xml'))
+    await waitFor(() => expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Text (Markdown)' }).value).toContain('![A STEP assembly in the viewer](data:image/svg+xml'))
   })
 
   it('the SEO tab shows the share card as the page will announce it, and whether the image fits 1200 × 630', async () => {

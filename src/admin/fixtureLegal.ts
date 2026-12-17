@@ -1,4 +1,3 @@
-import type { Locale } from '#/i18n/locales'
 import { type AdminLegalDoc, type AdminLegalDraft, type LegalKind, legalKinds, legalLocalesOf } from '#/shared/legalTypes'
 
 /**
@@ -42,7 +41,7 @@ export const legalFixture = (seeded: boolean) => {
         if (doc === undefined) return fail(404, 'LegalUnavailable')
         if (doc.draft !== null) return ok(doc.draft)
         n += 1
-        const draft = view({ id: `legal-${n}`, kind: doc.kind, locale: doc.locale as Locale, version: (doc.versions[0]?.version ?? 0) + 1, title: doc.kind, contentMd: SAMPLE, changeSummary: null, effectiveAt: T, createdAt: T })
+        const draft = view({ id: `legal-${n}`, kind: doc.kind, locale: doc.locale, version: (doc.versions[0]?.version ?? 0) + 1, title: doc.kind, contentMd: SAMPLE, changeSummary: null, effectiveAt: T, createdAt: T })
         docs.set(`${doc.kind}|${doc.locale}`, { ...doc, draft })
         return ok(draft)
       }

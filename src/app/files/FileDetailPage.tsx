@@ -210,8 +210,8 @@ export const FileDetailPage = () => {
   const navigate = useNavigate()
   const uploads = useUploads()
   const wide = useWide()
-  const { id } = useParams({ strict: false }) as { id: string }
-  const search = useSearch({ strict: false }) as FileSearch
+  const { id } = useParams({ from: '/app/files/$id' })
+  const search = useSearch({ from: '/app/files/$id' })
   const [state, setState] = useState<State>({ status: 'loading' })
   const [renaming, setRenaming] = useState(false)
   const [moving, setMoving] = useState(false)
@@ -724,8 +724,8 @@ export const FileDetailPage = () => {
   const editReason = !wide ? t('studio.edit.desktop') : !can.edit ? t('studio.edit.noPermission') : scene.answer?.canEdit ? null : t('studio.edit.notReady')
   const stlReason = !wide ? t('studio.stl.desktop') : !can.download ? t('studio.stl.noPermission') : null
   // The earlier colours are offered first: editing would replace the record they would be applied to.
-  const offering = match !== null && wide && !matchDismissed && modelOpen
-  const isEditing = editing && editReason === null && modelOpen && !offering
+  const offer = wide && !matchDismissed && modelOpen ? match : null
+  const isEditing = editing && editReason === null && modelOpen && offer === null
   const blocked = scene.status === 'conflict' || scene.status === 'version'
   const stlButton = (path: string) => (
     <Button onClick={() => setStlPath(path)} {...(stlReason === null ? {} : { disabledReason: stlReason })}>
@@ -741,7 +741,7 @@ export const FileDetailPage = () => {
     : !can.edit ? t('views.noPermission')
     : !scene.answer?.canEdit ? t('studio.edit.notReady')
     : blocked ? t('studio.conflict.title')
-    : offering ? t('studio.edit.answerMatch')
+    : offer !== null ? t('studio.edit.answerMatch')
     : null
   const viewReason = viewWriteReason ?? (views.length >= maxViews ? t('views.limit', { count: maxViews }) : null)
   const saveView = (name: string) => {
@@ -1006,7 +1006,7 @@ export const FileDetailPage = () => {
     <section className="mb-5 grid gap-2">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-base font-semibold">{t('studio.view.label')}</h3>
-        <Button variant={editReason === null ? 'secondary' : 'ghost'} onClick={() => setEditing(true)} {...(editReason === null && !blocked && !offering ? {} : { disabledReason: editReason ?? (blocked ? t('studio.conflict.title') : t('studio.edit.answerMatch')) })}>
+        <Button variant={editReason === null ? 'secondary' : 'ghost'} onClick={() => setEditing(true)} {...(editReason === null && !blocked && offer === null ? {} : { disabledReason: editReason ?? (blocked ? t('studio.conflict.title') : t('studio.edit.answerMatch')) })}>
           <Paintbrush aria-hidden className="size-4.5" />
           {t('studio.edit.open')}
         </Button>
@@ -1094,13 +1094,13 @@ export const FileDetailPage = () => {
         <ConflictBar kind={scene.status} onReload={() => (scene.status === 'version' ? window.location.reload() : scene.reload())} />
       ) : isEditing ? (
         <EditBar status={scene.status} onDone={() => setEditing(false)} />
-      ) : offering ? (
+      ) : offer !== null ? (
         <MatchBar
           version={scene.answer?.previous?.versionNumber ?? null}
-          matched={match!.matched}
-          unmatched={match!.unmatched}
+          matched={offer.matched}
+          unmatched={offer.unmatched}
           busy={scene.status === 'saving'}
-          onApply={() => scene.change(match!.body, true)}
+          onApply={() => scene.change(offer.body, true)}
           onIgnore={() => {
             dispatch({ type: 'dismissMatch' })
             scene.change(EMPTY_SCENE, true)

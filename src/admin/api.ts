@@ -35,7 +35,7 @@ const readJson = async (response: Response): Promise<Record<string, unknown>> =>
 }
 
 const strings = (value: unknown): ReadonlyArray<string> | undefined =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string') ? (value as ReadonlyArray<string>) : undefined
+  Array.isArray(value) && value.every((item) => typeof item === 'string') ? (value) : undefined
 
 const send = async <T>(fetcher: typeof fetch, operation: string, init: { readonly contentType: string; readonly body: BodyInit }): Promise<CmsResult<T>> => {
     try {

@@ -32,16 +32,17 @@ export const snapOnTriangle = (
   /** An edge that may be taken: a real edge of the shape (not a face's diagonal), its point not cut away. */
   edgeOk: (from: 0 | 1 | 2, to: 0 | 1 | 2) => boolean = () => true,
 ): { snap: 'vertex'; corner: 0 | 1 | 2 } | { snap: 'edge'; from: 0 | 1 | 2; to: 0 | 1 | 2; t: number } | { snap: 'surface' } => {
-  let best = -1
+  let best: 0 | 1 | 2 | null = null
   let bestD = Infinity
-  corners.forEach((c, i) => {
+  for (const i of [0, 1, 2] as const) {
+    const c = corners[i]
     const d = Math.hypot(c[0] - pointer[0], c[1] - pointer[1])
-    if (d < bestD && cornerOk(i as 0 | 1 | 2)) {
+    if (d < bestD && cornerOk(i)) {
       bestD = d
       best = i
     }
-  })
-  if (bestD <= vertexPx) return { snap: 'vertex', corner: best as 0 | 1 | 2 }
+  }
+  if (best !== null && bestD <= vertexPx) return { snap: 'vertex', corner: best }
   let edge: { from: 0 | 1 | 2; to: 0 | 1 | 2; t: number; d: number } | null = null
   for (const [from, to] of [[0, 1], [1, 2], [2, 0]] as const) {
     const at = closestOnSegment(pointer, corners[from], corners[to])
@@ -72,10 +73,11 @@ export const sectionPlane = (settings: Pick<SectionSettings, 'axis' | 'position'
  * place within `range`. A plane that is not along an axis takes the nearest axis.
  */
 export const sectionFromPlane = (plane: { normal: Vec3; constant: number }, range: (axis: Axis) => SectionRange | null): Pick<SectionSettings, 'axis' | 'position' | 'flipped'> | null => {
-  const sizes = plane.normal.map(Math.abs)
-  const index = sizes.indexOf(Math.max(...sizes))
-  const axis = (['x', 'y', 'z'] as const)[index]!
-  const along = plane.normal[index]!
+  const [nx, ny, nz] = plane.normal
+  const ax = Math.abs(nx)
+  const ay = Math.abs(ny)
+  const az = Math.abs(nz)
+  const [axis, along]: readonly [Axis, number] = ax >= ay && ax >= az ? ['x', nx] : ay >= az ? ['y', ny] : ['z', nz]
   const span = range(axis)
   if (span === null || along === 0 || !(span.max > span.min)) return null
   const flipped = along > 0

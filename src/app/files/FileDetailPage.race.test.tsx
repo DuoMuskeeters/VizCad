@@ -13,7 +13,7 @@ let currentId = 'f1'
 // jsdom has no WebGL: the lazily loaded viewer reports it and shows its fallback.
 allowErrorLogsMatching(/THREE\.WebGLRenderer: .*Error creating WebGL context/)
 vi.mock('@tanstack/react-router', async () => ({ ...(await import('./routerMock')).routerMock, useParams: () => ({ id: currentId }) }))
-HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext']
+HTMLCanvasElement.prototype.getContext = () => null
 
 const okPut: Put = async () => ({ status: 200, etag: '"abc"' })
 const step = (name: string) => new File(['ISO-10303-21;\nHEADER;\nENDSEC;\n'], name)

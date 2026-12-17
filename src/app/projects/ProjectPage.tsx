@@ -119,7 +119,7 @@ const ProjectActivity = ({ project, workspaceId }: { project: ProjectView; works
 
 export const ProjectPage = () => {
   const { t } = useI18n()
-  const { id } = useParams({ strict: false }) as { id: string }
+  const { id } = useParams({ from: '/app/projects/$id' })
   const navigate = useNavigate()
   const { active } = useWorkspace()
   const uploads = useUploads()

@@ -62,8 +62,13 @@ const nameOf = (object: Object3D): string => {
 /** The outline of the subtree at `top` (the `0` node). A node draws when it is a mesh or holds a mesh's primitives. */
 export const outlineOf = (top: Object3D): OutlineNode => {
   const build = (object: Object3D, path: string): OutlineNode => {
-    const kids = object.children.filter((child) => pathOf(child) !== null).sort((a, b) => lastIndex(pathOf(a)!) - lastIndex(pathOf(b)!))
-    const children = kids.map((child) => build(child, pathOf(child)!))
+    const kids: { child: Object3D; path: string }[] = []
+    for (const child of object.children) {
+      const childPath = pathOf(child)
+      if (childPath !== null) kids.push({ child, path: childPath })
+    }
+    kids.sort((a, b) => lastIndex(a.path) - lastIndex(b.path))
+    const children = kids.map(({ child, path: childPath }) => build(child, childPath))
     const drawn = isMesh(object) || object.children.some((child) => isMesh(child) && pathOf(child) === null)
     return { path, name: nameOf(object), drawn, parts: (drawn ? 1 : 0) + children.reduce((n, c) => n + c.parts, 0), children }
   }
@@ -78,7 +83,9 @@ const lookAt = (path: string, looks: ReadonlyMap<string, NodeLook>): Look => {
   let finish: Finish | null = null
   const chain = chainOf(path)
   for (let i = chain.length - 1; i >= 0 && (color === null || finish === null); i--) {
-    const look = looks.get(chain[i]!)
+    const step = chain[i]
+    if (step === undefined) continue
+    const look = looks.get(step)
     if (look === undefined) continue
     if (color === null && look.color !== undefined) color = look.color
     if (finish === null && look.finish !== undefined) finish = look.finish
@@ -121,8 +128,12 @@ export const createStudio = (model: Object3D): Studio => {
   model.traverse((object) => {
     if (!isMesh(object)) return
     let at: Object3D | null = object
-    while (at !== null && pathOf(at) === null) at = at.parent
-    if (at !== null) meshes.set(object, pathOf(at)!)
+    let atPath: string | null = pathOf(at)
+    while (at !== null && atPath === null) {
+      at = at.parent
+      atPath = at === null ? null : pathOf(at)
+    }
+    if (atPath !== null) meshes.set(object, atPath)
   })
   const base = new Map<Mesh, Material | Material[]>()
   for (const mesh of meshes.keys()) base.set(mesh, mesh.material)
@@ -167,7 +178,10 @@ export const createStudio = (model: Object3D): Studio => {
       for (let at: Object3D | null = mesh; at !== null && visible; at = at.parent) visible = at.visible
       if (visible) shown.push(mesh)
     }
-    return raycaster.intersectObjects<Mesh>(shown, false).map((hit) => ({ path: meshes.get(hit.object)!, hit }))
+    return raycaster.intersectObjects<Mesh>(shown, false).flatMap((hit) => {
+      const path = meshes.get(hit.object)
+      return path === undefined ? [] : [{ path, hit }]
+    })
   }
   const hitOf = (raycaster: Raycaster) => hitsOf(raycaster).find(({ hit }) => clip.every((plane) => plane.distanceToPoint(hit.point) >= 0)) ?? null
 
@@ -180,7 +194,8 @@ export const createStudio = (model: Object3D): Studio => {
     apply: (view) => {
       for (const [path, object] of index) object.visible = visibleIn(path, view)
       for (const [mesh, path] of meshes) {
-        const original = base.get(mesh)!
+        const original = base.get(mesh)
+        if (original === undefined) continue
         const look = view.looks.size === 0 ? null : lookAt(path, view.looks)
         const first = Array.isArray(original) ? original[0] : original
         let material: Material | Material[] = look !== null && (look.color !== null || look.finish !== null) && first !== undefined ? styledFor(look, first) : original

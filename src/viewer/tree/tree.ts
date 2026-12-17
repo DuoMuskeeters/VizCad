@@ -76,12 +76,12 @@ const meshBounds = (mesh: MeshData): (Bounds & { readonly finite: boolean }) | n
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
   let finite = true
   const add = (v: number) => {
-    for (let k = 0; k < 3; k++) {
+    for (const k of [0, 1, 2] as const) {
       const c = p[v * 3 + k] ?? Number.NaN
       if (!Number.isFinite(c)) finite = false
       else {
-        if (c < min[k]!) min[k] = c
-        if (c > max[k]!) max[k] = c
+        if (c < min[k]) min[k] = c
+        if (c > max[k]) max[k] = c
       }
     }
   }
@@ -121,11 +121,11 @@ export const modelStats = (model: Pick<ParsedModel, 'meshes' | 'tree'>, ms: numb
           const y = corner & 2 ? box.max[1] : box.min[1]
           const z = corner & 4 ? box.max[2] : box.min[2]
           const point = [0, 1, 2].map((r) => (world[r] ?? 0) * x + (world[4 + r] ?? 0) * y + (world[8 + r] ?? 0) * z + (world[12 + r] ?? 0))
-          for (let k = 0; k < 3; k++) {
+          for (const k of [0, 1, 2] as const) {
             const v = point[k] ?? Number.NaN
             if (!Number.isFinite(v)) finite = false
-            if (v < min[k]!) min[k] = v
-            if (v > max[k]!) max[k] = v
+            if (v < min[k]) min[k] = v
+            if (v > max[k]) max[k] = v
           }
         }
       }

@@ -44,7 +44,7 @@ export const makeShareCall =
         ok: false,
         status: response.status,
         error: typeof json['error'] === 'string' ? json['error'] : 'Unknown',
-        ...(typeof json['sharer'] === 'string' || json['sharer'] === null ? { sharer: json['sharer'] as string | null } : {}),
+        ...(typeof json['sharer'] === 'string' || json['sharer'] === null ? { sharer: json['sharer'] } : {}),
         ...(typeof json['captchaRequired'] === 'boolean' ? { captchaRequired: json['captchaRequired'] } : {}),
       }
     } catch {

@@ -287,14 +287,14 @@ export const createScene = (container: HTMLElement, label: string, options: Scen
   observer.observe(container)
   resize()
 
-  const focusBox = () => {
+  const focusBox = (target: Object3D) => {
     const box = focusPath === null ? null : studio?.boundsOf(focusPath)
-    return box ?? worldBox(model!)
+    return box ?? worldBox(target)
   }
 
   const place = (direction: ReturnType<typeof viewDirection>) => {
     if (model === null) return
-    const box = focusBox()
+    const box = focusBox(model)
     const distance = fitCamera(camera, box, direction)
     controls.target.copy(box.getCenter(new Vector3()))
     controls.maxDistance = distance * MAX_ZOOM_OUT

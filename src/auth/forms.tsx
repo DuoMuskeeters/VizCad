@@ -87,9 +87,11 @@ export const SignInForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    const emailError = validateEmail(email)
+    const passwordError = validateCurrentPassword(password)
     const next = {
-      ...(validateEmail(email) ? { email: validateEmail(email)! } : {}),
-      ...(validateCurrentPassword(password) ? { password: validateCurrentPassword(password)! } : {}),
+      ...(emailError ? { email: emailError } : {}),
+      ...(passwordError ? { password: passwordError } : {}),
     }
     setErrors(next)
     setFormError(null)
@@ -191,10 +193,13 @@ export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    const nameError = validateName(name)
+    const emailError = validateEmail(email)
+    const passwordError = validateNewPassword(password)
     const next = {
-      ...(validateName(name) ? { name: validateName(name)! } : {}),
-      ...(validateEmail(email) ? { email: validateEmail(email)! } : {}),
-      ...(validateNewPassword(password) ? { password: validateNewPassword(password)! } : {}),
+      ...(nameError ? { name: nameError } : {}),
+      ...(emailError ? { email: emailError } : {}),
+      ...(passwordError ? { password: passwordError } : {}),
     }
     setErrors(next)
     setFormError(null)

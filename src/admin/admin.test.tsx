@@ -167,7 +167,7 @@ describe('post editor', () => {
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await fetcher(input, init)
       if (!String(input).endsWith('/getPostAdmin')) return response
-      const body = (await response.json()) as { data: AdminPost }
+      const body = await response.json<{ data: AdminPost }>()
       const tr = body.data.locales.tr
       return Response.json({ ok: true, data: { ...body.data, locales: { ...body.data.locales, tr: { ...tr, draft: tr.draft && { ...tr.draft, title: 'Their title' }, revision: 5 } } } })
     })
@@ -197,7 +197,7 @@ describe('post editor', () => {
     await user.type(title, ' typed')
     await user.click(screen.getByRole('button', { name: 'Unpublish' }))
     await waitFor(() => expect(calls.filter((c) => c.operation === 'getPostAdmin')).toHaveLength(2))
-    expect((screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value.endsWith(' typed')).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value.endsWith(' typed')).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Save' }))
     // Unpublish moved the revision by one; the text it started from is unchanged, so the new revision is the right one.
     await waitFor(() => expect(calls.find((c) => c.operation === 'saveDraft')?.body).toMatchObject({ revision: 1_795_514_400 - 2 * 86_400 + 1 }))

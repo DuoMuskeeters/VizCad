@@ -23,7 +23,7 @@ export const fetchScene = async (fileId: string, fetcher: Fetch = (...args) => f
   try {
     const response = await fetcher(url(fileId), { credentials: 'same-origin' })
     if (!response.ok) return null
-    return ((await response.json()) as { data: SceneAnswer }).data
+    return (await response.json<{ data: SceneAnswer }>()).data
   } catch {
     return null
   }
@@ -41,8 +41,9 @@ export const saveScene = async (
       body: JSON.stringify({ version: input.version, revision: input.revision, body: input.body }),
       ...(input.keepalive ? { keepalive: true } : {}),
     })
-    if (response.ok) return { ok: true, revision: ((await response.json()) as { data: { revision: number } }).data.revision }
-    const error = ((await response.json().catch(() => ({}))) as { error?: string }).error
+    if (response.ok) return { ok: true, revision: (await response.json<{ data: { revision: number } }>()).data.revision }
+    const body: unknown = await response.json().catch(() => ({}))
+    const error = typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string' ? body.error : undefined
     return { ok: false, error: error === 'SceneConflict' ? 'conflict' : error === 'VersionChanged' ? 'version' : 'error' }
   } catch {
     return { ok: false, error: 'error' }

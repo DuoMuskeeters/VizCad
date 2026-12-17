@@ -17,7 +17,7 @@ const toneOrder: readonly AvatarTone[] = ['accent', 'ink', 'warn', 'success', 's
 /** Stable tone per name, so a person keeps their colour everywhere. */
 export const toneFor = (name: string): AvatarTone => {
   let hash = 0
-  for (const char of name) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
+  for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0
   return toneOrder[hash % toneOrder.length] ?? 'accent'
 }
 

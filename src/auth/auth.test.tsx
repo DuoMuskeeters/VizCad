@@ -186,12 +186,12 @@ describe('Google keeps the page to return to (C-M9)', () => {
     ['sign-up', (fetcher: typeof fetch, next?: string) => <SignUpForm onSuccess={() => {}} fetcher={fetcher} next={next} google />],
   ])('%s sends the invitation path as the callback, and /app without one', async (_, form) => {
     const fetcher = vi.fn(async () => json(200, {}))
-    const { unmount } = wrap(form(fetcher as unknown as typeof fetch, '/invite/inv-1'))
+    const { unmount } = wrap(form(fetcher, '/invite/inv-1'))
     await userEvent.click(screen.getByRole('button', { name: /Google/ }))
     await waitFor(() => expect(socialBody(fetcher)?.['callbackURL']).toBe('/invite/inv-1'))
     unmount()
     fetcher.mockClear()
-    wrap(form(fetcher as unknown as typeof fetch))
+    wrap(form(fetcher))
     await userEvent.click(screen.getByRole('button', { name: /Google/ }))
     await waitFor(() => expect(socialBody(fetcher)?.['callbackURL']).toBe('/app'))
   })
