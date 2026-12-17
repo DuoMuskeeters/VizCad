@@ -8,6 +8,7 @@ export const STATUS: Record<AppError['_tag'], number> = {
   CaptchaFailed: 403,
   ConfigError: 500,
   DbError: 500,
+  StoredDataInvalid: 500,
   StorageError: 500,
   EmailError: 502,
   CacheError: 502,

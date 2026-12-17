@@ -15,6 +15,15 @@ export class DbError extends Data.TaggedError('DbError')<{
   readonly cause: unknown
 }> {}
 
+/**
+ * A value read from D1 does not match its schema (a JSON column, an aggregate): the row is corrupt or the code and the
+ * data disagree. Names where, never what: the value may be user content.
+ */
+export class StoredDataInvalid extends Data.TaggedError('StoredDataInvalid')<{
+  readonly table: string
+  readonly column: string
+}> {}
+
 /** R2 operation (or presigning) failed. */
 export class StorageError extends Data.TaggedError('StorageError')<{
   readonly operation: 'head' | 'get' | 'put' | 'delete' | 'presign'
@@ -301,6 +310,7 @@ export type AppError =
   | PayloadTooLarge
   | ConfigError
   | DbError
+  | StoredDataInvalid
   | StorageError
   | EmailError
   | CaptchaFailed

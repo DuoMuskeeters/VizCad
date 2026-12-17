@@ -31,7 +31,7 @@ export const groupsWhere = (groups: ReadonlyArray<TextGroup>) => or(...groups.ma
 
 /** The live locales of every page: `en` always, plus `page_seo.live = 1` rows. */
 export const liveMap = (rows: ReadonlyArray<{ readonly pageKey: string; readonly locale: Locale; readonly live: boolean }>): Record<SeoPage, Array<Locale>> => {
-  const out = Object.fromEntries(SEO_PAGES.map((page) => [page, ['en']])) as Record<SeoPage, Array<Locale>>
+  const out: Record<SeoPage, Array<Locale>> = { landing: ['en'], pricing: ['en'], faq: ['en'], contact: ['en'] }
   for (const row of rows) {
     const page = SEO_PAGES.find((p) => p === row.pageKey)
     if (page !== undefined && row.live && row.locale !== 'en' && !out[page].includes(row.locale)) out[page].push(row.locale)

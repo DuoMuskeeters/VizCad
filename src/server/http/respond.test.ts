@@ -10,6 +10,7 @@ import {
   RateLimitExceeded,
   ResourceUnavailable,
   StorageError,
+  StoredDataInvalid,
   Unauthenticated,
   ValidationError,
   WorkspaceUnavailable,
@@ -52,6 +53,7 @@ describe('handle', () => {
     { error: new CsrfRejected({ reason: 'origin' }), status: 403 },
     { error: new RateLimitExceeded({ retryAfterSeconds: 30 }), status: 429 },
     { error: new RateLimitError({ cause: 'DO down' }), status: 503 },
+    { error: new StoredDataInvalid({ table: 'post_translations', column: 'locale' }), status: 500 },
   ])('maps $error._tag to $status and hides details', ({ error, status }) =>
     Effect.gen(function* () {
       const response = yield* handle(Effect.fail(error), Layer.empty, meta)
