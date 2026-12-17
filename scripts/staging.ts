@@ -59,6 +59,7 @@ const verify = (path: string) => {
 const buildStaging = () => {
   run(['vite', 'build'])
   run(['node', 'scripts/checkMarketingJs.ts'])
+  run(['node', 'scripts/checkBundles.ts'])
   const target = redirectTarget()
   const expected = resolve('dist/server/wrangler.json')
   if (target !== expected) stop(`build redirect points to ${String(target)}, expected ${expected}`)
