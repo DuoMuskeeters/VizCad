@@ -6,12 +6,15 @@ import { decidePermission, type WorkspaceRole } from '../permissions'
 import type { TrashItem } from '../../shared/fileViews'
 import { AppConfig } from '../services/AppConfig'
 import { Db } from '../services/Db'
-import { defaultPlan, Entitlements } from '../services/Entitlements'
+import { Entitlements } from '../services/Entitlements'
 import { fileGrantsOf, loadScope, openFile, personOf, scopedInput } from './fileContext'
 import { drainStorageDeletions } from './storageCleanup'
-import {
-  activity, authorize, type Caller, guard, isolated, newUlid, nowSeconds, runBatch, stillRole, toDate,
-} from './shared'
+import { fromUnixSeconds } from '../time'
+import { activity } from './activity'
+import { authorize } from './authorize'
+import { guard, isolated, runBatch } from './batch'
+import { type Caller, newUlid, nowSeconds } from './ids'
+import { stillRole } from './tenancy/membership'
 
 const DAY = 24 * 60 * 60
 
@@ -37,7 +40,7 @@ export const restoredName = (name: string, extension: string, taken: ReadonlySet
 export const trashFile = Effect.fn('trashFile')(function* (caller: Caller, input: { readonly workspaceId: string; readonly fileId: string }) {
   const { base, file, role, still } = yield* openFile(caller, input.workspaceId, input.fileId)
   yield* authorize({ ...base, action: { kind: 'trashFile' } })
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   const activityId = yield* newUlid
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])} AND ${still(false)}`),
@@ -95,14 +98,10 @@ const DRAIN_CHUNK = 40
  * included), then the RESTRICT tables (`file_access`, `share_links`, `resource_invitations`), then the file itself (versions,
  * stars, comments and the other legacy tables cascade), and the `file.purged` activity. Keys another file or version still
  * uses, and anything under `blog/`, are never queued. D1 first, R2 second: the objects are deleted right after, best
- * effort; the hourly worker retries.
+ * effort; the hourly worker retries. `due`: the system purge (cron) passes the retention it selected the file by; the
+ * guard rechecks it, so a restore and re-trash after the selection wins.
  */
-export const purgeOne = (
-  caller: Caller | null, workspaceId: string, fileId: string, role: WorkspaceRole | null, now: number,
-  /** The system purge (cron) passes the retention it selected the file by; the guard rechecks it, so a restore and re-trash after the selection wins. */
-  due?: { readonly floor: number; readonly cutoff: number },
-) =>
-  Effect.gen(function* () {
+export const purgeOne = Effect.fnUntraced(function* (caller: Caller | null, workspaceId: string, fileId: string, role: WorkspaceRole | null, now: number, due?: { readonly floor: number; readonly cutoff: number }) {
     const keys = yield* keysOf(fileId)
     const activityId = yield* newUlid
     yield* runBatch((d) => [
@@ -255,7 +254,8 @@ export const purgeExpiredTrash = Effect.fn('purgeExpiredTrash')(function* () {
   const { trashRetentionFloor: floor } = yield* AppConfig
   const f = schema.files
   const start = retentionStart(floor)
-  const minCutoff = now - defaultPlan.trashRetentionDays * DAY
+  const minRetentionDays = yield* entitlements.shortestTrashRetentionDays
+  const minCutoff = now - minRetentionDays * DAY
   const retention = new Map<string, number>()
   let purged = 0
   let failed = 0

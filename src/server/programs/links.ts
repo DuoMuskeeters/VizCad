@@ -7,11 +7,16 @@ import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { decryptToken, encryptToken, hashPassword, newToken, tokenDigest, tokenKeyOf, tokenKeys } from '../shareCrypto'
 import { openFile } from './fileContext'
-import { activity, authorize, type Caller, guard, maxUnixSeconds, newId, newUlid, runBatch, stillRole, toDate, toSeconds } from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import { activity } from './activity'
+import { authorize } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, maxUnixSeconds, newId, newUlid } from './ids'
+import { stillRole } from './tenancy/membership'
 
 /** Link password length (docs/09 §4.2). */
-export const PASSWORD_MIN = 8
-export const PASSWORD_MAX = 128
+const PASSWORD_MIN = 8
+const PASSWORD_MAX = 128
 
 export type LinkLevel = (typeof schema.shareLinks.$inferSelect)['level']
 
@@ -32,20 +37,20 @@ export interface ShareLinkSummary {
   readonly expired: boolean
 }
 
-export interface ShareSettings {
+interface ShareSettings {
   readonly links: ReadonlyArray<ShareLinkSummary>
 }
 
 const summaryOf = (row: LinkRow, now: number): ShareLinkSummary => {
-  const expiresAt = row.expiresAt === null ? null : toSeconds(row.expiresAt)
-  const legacyEnd = row.legacyMaxExpiresAt === null ? null : toSeconds(row.legacyMaxExpiresAt)
+  const expiresAt = row.expiresAt === null ? null : toUnixSeconds(row.expiresAt)
+  const legacyEnd = row.legacyMaxExpiresAt === null ? null : toUnixSeconds(row.legacyMaxExpiresAt)
   return {
     id: row.id,
     level: row.level,
     expiresAt,
     hasPassword: row.passwordHash !== null,
-    createdAt: toSeconds(row.createdAt),
-    updatedAt: toSeconds(row.updatedAt),
+    createdAt: toUnixSeconds(row.createdAt),
+    updatedAt: toUnixSeconds(row.updatedAt),
     legacy: row.legacyMaxExpiresAt !== null,
     expired: (expiresAt !== null && now >= expiresAt) || (legacyEnd !== null && now >= legacyEnd),
   }
@@ -134,7 +139,7 @@ export const createShareLink = Effect.fn('createShareLink')(function* (
   const ciphertext = yield* encryptToken(key, token, id, input.workspaceId)
   const passwordHash = input.password === undefined ? null : yield* hashPassword(input.password)
   const activityId = yield* newUlid
-  const at = toDate(now)
+  const at = fromUnixSeconds(now)
   const liveCount = liveCountOf(input.workspaceId, now)
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])} AND ${still(false)}
@@ -148,7 +153,7 @@ export const createShareLink = Effect.fn('createShareLink')(function* (
     d.insert(schema.shareLinks).values({
       id, workspaceId: input.workspaceId, fileId: file.id, createdByUserId: caller.userId, tokenDigest: digest, tokenCiphertext: ciphertext,
       tokenKeyVersion: ring.active, publicSharerLabel: workspace.kind === 'company' ? workspace.name : null, level: input.level,
-      passwordHash, expiresAt: expiresAt === null ? null : toDate(expiresAt), legacyMaxExpiresAt: null, revokedAt: null, revision: 1,
+      passwordHash, expiresAt: expiresAt === null ? null : fromUnixSeconds(expiresAt), legacyMaxExpiresAt: null, revokedAt: null, revision: 1,
       createdAt: at, updatedAt: at,
     }),
     activity(d, { workspaceId: input.workspaceId, caller, targetKind: 'file', targetId: file.id, action: 'link.created', at: now }, activityId),
@@ -195,7 +200,7 @@ export const updateShareLink = Effect.fn('updateShareLink')(function* (
     if ((counted?.n ?? 0) >= cap) return yield* new ShareLinkLimitReached()
   }
 
-  const at = toDate(now)
+  const at = fromUnixSeconds(now)
   const activityId = yield* newUlid
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])} AND ${still(false)} AND EXISTS (
@@ -203,7 +208,7 @@ export const updateShareLink = Effect.fn('updateShareLink')(function* (
       AND ${cap === null ? sql`1` : sql`${liveCountOf(input.workspaceId, now)} < ${cap}`}`),
     d.update(schema.shareLinks).set({
       ...(input.level === undefined ? {} : { level: input.level }),
-      ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt === null ? null : toDate(input.expiresAt) }),
+      ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt === null ? null : fromUnixSeconds(input.expiresAt) }),
       ...(input.password === undefined ? {} : { passwordHash: input.password === null ? null : passwordHash ?? null }),
       revision: link.revision + 1, updatedAt: at,
     }).where(and(eq(schema.shareLinks.id, link.id), eq(schema.shareLinks.revision, link.revision), isNull(schema.shareLinks.revokedAt))),
@@ -220,7 +225,7 @@ export const revokeShareLink = Effect.fn('revokeShareLink')(function* (
   const { base, file, role } = yield* openForSharing(caller, input.workspaceId, input.fileId)
   const targets = (yield* activeLinks(file.id)).filter((row) => input.linkId === undefined || row.id === input.linkId)
   if (targets.length === 0) return yield* new ResourceUnavailable()
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   const activityIds = yield* Effect.forEach(targets, () => newUlid)
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])}`),

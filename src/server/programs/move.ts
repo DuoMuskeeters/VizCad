@@ -4,9 +4,13 @@ import * as schema from '../db/schema'
 import { WriteConflict } from '../errors'
 import { Db } from '../services/Db'
 import { openFile } from './fileContext'
-import {
-  activity, authorize, type Caller, guard, loadProject, newUlid, opt, projectGrantOf, projectStill, runBatch, stillRole, toDate,
-} from './shared'
+import { fromUnixSeconds } from '../time'
+import { activity } from './activity'
+import { authorize, opt } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid } from './ids'
+import { loadProject, projectGrantOf, projectStill } from './loaders'
+import { fileGrantRoleCountSql, stillRole } from './tenancy/membership'
 
 /** What a move into a restricted project takes away (docs/08 §4 step 5, docs/09 §5.4). All zero for any other target. */
 export interface MoveEffects {
@@ -22,10 +26,8 @@ const countEffects = (fileId: string) =>
   sql`SELECT
     (SELECT count(*) FROM share_links WHERE fileId = ${fileId} AND revokedAt IS NULL) AS links,
     (SELECT count(*) FROM resource_invitations WHERE fileId = ${fileId} AND status = 'pending') AS invitations,
-    (SELECT count(*) FROM file_access fa JOIN member m ON m.organizationId = fa.workspaceId AND m.userId = fa.userId
-      WHERE fa.fileId = ${fileId} AND fa.source = 'grant' AND m.role = 'guest') AS guestGrants,
-    (SELECT count(*) FROM file_access fa JOIN member m ON m.organizationId = fa.workspaceId AND m.userId = fa.userId
-      WHERE fa.fileId = ${fileId} AND fa.source = 'grant' AND m.role <> 'guest') AS memberGrants`
+    ${fileGrantRoleCountSql(fileId, 'guest')} AS guestGrants,
+    ${fileGrantRoleCountSql(fileId, 'internal')} AS memberGrants`
 
 /**
  * Decides the move (permissions.ts `moveFile`: write on the source, the destination's own upload rule, restricted
@@ -82,7 +84,7 @@ export const moveFile = Effect.fn('moveFile')(function* (
     || expected.guestGrants !== effects.guestGrants || expected.memberGrants !== effects.memberGrants)) {
     return yield* new WriteConflict()
   }
-  const at = toDate(plan.base.now)
+  const at = fromUnixSeconds(plan.base.now)
   const activityId = yield* newUlid
   yield* runBatch((d) => [
     guard(d, sql.join([

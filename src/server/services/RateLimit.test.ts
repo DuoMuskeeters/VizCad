@@ -6,7 +6,7 @@ import { RateLimit, memory, unavailable } from './RateLimit'
 import * as RateLimitLive from './RateLimit.live'
 import { advance, isValidRule } from './rateLimitWindow'
 
-const config = AppConfig.test({
+const config = AppConfig.memory({
   rateLimits: {
     ...AppConfig.defaultRateLimits,
     signIn: { target: { limit: 2, windowSeconds: 60 }, ip: { limit: 3, windowSeconds: 60 } },

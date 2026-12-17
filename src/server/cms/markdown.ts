@@ -17,7 +17,6 @@
  *   `cms_assets` (CLS) and a `srcset` when the asset has variants.
  * - Code blocks: `<pre><code class="language-x">`, no highlighting.
  */
-import type { Element as HastElement, Root as HastRoot } from 'hast'
 import { toHtml } from 'hast-util-to-html'
 import type { Definition, Heading, Image, Link, Nodes, Parent, PhrasingContent, Root, RootContent, Text } from 'mdast'
 import { fromMarkdown } from 'mdast-util-from-markdown'
@@ -28,7 +27,7 @@ import type { Locale } from '#/i18n/locales'
 import { decodeComponent } from '../uri.ts'
 import { slugify } from './slug.ts'
 
-export interface TocEntry {
+interface TocEntry {
   readonly depth: number
   readonly id: string
   readonly text: string
@@ -50,7 +49,7 @@ export interface RenderOptions {
   readonly imageOrigins?: ReadonlyArray<string>
 }
 
-export interface RenderWarnings {
+interface RenderWarnings {
   /** Tag names of raw HTML that was escaped to text, sorted and unique. */
   readonly rawHtmlTags: ReadonlyArray<string>
   /** Link URLs that were not allowed and lost their link. */
@@ -72,9 +71,9 @@ export interface Rendered {
 }
 
 /** Words per minute per locale (§4.3). */
-export const WORDS_PER_MINUTE: Readonly<Record<Locale, number>> = { en: 230, tr: 190, de: 200, es: 220, fr: 210 }
+const WORDS_PER_MINUTE: Readonly<Record<Locale, number>> = { en: 230, tr: 190, de: 200, es: 220, fr: 210 }
 
-export const BLOG_IMAGE_PREFIX = '/api/blog/image/'
+const BLOG_IMAGE_PREFIX = '/api/blog/image/'
 const DEFAULT_IMAGE_ORIGINS = ['https://viz-cad.com']
 
 /** `/api/blog/image/{encodeURIComponent(r2Key)}`: the legacy URL shape, kept for new uploads too (§7.3). */
@@ -111,7 +110,7 @@ const BLOCK_PARENTS: ReadonlySet<string> = new Set(['root', 'blockquote', 'list'
 const textOf = (node: Nodes): string => {
   if ('value' in node && typeof node.value === 'string' && node.type !== 'html') return node.value
   if (node.type === 'image') return node.alt ?? ''
-  if ('children' in node) return (node.children as ReadonlyArray<Nodes>).map(textOf).join(BLOCK_PARENTS.has(node.type) ? ' ' : '')
+  if ('children' in node) return node.children.map(textOf).join(BLOCK_PARENTS.has(node.type) ? ' ' : '')
   return ''
 }
 
@@ -207,7 +206,7 @@ const transform = (ctx: Context, node: RootContent): Array<RootContent> => {
       return [heading]
     }
     default:
-      if ('children' in node) return [{ ...node, children: transformChildren(ctx, (node as Parent).children as Array<RootContent>, BLOCK_CONTAINERS.has(node.type)) } as RootContent]
+      if ('children' in node) return [{ ...node, children: transformChildren(ctx, (node as Parent).children, BLOCK_CONTAINERS.has(node.type)) } as RootContent]
       return [node]
   }
 }
@@ -226,7 +225,7 @@ const collectDefinitions = (node: Nodes, into: Map<string, Definition>) => {
     const id = node.identifier.toLowerCase()
     if (!into.has(id)) into.set(id, node)
   }
-  if ('children' in node) for (const child of node.children as ReadonlyArray<Nodes>) collectDefinitions(child, into)
+  if ('children' in node) for (const child of node.children) collectDefinitions(child, into)
 }
 
 const countWords = (value: string) => value.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
@@ -249,7 +248,7 @@ const treeDepth = (root: Nodes) => {
     const [node, depth] = item
     if (depth > max) max = depth
     if (max > RENDER_LIMITS.depth) return max
-    if ('children' in node) for (const child of node.children as ReadonlyArray<Nodes>) stack.push([child, depth + 1])
+    if ('children' in node) for (const child of node.children) stack.push([child, depth + 1])
   }
   return max
 }
@@ -275,6 +274,8 @@ const footnoteLabelEnd = (line: string, start: number) => {
  * and stays small. Lines are split the way micromark splits them (`\r\n`, `\r` or `\n`) and a leading BOM is
  * skipped as micromark skips it: otherwise `\r` line endings, a BOM or a footnote prefix hide the run from the count.
  */
+const isDigit = (c: string | undefined): boolean => c !== undefined && c >= '0' && c <= '9'
+
 const markerDepth = (markdown: string) => {
   let max = 0
   for (const line of (markdown.charCodeAt(0) === 0xfeff ? markdown.slice(1) : markdown).split(/\r\n?|\n/)) {
@@ -291,7 +292,7 @@ const markerDepth = (markdown: string) => {
       } else if ((c === '-' || c === '*' || c === '+') && (i + 1 >= line.length || line[i + 1] === ' ' || line[i + 1] === '\t')) i++
       else {
         let j = i
-        while (j < line.length && j - i < 9 && line[j]! >= '0' && line[j]! <= '9') j++
+        while (j < line.length && j - i < 9 && isDigit(line[j])) j++
         if (j === i || (line[j] !== '.' && line[j] !== ')') || (j + 1 < line.length && line[j + 1] !== ' ' && line[j + 1] !== '\t')) break
         i = j + 1
       }
@@ -321,7 +322,7 @@ export const renderMarkdown = (markdown: string, options: RenderOptions): Render
     externalImages: [],
   }
   const safe: Root = { type: 'root', children: transformChildren(ctx, tree.children, true) }
-  const hast = toHast(safe, { allowDangerousHtml: false, footnoteLabel: FOOTNOTE_LABEL[options.locale] }) as HastRoot | HastElement
+  const hast = toHast(safe, { allowDangerousHtml: false, footnoteLabel: FOOTNOTE_LABEL[options.locale] })
   const html = toHtml(hast, { allowDangerousHtml: false })
   // Characters × 3 bounds the UTF-8 size; only a long result pays for the exact count.
   if (html.length * 3 > RENDER_LIMITS.htmlBytes && new TextEncoder().encode(html).length > RENDER_LIMITS.htmlBytes) return exceeded('output')

@@ -12,7 +12,7 @@ import { type SeoFile, seoFileResponse } from './seoFiles'
 const meta = { requestId: null }
 const site = { siteUrl: new URL('https://viz-cad.com') }
 /** The test's own Db and config, so rows seeded in the test are what the handler reads. */
-const layer = (config: Partial<AppConfig.AppConfig['Service']> = {}) => Layer.mergeAll(DbMemory.memory, AppConfig.test({ ...site, ...config }))
+const layer = (config: Partial<AppConfig.AppConfig['Service']> = {}) => Layer.mergeAll(DbMemory.memory, AppConfig.memory({ ...site, ...config }))
 const fetchFile = (file: SeoFile) =>
   Effect.gen(function* () {
     const context = yield* Effect.context<Db | AppConfig.AppConfig>()

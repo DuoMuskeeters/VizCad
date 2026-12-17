@@ -13,7 +13,11 @@ import { objectKey } from './uploads'
 import { recordDenied, recordDelivery } from './audit'
 import { can, currentVersionOf, openFile } from './fileContext'
 import { drainStorageDeletions, reserveKey } from './storageCleanup'
-import { authorize, type Caller, guard, newUlid, opt, runBatch, stillRole, toDate, traceOf, type Trace } from './shared'
+import { fromUnixSeconds } from '../time'
+import { authorize, opt } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid, traceOf, type Trace } from './ids'
+import { stillRole } from './tenancy/membership'
 
 /** What the HTTP layer sends: a status, headers, and the bytes (a stream for content, bytes for a thumbnail). */
 export interface Delivery {
@@ -161,7 +165,7 @@ export const deliverContent = Effect.fn('deliverContent')(function* (
 })
 
 /** The derivative's MIME type (docs/11 §2.4); the source keeps `application/octet-stream`. */
-export const GLB_CONTENT_TYPE = 'model/gltf-binary'
+const GLB_CONTENT_TYPE = 'model/gltf-binary'
 
 /** `Bracket.step` -> `Bracket.glb`: the derivative is saved under its own extension if someone keeps the response. */
 const glbName = (name: string) => {
@@ -266,7 +270,7 @@ export const putThumbnail = Effect.fn('putThumbnail')(function* (
   const storage = yield* Storage
   yield* reserveKey(key, base.now)
   yield* storage.put(key, input.bytes, { contentType: imageContentType(kind) })
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(workspaceId, caller.userId, [role])} AND ${still(false)} AND EXISTS (
       SELECT 1 FROM files WHERE id = ${file.id} AND r2Key = ${file.r2Key})`),

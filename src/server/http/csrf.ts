@@ -7,8 +7,7 @@ import { CsrfRejected } from '../errors'
  * body must be JSON (a cross-site form cannot send that without a preflight). GET never mutates product
  * state, so opening an invitation link never accepts it. `trustedOrigins` comes from AppConfig.
  */
-export const checkMutationRequest = (request: Request, trustedOrigins: ReadonlySet<string>, contentTypes: ReadonlyArray<string> = ['application/json']) =>
-  Effect.gen(function* () {
+export const checkMutationRequest = Effect.fnUntraced(function* (request: Request, trustedOrigins: ReadonlySet<string>, contentTypes: ReadonlyArray<string> = ['application/json']) {
     if (request.method !== 'POST') return yield* new CsrfRejected({ reason: 'method' })
     const origin = request.headers.get('origin')
     if (origin === null || !trustedOrigins.has(origin)) return yield* new CsrfRejected({ reason: 'origin' })
@@ -25,8 +24,7 @@ export const checkMutationRequest = (request: Request, trustedOrigins: ReadonlyS
  * the URL themself; a web page cannot cause that).
  * Without the header (not a browser) a trusted `Origin` is required instead.
  */
-export const checkReadRequest = (request: Request, trustedOrigins: ReadonlySet<string>) =>
-  Effect.gen(function* () {
+export const checkReadRequest = Effect.fnUntraced(function* (request: Request, trustedOrigins: ReadonlySet<string>) {
     if (request.method !== 'GET') return yield* new CsrfRejected({ reason: 'method' })
     const site = request.headers.get('sec-fetch-site')
     if (site !== null) {

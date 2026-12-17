@@ -162,7 +162,7 @@ const deny = (reason: DenialReason): PermissionDecision => ({ allowed: false, re
 const roleAllows = (condition: boolean) => condition ? allow : deny('ROLE_LIMIT')
 
 /**
- * 1 (`view`) to 4 (`edit`), in `ACCESS_LEVELS` order (the SQL grant merge, programs/shared.ts `mergeGuestGrant`, uses
+ * 1 (`view`) to 4 (`edit`), in `ACCESS_LEVELS` order (the SQL grant merge, programs/tenancy/membership.ts `mergeGuestGrant`, uses
  * the same order). A value outside the union (a row that slipped past D1's CHECK) ranks 0 and grants nothing.
  */
 function rank(level: AccessLevel): number {
@@ -460,7 +460,7 @@ export interface ContentActor {
   readonly emailVerified: boolean
 }
 
-export type ContentDenialReason = 'NOT_PLATFORM_ADMIN' | 'ACCOUNT_SUSPENDED' | 'EMAIL_UNVERIFIED'
+type ContentDenialReason = 'NOT_PLATFORM_ADMIN' | 'ACCOUNT_SUSPENDED' | 'EMAIL_UNVERIFIED'
 
 export type ContentDecision = { readonly allowed: true } | { readonly allowed: false; readonly reason: ContentDenialReason }
 

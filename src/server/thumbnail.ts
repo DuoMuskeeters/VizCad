@@ -6,7 +6,7 @@ import { imageContentType, type ImageKind, MAX_THUMBNAIL_BYTES, sniffImage } fro
  * (RIFF length, a VP8, VP8L or VP8X chunk first), at most 1024×1024 and 1 MiB. Pure functions; tested without storage.
  */
 
-export const MAX_THUMBNAIL_SIDE = 1024
+const MAX_THUMBNAIL_SIDE = 1024
 
 const crcTable = (() => {
   const table = new Uint32Array(256)

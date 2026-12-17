@@ -16,7 +16,7 @@ import { getPublicPage, llmsSummary, sitemapPages } from './pagesPublic'
 import { saveSettings } from './settings'
 import { publishTexts, saveTextDrafts } from './siteTexts'
 
-const layer = (cache: MemoryOptions) => Layer.mergeAll(DbMemory.memory, memoryWith(cache), Storage.memory).pipe(Layer.provideMerge(AppConfig.test()))
+const layer = (cache: MemoryOptions) => Layer.mergeAll(DbMemory.memory, memoryWith(cache), Storage.memory).pipe(Layer.provideMerge(AppConfig.memory()))
 const run = <A, E, R extends Db | CachePurges | Cache | Storage.Storage | Storage.MemoryStorageControl | AppConfig.AppConfig>(body: Effect.Effect<A, E, R>, cache: MemoryOptions = {}) =>
   TestClock.setTime(T0 * 1000).pipe(Effect.andThen(seedUser('ada')), Effect.andThen(body), Effect.provide(layer(cache)))
 

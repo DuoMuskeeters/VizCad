@@ -178,8 +178,10 @@ const changePaths = (change: ContentChange): { readonly paths: Array<string>; re
   }
 }
 
+const isChangeList = (changes: ContentChange | ReadonlyArray<ContentChange>): changes is ReadonlyArray<ContentChange> => Array.isArray(changes)
+
 export const affectedUrls = (siteUrl: URL, changes: ContentChange | ReadonlyArray<ContentChange>): PurgeTargets => {
-  const list: ReadonlyArray<ContentChange> = Array.isArray(changes) ? changes : [changes as ContentChange]
+  const list: ReadonlyArray<ContentChange> = isChangeList(changes) ? changes : [changes]
   const urls = new Set<string>()
   let host = false
   for (const change of list) {

@@ -17,7 +17,7 @@ import type { AppEnv } from '../services/AppConfig'
 export const AI_CRAWLERS = ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended'] as const
 
 /** App, admin, API and token routes, plus legacy app paths that now redirect into the app. */
-export const DISALLOWED_PATHS = [
+const DISALLOWED_PATHS = [
   '/app',
   '/admin',
   '/api/',
@@ -31,7 +31,7 @@ export const DISALLOWED_PATHS = [
   '/shared/',
 ] as const
 
-export const ALLOWED_PATHS = ['/', '/api/blog/image/'] as const
+const ALLOWED_PATHS = ['/', '/api/blog/image/'] as const
 
 const group = (agent: string) => [
   `User-agent: ${agent}`,

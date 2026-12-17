@@ -7,15 +7,15 @@ import { AuthError, ConfigError, Unauthenticated, WorkspaceUnavailable } from '.
 import { AppConfig } from './AppConfig'
 import { Auth, type SessionSummary } from './Auth'
 import { platformRoleOf } from '../permissions'
-import { isBanned } from './accountStatus'
-import type { AuthMailer } from './authOptions'
+import { isBanned } from './auth/accountStatus'
+import type { AuthMailer } from './auth/authOptions'
 import { Email } from './Email'
-import { googleUserInfo } from './googleProfile'
+import { googleUserInfo } from './auth/googleProfile'
 import { isLocale, type Locale } from '#/i18n/locales'
 import { SIGNUP_LOCALE_HEADER } from '#/shared/legalTypes'
 import { recordSignupAcceptances } from '../programs/legalAcceptances'
 import * as DbLive from './Db.live'
-import { dontRememberCookieName, readCookie, withoutRepeatedCookies, SESSION_EXPIRES_IN, SESSION_UPDATE_AGE, sessionCookieName, signCookieValue, verifySignedCookie } from './sessionCookie'
+import { dontRememberCookieName, readCookie, withoutRepeatedCookies, SESSION_EXPIRES_IN, SESSION_UPDATE_AGE, sessionCookieName, signCookieValue, verifySignedCookie } from './auth/sessionCookie'
 
 const fail = (operation: string) => (cause: unknown) => new AuthError({ operation, cause })
 
@@ -57,7 +57,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
       const send = (operation: string, message: RenderedEmail, to: string) => {
         defer(() =>
           email.send({ to, ...message }).pipe(
-            Effect.catch(() => Effect.logError('identity email failed').pipe(Effect.annotateLogs({ error: 'EmailError', operation }))),
+            Effect.catchTag('EmailError', () => Effect.logError('identity email failed').pipe(Effect.annotateLogs({ error: 'EmailError', operation }))),
             Effect.asVoid,
             Effect.runPromise,
           ),
@@ -102,7 +102,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
       const sdk = yield* Effect.cachedWithTTL(
         Effect.tryPromise({
           try: () =>
-            import('./authOptions').then(({ createAuth }) =>
+            import('./auth/authOptions').then(({ createAuth }) =>
               createAuth({
                 db,
                 settings,
@@ -137,8 +137,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
        * and read as none -> a session older than `updateAge` is extended (unless the sign-in asked not to be remembered).
        * Authority always comes from D1 (no cookie cache).
        */
-      const find = (headers: Headers): Effect.Effect<Option.Option<Found>, AuthError> =>
-        Effect.gen(function* () {
+      const find = Effect.fnUntraced(function* (headers: Headers): Effect.fn.Return<Option.Option<Found>, AuthError> {
           const cookies = headers.get('cookie')
           const token = yield* Effect.tryPromise({
             try: () => verifySignedCookie(readCookie(cookies, sessionCookieName(secure)), secret),
@@ -167,6 +166,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
             catch: fail('readSession'),
           })
           if (row === undefined) return Option.none<Found>()
+          // eslint-disable-next-line vizcad/server-date-now -- better-auth stores wall-clock session expiry; readSession must compare on the same clock.
           const now = Date.now()
           if (row.expiresAt.getTime() < now) {
             yield* Effect.tryPromise({ try: () => db.delete(schema.session).where(eq(schema.session.id, row.sessionId)), catch: fail('readSession') })
@@ -210,6 +210,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
       const refreshedCookie = (token: string, expiresAt: Date) =>
         Effect.tryPromise({ try: () => signCookieValue(token, secret), catch: fail('readSession') }).pipe(
           Effect.map((value) => {
+            // eslint-disable-next-line vizcad/server-date-now -- better-auth stores wall-clock session expiry; Max-Age must count down on the same clock.
             const maxAge = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000))
             return `${sessionCookieName(secure)}=${value}; Max-Age=${maxAge}; Path=/; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Lax`
           }),
@@ -269,8 +270,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
             ),
           ),
 
-        setActiveWorkspace: (headers, workspaceId) =>
-          Effect.gen(function* () {
+        setActiveWorkspace: Effect.fnUntraced(function* (headers, workspaceId) {
             const found = yield* find(headers)
             if (Option.isNone(found)) return yield* new Unauthenticated()
             if (workspaceId !== null) {

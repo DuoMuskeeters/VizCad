@@ -257,7 +257,7 @@ const checkHealthSmoke = async (siteUrl: string, fetchFn: FetchLike): Promise<St
   } catch {
     return { ok: false, detail: `${SMOKE_HEALTH_PATH} did not return valid JSON` }
   }
-  if (typeof body !== 'object' || body === null || (body as { ok?: unknown }).ok !== true) {
+  if (typeof body !== 'object' || body === null || !('ok' in body) || body.ok !== true) {
     return { ok: false, detail: `${SMOKE_HEALTH_PATH} returned ${JSON.stringify(body)}, expected {"ok":true}` }
   }
   return { ok: true, detail: `${SMOKE_HEALTH_PATH} 200 {"ok":true}` }
@@ -343,15 +343,18 @@ export const runDeployGates = async (options: DeployGateOptions, deps: DeployGat
       },
     },
     ...(options.mode === 'alchemy' && deps.checkAlchemyTarget
-      ? [
-          {
-            name: 'target' as const,
-            run: () => {
-              const res = deps.checkAlchemyTarget!()
-              return { ok: res.ok, detail: res.detail ?? (res.ok ? `account + D1 ${STAGING.d1Name} verified` : 'alchemy target verification failed') }
+      ? (() => {
+          const checkTarget = deps.checkAlchemyTarget
+          return [
+            {
+              name: 'target' as const,
+              run: () => {
+                const res = checkTarget()
+                return { ok: res.ok, detail: res.detail ?? (res.ok ? `account + D1 ${STAGING.d1Name} verified` : 'alchemy target verification failed') }
+              },
             },
-          },
-        ]
+          ]
+        })()
       : []),
     {
       name: 'deploy',

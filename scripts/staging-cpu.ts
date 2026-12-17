@@ -365,7 +365,7 @@ const postGraphql = async (
     return { ok: false, error: `Cloudflare GraphQL API returned HTTP ${response.status}` }
   }
   try {
-    const payload = (await response.json()) as GraphqlResponse
+    const payload = await response.json<GraphqlResponse>()
     return { ok: true, payload }
   } catch {
     return { ok: false, error: 'Cloudflare GraphQL API returned invalid JSON' }

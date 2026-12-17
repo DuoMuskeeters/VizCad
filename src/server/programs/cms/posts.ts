@@ -42,7 +42,8 @@ import { AppConfig } from '../../services/AppConfig'
 import { Db } from '../../services/Db'
 import { fromUnixSeconds, toUnixSeconds } from '../../time'
 import { drainCachePurges, enqueuePurges, PUBLISH_MAX_CALLS } from '../cachePurges'
-import { guard, newId, nowSeconds, runBatch } from '../shared'
+import { guard, runBatch } from '../batch'
+import { newId, nowSeconds } from '../ids'
 import { assetStillExists, conflictOrAssetGone } from './assets'
 import { blogImagePath, httpsLinks, named, neutraliseRenderMarkers, POSTS_PER_PAGE, safeImageUrl, visible } from './blog'
 import { requireConfigured } from './cache'
@@ -83,7 +84,7 @@ const blankToNull = (value: string | null) => (value === null || value.trim() ==
 const cleanList = (values: ReadonlyArray<string>) => [...new Set(values.map((v) => v.trim()).filter((v) => v !== ''))]
 
 /** Normalises draft fields and enforces the limits (`TextTooLong` names the field and its limit). */
-export const checkDraft = Effect.fnUntraced(function* (input: DraftInput) {
+const checkDraft = Effect.fnUntraced(function* (input: DraftInput) {
   const fields: DraftInput = {
     slug: input.slug.trim(),
     title: input.title.trim(),
@@ -242,7 +243,7 @@ export const getPostAdmin = Effect.fn('getPostAdmin')(function* (postId: string)
   } satisfies AdminPost
 })
 
-export const ADMIN_PAGE_SIZE = 50
+const ADMIN_PAGE_SIZE = 50
 
 /** `cursor` is `{updatedAt seconds}:{id}` of the last row of the previous page (newest first). */
 const parseCursor = (cursor: string | undefined) => {
@@ -332,8 +333,15 @@ const purgeContext = Effect.fnUntraced(function* (postId: string) {
     entry.slugs[row.locale] = row.slug
     byPost.set(row.postId, entry)
   }
-  const visibleCount = new Map<Locale, number>(blogLocales.map((locale, i) => [locale, (counts[i] as ReadonlyArray<{ n: number }> | undefined)?.[0]?.n ?? 0]))
-  return { candidates: [...byPost.values()] as ReadonlyArray<RelatedCandidate>, visibleCount }
+  const visibleCount = new Map<Locale, number>(
+    blogLocales.map((locale, i) => {
+      const bucket = counts[i]
+      const first = Array.isArray(bucket) ? bucket[0] : undefined
+      return [locale, typeof first === 'object' && first !== null && 'n' in first && typeof first.n === 'number' ? first.n : 0]
+    }),
+  )
+  const candidates: ReadonlyArray<RelatedCandidate> = [...byPost.values()]
+  return { candidates, visibleCount }
 })
 
 const pagesOf = (n: number) => Math.max(1, Math.ceil(n / POSTS_PER_PAGE))

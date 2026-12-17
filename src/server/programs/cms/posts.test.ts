@@ -33,7 +33,7 @@ import {
 const SITE = 'https://vizcad.test'
 const actor = { userId: 'ada' }
 
-const layer = (cache: MemoryOptions) => Layer.mergeAll(DbMemory.memory, memoryWith(cache)).pipe(Layer.provideMerge(AppConfig.test()))
+const layer = (cache: MemoryOptions) => Layer.mergeAll(DbMemory.memory, memoryWith(cache)).pipe(Layer.provideMerge(AppConfig.memory()))
 
 const run = <A, E, R extends Db | CachePurges | AppConfig.AppConfig | import('../../services/Cache').Cache>(body: Effect.Effect<A, E, R>, cache: MemoryOptions = {}) =>
   TestClock.setTime(T0 * 1000).pipe(Effect.andThen(seedAuthor('ada')), Effect.andThen(body), Effect.provide(layer(cache)))

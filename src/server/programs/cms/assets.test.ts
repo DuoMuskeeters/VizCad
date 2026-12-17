@@ -16,7 +16,7 @@ import { rows, T0 } from '../../testing/fixtures'
 import { assetUsage, deleteAsset, listAssets, updateAssetAlt, uploadAsset, uploadVariant } from './assets'
 
 const actor = { userId: 'ada' }
-const layer = Layer.mergeAll(DbMemory.memory, memoryWith({}), Storage.memory).pipe(Layer.provideMerge(AppConfig.test()))
+const layer = Layer.mergeAll(DbMemory.memory, memoryWith({}), Storage.memory).pipe(Layer.provideMerge(AppConfig.memory()))
 
 const run = <A, E, R extends Db | Storage.Storage | Storage.MemoryStorageControl | AppConfig.AppConfig>(body: Effect.Effect<A, E, R>) =>
   TestClock.setTime(T0 * 1000).pipe(Effect.andThen(seedAuthor('ada')), Effect.andThen(body), Effect.provide(layer))

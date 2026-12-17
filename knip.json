@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/server.ts",
+    "src/routes/**/*.{ts,tsx}",
+    "src/viewer/worker/*.worker.ts",
+    "alchemy.run.ts",
+    "scripts/*.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,css}",
+    "scripts/**/*.ts",
+    "*.ts"
+  ]
+}

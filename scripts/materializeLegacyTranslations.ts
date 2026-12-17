@@ -180,22 +180,38 @@ export const planMaterialize = (data: LegacyExport, options: { readonly sourceWi
   const existing = new Map(data.translations.map((t) => [t.postId, t]))
   // Half-written draft rows (sentinel) are deleted by the first statement below, so they do not count as present.
   const drafts = new Map(data.drafts.filter((d) => d.revision !== WRITING_REVISION).map((d) => [d.postId, d]))
-  const report = {
-    translationsInserted: [] as Array<string>,
-    draftsInserted: [] as Array<string>,
-    alreadyPresent: [] as Array<string>,
-    sourceWinsUpdated: [] as Array<string>,
-    sourceWinsEqual: [] as Array<string>,
-    halfWrittenRepaired: [] as Array<string>,
-    supersededDraftsRemoved: [] as Array<string>,
-    supersededDraftsKept: [] as Array<string>,
-    rejected: [] as Array<{ postId: string; reason: string }>,
-    rawHtml: [] as Array<{ postId: string; slug: string; tags: ReadonlyArray<string> }>,
-    nonconformingSlugs: [] as Array<{ postId: string; slug: string }>,
-    droppedLinks: [] as Array<{ postId: string; urls: ReadonlyArray<string> }>,
-    externalImages: [] as Array<{ postId: string; urls: ReadonlyArray<string> }>,
-    overRenderLimit: [] as Array<{ postId: string; slug: string; limit: 'depth' | 'output' }>,
-    authorSlugs: [] as Array<{ authorId: string; slug: string }>,
+  const report: {
+    translationsInserted: Array<string>
+    draftsInserted: Array<string>
+    alreadyPresent: Array<string>
+    sourceWinsUpdated: Array<string>
+    sourceWinsEqual: Array<string>
+    halfWrittenRepaired: Array<string>
+    supersededDraftsRemoved: Array<string>
+    supersededDraftsKept: Array<string>
+    rejected: Array<{ postId: string; reason: string }>
+    rawHtml: Array<{ postId: string; slug: string; tags: ReadonlyArray<string> }>
+    nonconformingSlugs: Array<{ postId: string; slug: string }>
+    droppedLinks: Array<{ postId: string; urls: ReadonlyArray<string> }>
+    externalImages: Array<{ postId: string; urls: ReadonlyArray<string> }>
+    overRenderLimit: Array<{ postId: string; slug: string; limit: 'depth' | 'output' }>
+    authorSlugs: Array<{ authorId: string; slug: string }>
+  } = {
+    translationsInserted: [],
+    draftsInserted: [],
+    alreadyPresent: [],
+    sourceWinsUpdated: [],
+    sourceWinsEqual: [],
+    halfWrittenRepaired: [],
+    supersededDraftsRemoved: [],
+    supersededDraftsKept: [],
+    rejected: [],
+    rawHtml: [],
+    nonconformingSlugs: [],
+    droppedLinks: [],
+    externalImages: [],
+    overRenderLimit: [],
+    authorSlugs: [],
   }
   // A run that stopped half-way: its half draft rows are copied again; half translation rows are repaired below.
   const statements: Array<string> = [`DELETE FROM "post_drafts" WHERE "locale" = 'en' AND "revision" = ${WRITING_REVISION};`]
@@ -345,7 +361,8 @@ export const materializeVia = (deps: {
   deps.execFile(deps.sqlFile)
   const counts: Record<string, number> = {}
   for (const [name, query] of Object.entries(VERIFY_QUERIES)) {
-    const n = Number((rowsOf(deps.execJson(query))[0] as { n?: unknown } | undefined)?.n)
+    const first = rowsOf(deps.execJson(query))[0]
+    const n = Number(typeof first === 'object' && first !== null && 'n' in first ? first.n : undefined)
     counts[name] = n
     console.log(`verify ${name}: ${n}${n === 0 ? '' : '  <-- must be 0'}`)
   }

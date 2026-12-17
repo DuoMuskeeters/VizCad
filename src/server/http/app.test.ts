@@ -25,7 +25,7 @@ const call = (request: Request) =>
   Effect.gen(function* () {
     const context = yield* Effect.context<AppServices>()
     const response = yield* appResponse(request, Layer.succeedContext(context), meta)
-    const body = yield* Effect.promise(() => response.json() as Promise<{ ok: boolean; data?: unknown; error?: string; reason?: string }>)
+    const body = yield* Effect.promise(() => response.json<{ ok: boolean; data?: unknown; error?: string; reason?: string }>())
     return { status: response.status, body, headers: response.headers }
   })
 

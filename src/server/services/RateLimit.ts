@@ -33,19 +33,17 @@ export type Counter = (name: string, rule: RateLimitRule) => Effect.Effect<Count
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
 
 /** SHA-256 so counter names (and Durable Object names) never contain an email address or IP. */
-export const counterName = (action: RateLimitAction, scope: 'target' | 'ip', value: string) =>
+const counterName = (action: RateLimitAction, scope: 'target' | 'ip', value: string) =>
   Effect.tryPromise({
     try: () => crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)),
     catch: (cause) => new RateLimitError({ cause }),
   }).pipe(Effect.map((digest) => `${action}:${scope}:${hex(digest)}`))
 
 /** Builds the service from a counter backend. Shared by the live and in-memory layers. */
-export const make = (counter: Counter) =>
-  Effect.gen(function* () {
+export const make = Effect.fnUntraced(function* (counter: Counter) {
     const { rateLimits } = yield* AppConfig
     return RateLimit.of({
-      hit: ({ action, target, ip, targetRule }) =>
-        Effect.gen(function* () {
+      hit: Effect.fnUntraced(function* ({ action, target, ip, targetRule }) {
           const rules = rateLimits[action]
           // IP first: a client over its IP budget must not also burn the (victim's) target counter.
           const checks = [
@@ -65,8 +63,7 @@ export const memory = Layer.effect(
   RateLimit,
   Effect.gen(function* () {
     const windows = yield* Ref.make(new Map<string, WindowState>())
-    return yield* make((name, rule) =>
-      Effect.gen(function* () {
+    return yield* make(Effect.fnUntraced(function* (name, rule) {
         const now = yield* Clock.currentTimeMillis
         return yield* Ref.modify(windows, (all) => {
           const next = advance(all.get(name), now, rule)

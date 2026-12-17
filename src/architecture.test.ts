@@ -233,6 +233,36 @@ describe('server code', () => {
     }
     expect(found).toEqual([])
   })
+
+  it('every Context.Service in src/server/services/ exports a `memory` layer (or a sibling *.memory.ts for Db)', () => {
+    const definesService = (file: string): boolean => {
+      let found = false
+      visit(parse(file), (node) => {
+        if (ts.isClassDeclaration(node) && node.heritageClauses?.some((c) => c.getText(parse(file)).includes('Context.Service'))) found = true
+      })
+      return found
+    }
+    const exportsMemory = (file: string): boolean => {
+      let found = false
+      for (const stmt of parse(file).statements) {
+        if (!ts.isVariableStatement(stmt) && !ts.isFunctionDeclaration(stmt)) continue
+        const exported = stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false
+        if (!exported) continue
+        if (ts.isFunctionDeclaration(stmt) && stmt.name?.text === 'memory') found = true
+        if (ts.isVariableStatement(stmt) && stmt.declarationList.declarations.some((d) => ts.isIdentifier(d.name) && d.name.text === 'memory')) found = true
+      }
+      return found
+    }
+    const serviceFiles = ALL.filter((file) => /^src\/server\/services\/[^/]+\.ts$/.test(rel(file)) && !isTest(file) && !file.endsWith('.live.ts') && !file.endsWith('.memory.ts'))
+    const missing: Array<string> = []
+    for (const file of serviceFiles) {
+      if (!definesService(file)) continue
+      const sibling = file.replace(/\.ts$/, '.memory.ts')
+      const hasMemory = exportsMemory(file) || (ALL.includes(sibling) && exportsMemory(sibling))
+      if (!hasMemory) missing.push(`${rel(file)} defines a Context.Service without exporting \`memory\``)
+    }
+    expect(missing).toEqual([])
+  })
 })
 
 /**
@@ -240,19 +270,17 @@ describe('server code', () => {
  * layering"). Today's violations are listed in ALLOWED; A-F3 (docs/reviews/2026-12-07/review-2-architecture.md F3)
  * moves them out. The list may only shrink: a fixed entry must be removed, or this test fails.
  */
-const CORE = ['files', 'comments', 'links', 'shareLinks', 'shared', 'sharedFiles', 'versions', 'trash', 'uploads', 'move', 'scenes', 'delivery', 'derivatives', 'fileContext', 'activity'].map(
+const CORE = ['files', 'comments', 'links', 'shareLinks', 'sharedFiles', 'versions', 'trash', 'uploads', 'move', 'scenes', 'delivery', 'derivatives', 'fileContext', 'activity', 'ids', 'authorize', 'batch', 'loaders'].map(
   (name) => `src/server/programs/${name}.ts`,
 )
 const ALLOWED: Readonly<Record<string, ReadonlyArray<string>>> = {
-  'src/server/programs/comments.ts': ['tenancy tables'],
+  // Plan limits are read only through the Entitlements service (CLAUDE.md "Commercial"); never directly from plans or Billing.
   'src/server/programs/derivatives.ts': ['Entitlements'],
   'src/server/programs/files.ts': ['Entitlements'],
   'src/server/programs/links.ts': ['Entitlements'],
-  'src/server/programs/move.ts': ['tenancy tables'],
   'src/server/programs/scenes.ts': ['Entitlements'],
-  'src/server/programs/shareLinks.ts': ['Entitlements', 'tenancy tables'],
-  'src/server/programs/shared.ts': ['tenancy tables'],
-  'src/server/programs/trash.ts': ['Entitlements', 'defaultPlan'],
+  'src/server/programs/shareLinks.ts': ['Entitlements'],
+  'src/server/programs/trash.ts': ['Entitlements'],
   'src/server/programs/uploads.ts': ['Entitlements'],
 }
 

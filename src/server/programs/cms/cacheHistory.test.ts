@@ -11,11 +11,11 @@ import { Db } from '../../services/Db'
 import * as DbMemory from '../../services/Db.memory'
 import { rows, T0 } from '../../testing/fixtures'
 import { drainCachePurges, enqueuePurges, LATE_PURGE_SECONDS, MAX_ATTEMPTS } from '../cachePurges'
-import { runBatch } from '../shared'
+import { runBatch } from '../batch'
 import { clearPurges, listPurges, PURGE_HISTORY_SIZE, purgeUrls, retryPurges } from './cache'
 
 const site = new URL('https://vizcad.test')
-const layer = (cache: MemoryOptions = {}) => Layer.mergeAll(DbMemory.memory, memoryWith(cache)).pipe(Layer.provideMerge(AppConfig.test({ siteUrl: site })))
+const layer = (cache: MemoryOptions = {}) => Layer.mergeAll(DbMemory.memory, memoryWith(cache)).pipe(Layer.provideMerge(AppConfig.memory({ siteUrl: site })))
 const within = (cache: MemoryOptions = {}) => <A, E, R>(body: Effect.Effect<A, E, R>) => TestClock.setTime(T0 * 1000).pipe(Effect.andThen(body), Effect.provide(layer(cache)))
 
 const publish = (path: string, subject: string, now = T0) =>

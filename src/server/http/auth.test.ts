@@ -3,14 +3,14 @@ import { Effect, Layer, Ref } from 'effect'
 import { AuthError, CaptchaFailed } from '../errors'
 import * as AppConfig from '../services/AppConfig'
 import { Auth, MemoryAuth, memory as authMemory } from '../services/Auth'
-import { memory as rateLimitMemory, unavailable } from '../services/RateLimit'
-import { Turnstile, test as TurnstileTest } from '../services/Turnstile'
+import { type RateLimit, memory as rateLimitMemory, unavailable } from '../services/RateLimit'
+import { Turnstile, memory as TurnstileTest } from '../services/Turnstile'
 import { TURNSTILE_HEADER, identityResponse } from './auth'
 
 const ORIGIN = 'https://vizcad.test'
 const meta = { requestId: 'ray-1' }
 
-const config = AppConfig.test({
+const config = AppConfig.memory({
   rateLimits: {
     ...AppConfig.defaultRateLimits,
     signIn: { target: { limit: 2, windowSeconds: 60 }, ip: { limit: 100, windowSeconds: 60 } },
@@ -28,11 +28,11 @@ const json = (path: string, body: unknown, headers: Record<string, string> = {},
     ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
   })
 
-const run = (request: Request, layer: Layer.Layer<Auth | never, never, never> = baseLayer as never) => identityResponse(request, layer as never, meta)
+const run = (request: Request, layer: Layer.Layer<Auth | RateLimit | Turnstile | AppConfig.AppConfig> = baseLayer) => identityResponse(request, layer, meta)
 const handled = Effect.gen(function* () {
   return (yield* Ref.get(yield* MemoryAuth)).handled
 })
-const body = (response: Response) => Effect.promise(() => response.json() as Promise<{ ok: boolean; error?: string }>)
+const body = (response: Response) => Effect.promise(() => response.json<{ ok: boolean; error?: string }>())
 
 const signUpHeaders = { [TURNSTILE_HEADER]: 'good-token' }
 
@@ -125,7 +125,7 @@ describe('identity HTTP surface', () => {
   it.effect('fails closed when counters are unreachable: 503 and the SDK does not run', () => {
     const down = Layer.mergeAll(authMemory, unavailable, TurnstileTest, config).pipe(Layer.provideMerge(config))
     return Effect.gen(function* () {
-      const response = yield* run(json('/sign-in/email', { email: 'ada@example.com', password: 'x' }), down as never)
+      const response = yield* run(json('/sign-in/email', { email: 'ada@example.com', password: 'x' }), down)
       assert.strictEqual(response.status, 503)
       assert.deepStrictEqual(yield* handled, [])
     }).pipe(Effect.provide(down))
@@ -193,7 +193,7 @@ describe('identity HTTP surface', () => {
         },
       }),
     )
-    const tight = AppConfig.test({
+    const tight = AppConfig.memory({
       rateLimits: {
         ...AppConfig.defaultRateLimits,
         signUp: { target: { limit: 1, windowSeconds: 60 }, ip: { limit: 2, windowSeconds: 60 } },
@@ -201,7 +201,7 @@ describe('identity HTTP surface', () => {
     })
     const layer = Layer.mergeAll(authMemory, rateLimitMemory, counting, tight).pipe(Layer.provideMerge(tight))
     const attempt = (email: string, ip = '203.0.113.9') =>
-      run(json('/sign-up/email', { email, password: 'long-enough-1', name: 'Ada' }, { ...signUpHeaders, 'cf-connecting-ip': ip }), layer as never)
+      run(json('/sign-up/email', { email, password: 'long-enough-1', name: 'Ada' }, { ...signUpHeaders, 'cf-connecting-ip': ip }), layer)
     return Effect.gen(function* () {
       // Failed Turnstile does not touch the address counter: the same address can still register afterwards.
       assert.strictEqual((yield* attempt('ada@example.com')).status, 403)
@@ -264,7 +264,7 @@ describe('identity HTTP surface', () => {
     )
     const layer = Layer.mergeAll(cookies, rateLimitMemory, TurnstileTest, config).pipe(Layer.provideMerge(config))
     return Effect.gen(function* () {
-      const response = yield* run(new Request(`${ORIGIN}/api/auth/callback/google?code=c&state=s`), layer as never)
+      const response = yield* run(new Request(`${ORIGIN}/api/auth/callback/google?code=c&state=s`), layer)
       assert.strictEqual(response.status, 302)
       assert.strictEqual(response.headers.get('location'), '/app')
       assert.deepStrictEqual(response.headers.getSetCookie(), ['a=1; HttpOnly', 'b=2; HttpOnly'])
@@ -283,7 +283,7 @@ describe('identity HTTP surface', () => {
     )
     const layer = Layer.mergeAll(crashing, rateLimitMemory, TurnstileTest, config).pipe(Layer.provideMerge(config))
     return Effect.gen(function* () {
-      const response = yield* run(new Request(`${ORIGIN}/api/auth/get-session`), layer as never)
+      const response = yield* run(new Request(`${ORIGIN}/api/auth/get-session`), layer)
       assert.strictEqual(response.status, 500)
       assert.deepStrictEqual(yield* body(response), { ok: false, error: 'AuthError' })
     })

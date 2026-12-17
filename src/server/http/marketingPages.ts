@@ -12,7 +12,7 @@ import type { Db } from '../services/Db'
  * 404 (decoded here with Schema, never in the client chunk); D1 or config failures are a 500 the route keeps out of
  * the edge cache. Logs carry the tag only.
  */
-export const PageInput = Schema.Struct({ pageKey: Schema.Literals(SEO_PAGES), locale: Schema.Literals(LOCALES) })
+const PageInput = Schema.Struct({ pageKey: Schema.Literals(SEO_PAGES), locale: Schema.Literals(LOCALES) })
 
 export const marketingPage = (input: unknown, layer: Layer.Layer<Db | AppConfig, AppError>): Effect.Effect<PublicPageResult> =>
   Effect.gen(function* () {

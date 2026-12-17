@@ -7,7 +7,8 @@ import { AppConfig } from '../services/AppConfig'
 import { Cache, CacheErrorReason, isSiteHost, PURGE_BATCH, siteUrlOf } from '../services/Cache'
 import { type Database, Db } from '../services/Db'
 import { fromUnixSeconds } from '../time'
-import { nowSeconds, runBatch } from './shared'
+import { runBatch } from './batch'
+import { nowSeconds } from './ids'
 
 /** Every target is purged twice: now and this much later, for a miss that read D1 before the publish and put after the purge. */
 export const LATE_PURGE_SECONDS = 60
@@ -112,7 +113,7 @@ export const countIntoLog = (d: Database, column: 'purged' | 'dropped', rows: Re
   )
 }
 
-export interface DrainSummary {
+interface DrainSummary {
   /** Set when the drain did nothing on purpose. */
   readonly skipped?: 'not-configured'
   /** Queue rows removed after a successful purge. */

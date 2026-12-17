@@ -6,7 +6,7 @@ import { Background } from '../services/Background'
 import { Email } from '../services/Email'
 import { Entitlements } from '../services/Entitlements'
 import { RateLimit } from '../services/RateLimit'
-import type { Caller } from './shared'
+import type { Caller } from './ids'
 
 const DAY = 24 * 60 * 60
 
@@ -42,7 +42,7 @@ export const sendInvitation = Effect.fnUntraced(function* (input: {
   const message = invitationEmail({ kind: input.kind, locale: input.locale, inviterEmail: input.inviterEmail, url })
   yield* background.run(
     email.send({ to: input.to, ...message }).pipe(
-      Effect.catch(() => Effect.logError('invitation email failed').pipe(Effect.annotateLogs({ error: 'EmailError', operation: `${input.kind}Invitation` }))),
+      Effect.catchTag('EmailError', () => Effect.logError('invitation email failed').pipe(Effect.annotateLogs({ error: 'EmailError', operation: `${input.kind}Invitation` }))),
       Effect.asVoid,
     ),
   )

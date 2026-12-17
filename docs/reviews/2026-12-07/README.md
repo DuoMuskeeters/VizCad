@@ -26,21 +26,22 @@
 - Sorgu planı testi: büyük tablolarda `SCAN` yok. Rate limit kapsama testi. Test çıktısında beklenmeyen ERROR başarısızlık.
 - Katman düzeltmeleri (A-F3), yetki girdileri birlik tipi (A-F4), tekrar eden tanımlar (A-F5), D1 JSON'u decode (A-F6), ölü kod (knip).
 
-**B1 lint durumu (2026-12-17, `eslint.config.js`):** `pnpm lint` 0 hata ile geçer; `pnpm check` onu çalıştırır. Bugün tutan kurallar `error`: istemci import yasakları (effect, drizzle-orm, better-auth, aws4fetch, sunucu kodu, `cloudflare:workers`; yalnız tip importu serbest) ve `import('effect')` seçicisi, sunucuda `try`/`throw`/`.transaction()`/`process.env` (`vizcad/server-effect`), `no-explicit-any`, JSX `style` (viewer hariç), `src`'de `no-console` (3 bilinçli dosyada satır içi muafiyet), `rules-of-hooks`, `exhaustive-deps`, `switch-exhaustiveness-check` (bilinçli `default` yeterli), `no-floating-promises`, jsx-a11y recommended. Azaltılacak kurallar `warn`; sıfıra inen `error` olur:
+**B1/B3a lint durumu (2026-12-17, `eslint.config.js`):** `pnpm lint` 0 hata ile geçer; `pnpm check` onu çalıştırır. Bugün tutan kurallar `error`: istemci import yasakları (effect, drizzle-orm, better-auth, aws4fetch, sunucu kodu, `cloudflare:workers`; yalnız tip importu serbest) ve `import('effect')` seçicisi, sunucuda `try`/`throw`/`.transaction()`/`process.env`/`toDate`/`toSeconds` (`vizcad/server-effect`), `vizcad/core-layering`, `vizcad/effect-gen-arrow`, `vizcad/effect-catch-all`, `vizcad/server-json-parse`, `vizcad/server-date-now`, sunucu ve betiklerde `no-non-null-assertion` ve `no-unnecessary-type-assertion`, `no-explicit-any`, JSX `style` (viewer hariç), `src`'de `no-console` (3 bilinçli dosyada satır içi muafiyet), `rules-of-hooks`, `exhaustive-deps`, `switch-exhaustiveness-check` (bilinçli `default` yeterli), `no-floating-promises`, jsx-a11y recommended. Azaltılacak kurallar `warn`; sıfıra inen `error` olur (`pnpm knip` ~3 s sürer; sunucu ve betikler temiz, istemci B3b sonrasında `pnpm check`'e eklenir):
 
-| Kural | Uyarı |
-|---|---|
-| `@typescript-eslint/consistent-type-assertions` (testler hariç) | 186 |
-| `@typescript-eslint/no-non-null-assertion` (testler hariç) | 58 |
-| `vizcad/effect-gen-arrow` (`=> Effect.gen`, sunucu) | 44 |
-| `vizcad/core-layering` (çekirdekte `schema.member`/`FROM member`/`defaultPlan`, A-F3) | 32 |
-| `vizcad/vi-mock-internal` (`vi.mock('./…')`) | 16 |
-| `vizcad/includes-cast` (`(X as …).includes`, A-F5) | 15 |
-| `max-lines` 500 (testler hariç) | 11 |
-| `vizcad/effect-catch-all` (`Effect.catch(() =>`) | 5 |
-| `vizcad/server-json-parse` | 5 |
-| `vizcad/server-date-now` | 3 |
-| `vizcad/home-path` (`/Users/` literali; `.cjs` betikleri lint dışı) | 0 |
+| Kural | B1 | B3a |
+|---|---|---|
+| `@typescript-eslint/consistent-type-assertions` (testler hariç) | 186 | 109 (sunucu 6, betikler 4, istemci 99) |
+| `@typescript-eslint/no-non-null-assertion` (testler hariç; sunucu+betik `error`) | 58 | 56 (sunucu+betik 0) |
+| `@typescript-eslint/no-unnecessary-type-assertion` (sunucu+betik `error`) | — | 43 (sunucu+betik 0) |
+| `vizcad/effect-gen-arrow` (`=> Effect.gen`, sunucu) | 44 | 0 (`error`) |
+| `vizcad/core-layering` (çekirdekte `schema.member`/`FROM member`/`defaultPlan`, A-F3) | 32 | 0 (`error`) |
+| `vizcad/vi-mock-internal` (`vi.mock('./…')`) | 16 | 16 |
+| `vizcad/includes-cast` (`(X as …).includes`, A-F5) | 15 | 0 |
+| `max-lines` 500 (testler hariç) | 11 | 11 |
+| `vizcad/effect-catch-all` (`Effect.catch(() =>`) | 5 | 0 (`error`) |
+| `vizcad/server-json-parse` | 5 | 0 (`error`) |
+| `vizcad/server-date-now` | 3 | 0 (`error`) |
+| `vizcad/home-path` (`/Users/` literali; `.cjs` betikleri lint dışı) | 0 | 0 |
 
 **B1 paket bütçeleri (`scripts/checkBundles.ts`, `pnpm build` ve `deploy:staging` çalıştırır; 2026-12-17 ölçümü / bütçe):** görüntüleyici grafiği (`Viewer.client` statik import kapanışı eksi kök giriş grafiği) 204,2 / 215 KB brotli (19 dosya; `three.core` ve ortak görüntüleyici bağımlılıkları otomatik dâhil); Worker paketi (`dist/server` .js/.wasm) 1.557,6 / 1.700 KB gzip (Free sınırı 3 MB); sunucu giriş grafiği (`index.js` statik importları, V-F3) 215,9 / 225 KB gzip; istemci giriş grafiği (kök rota) 112,2 / 115 KB brotli. Bütçe küçülünce düşürülür, yükseltme commit mesajında gerekçe ister.
 

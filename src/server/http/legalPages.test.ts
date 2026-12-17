@@ -9,7 +9,7 @@ import { Db as DbService } from '../services/Db'
 import * as DbMemory from '../services/Db.memory'
 import { LEGAL_VERSION_MAX, legalPage } from './legalPages'
 
-const config = AppConfig.test({ siteUrl: new URL('https://viz-cad.com') })
+const config = AppConfig.memory({ siteUrl: new URL('https://viz-cad.com') })
 const notFound = { ok: false, status: 404 } as const
 
 /** A published version, as publishLegal leaves it. */

@@ -102,11 +102,10 @@ const badKeys = (name: string, why: string) => Effect.fail(new ConfigError({ mes
 const KeyRingJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String))
 
 /** `{"1": "<base64 32 bytes>", "2": ...}`; versions are positive integers, the highest one is active (docs/09 §4.1). */
-const shareTokenKeys = (e: Env) =>
-  Effect.gen(function* () {
+const shareTokenKeys = Effect.fnUntraced(function* (e: Env) {
     if (e.SHARE_TOKEN_KEYS === undefined) return Option.none<ShareTokenKeys>()
     const ring = yield* Schema.decodeUnknownEffect(KeyRingJson)(e.SHARE_TOKEN_KEYS).pipe(
-      Effect.catch(() => badKeys('SHARE_TOKEN_KEYS', 'must be a JSON object of version to base64 key')),
+      Effect.catchTag('SchemaError', () => badKeys('SHARE_TOKEN_KEYS', 'must be a JSON object of version to base64 key')),
     )
     const keys = new Map<number, Redacted.Redacted<Uint8Array>>()
     for (const [version, value] of Object.entries(ring)) {
@@ -148,7 +147,7 @@ const trustedOrigins = (e: Env) =>
       Effect.map((url) => url.origin),
       Effect.mapError(() => new ConfigError({ message: 'TRUSTED_ORIGINS: every entry must be an http(s) URL' })),
     ),
-  ).pipe(Effect.map((extra) => new Set([e.SITE_URL.origin, ...extra]) as ReadonlySet<string>))
+  ).pipe(Effect.map((extra): ReadonlySet<string> => new Set([e.SITE_URL.origin, ...extra])))
 
 const authSettings = (e: Env) => {
   const rehashPasswords = e.PASSWORD_REHASH === '1'

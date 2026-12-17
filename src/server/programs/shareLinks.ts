@@ -5,7 +5,7 @@ import { CaptchaFailed, LinkExpired, LinkPasswordInvalid, LinkPasswordRequired, 
 import { modelPreview } from '../derivative'
 import { decidePermission, type DenialReason, type PermissionInput } from '../permissions'
 import type { LinkFileView, ResolvedLink } from '../../shared/fileViews'
-import { isBanned } from '../services/accountStatus'
+import { isBanned } from '../services/auth/accountStatus'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { RateLimit } from '../services/RateLimit'
@@ -17,7 +17,10 @@ import { recordDenied, recordDelivery } from './audit'
 import { modelTarget, streamContent, streamModel, streamThumbnail } from './delivery'
 import { bodyOf, sceneModelKey } from './scenes'
 import type { SceneAnswer } from '../../shared/scene'
-import { fileForPermission, nowSeconds, toSeconds, truncateIp, truncateUserAgent, type Trace } from './shared'
+import { toUnixSeconds } from '../time'
+import { fileForPermission } from './authorize'
+import { nowSeconds, truncateIp, truncateUserAgent, type Trace } from './ids'
+import { workspaceJoin, workspaceRowOf } from './tenancy/membership'
 
 /** What the link endpoints know about a request: no session, only the visitor's address, agent and cookies. */
 export interface LinkRequest {
@@ -33,8 +36,8 @@ const traceOf = (request: LinkRequest): Trace => ({
 })
 
 /** Failures that make the visitor prove they are human (docs/09 §4.2): three from this address, ten from anyone, in 15 minutes. */
-export const CAPTCHA_AFTER_IP_FAILURES = 3
-export const CAPTCHA_AFTER_LINK_FAILURES = 10
+const CAPTCHA_AFTER_IP_FAILURES = 3
+const CAPTCHA_AFTER_LINK_FAILURES = 10
 const FAILURE_WINDOW_SECONDS = 15 * 60
 
 /** The link, its file and the context permissions.ts needs, read in one query by the token's digest. */
@@ -53,15 +56,15 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
         // NULL currentVersionNumber is a legacy row: COUNT(file_versions) + 1 (docs/09 §1.4).
         versionNumber: sql<number>`COALESCE(${f.currentVersionNumber}, (SELECT count(*) FROM file_versions v WHERE v.fileId = ${f.id}) + 1)`,
       },
-      workspace: { id: schema.organization.id, name: schema.organization.name, kind: schema.organization.kind, archivedAt: schema.organization.archivedAt },
       project: {
         id: schema.projects.id, workspaceId: schema.projects.workspaceId, accessMode: schema.projects.accessMode, archivedAt: schema.projects.archivedAt,
         createdByUserId: schema.projects.createdByUserId, creatorManagerUserId: schema.projects.creatorManagerUserId,
       },
       sharer: { name: schema.user.name, banned: schema.user.banned, banExpires: schema.user.banExpires },
+      workspace: workspaceJoin.columns,
     }).from(schema.shareLinks)
       .innerJoin(f, and(eq(f.id, schema.shareLinks.fileId), eq(f.workspaceId, schema.shareLinks.workspaceId)))
-      .innerJoin(schema.organization, eq(schema.organization.id, schema.shareLinks.workspaceId))
+      .innerJoin(workspaceJoin.table, workspaceJoin.on(schema.shareLinks.workspaceId))
       .leftJoin(schema.projects, eq(schema.projects.id, f.projectId))
       .leftJoin(schema.user, eq(schema.user.id, schema.shareLinks.createdByUserId))
       .where(eq(schema.shareLinks.tokenDigest, digest))
@@ -69,12 +72,12 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
   )
   const row = rows[0]
   if (row === undefined || row.file.workspaceId === null) return yield* new LinkUnavailable()
-  return { ...row, workspaceId: row.file.workspaceId }
+  return { ...row, workspace: workspaceRowOf(row.workspace), workspaceId: row.file.workspaceId }
 })
 
 type Loaded = Effect.Success<ReturnType<typeof loadByToken>>
 
-const seconds = (date: Date | null) => (date === null ? null : toSeconds(date))
+const seconds = (date: Date | null) => (date === null ? null : toUnixSeconds(date))
 
 /** The permission input for the link as it is now, with the password proof only when its MAC checked out. */
 const inputFor = (row: Loaded, now: number, proof: PasswordProof | undefined): Omit<PermissionInput, 'action'> => ({
@@ -88,7 +91,7 @@ const inputFor = (row: Loaded, now: number, proof: PasswordProof | undefined): O
     },
     ...(proof === undefined ? {} : { passwordProof: proof }),
   },
-  workspace: { id: row.workspace.id, kind: row.workspace.kind, archived: row.workspace.archivedAt !== null },
+  workspace: { id: row.workspace.id, kind: row.workspace.kind, archived: row.workspace.archived },
   file: fileForPermission({ id: row.file.id, workspaceId: row.workspaceId, projectId: row.file.projectId, isDeleted: row.file.isDeleted, status: row.file.status }, row.workspaceId),
   ...(row.project === null || row.project.id === null ? {} : {
     project: {
@@ -127,7 +130,7 @@ const fileView = (row: Loaded, input: Omit<PermissionInput, 'action'>, maxConver
   name: row.file.name,
   extension: row.file.extension,
   size: row.file.size,
-  updatedAt: toSeconds(row.file.updatedAt),
+  updatedAt: toUnixSeconds(row.file.updatedAt),
   currentVersion: { number: row.file.versionNumber },
   thumbnailAvailable: row.file.thumbnailR2Key !== null,
   model: modelPreview(row.file, download, maxConvertBytes),
@@ -312,7 +315,7 @@ export const getLinkScene = Effect.fn('getLinkScene')(function* (request: LinkRe
   const found = (yield* db.use((d) =>
     d.select({ revision: s.revision, body: s.body, updatedAt: s.updatedAt }).from(s).where(and(eq(s.fileId, row.file.id), eq(s.modelR2Key, key))).limit(1),
   ))[0]
-  return answer(found === undefined ? null : { revision: found.revision, body: bodyOf(found.body), updatedAt: toSeconds(found.updatedAt), updatedBy: null })
+  return answer(found === undefined ? null : { revision: found.revision, body: bodyOf(found.body), updatedAt: toUnixSeconds(found.updatedAt), updatedBy: null })
 })
 
 /** `GET /s/{token}/thumbnail`: the current thumbnail for any live link (`view` suffices); audited as `file.previewed`. */

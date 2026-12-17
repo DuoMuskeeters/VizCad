@@ -23,7 +23,7 @@ const fakeApi = (reply: unknown = { success: true, errors: [] }, status = 200) =
 }
 
 const live = (api: ReturnType<typeof fakeApi>, config: Partial<AppConfig.AppConfig['Service']> = zone) =>
-  make(api.fetchFn, 'b1.x').pipe(Layer.provide(AppConfig.test(config)))
+  make(api.fetchFn, 'b1.x').pipe(Layer.provide(AppConfig.memory(config)))
 
 describe('Cache.live', () => {
   it.effect('without zone config every purge fails with CacheError and nothing is sent (K5 open: no token yet)', () => {
@@ -108,19 +108,19 @@ describe('Cache (in-memory)', () => {
       assert.strictEqual((yield* cache.purge(['https://other.test/']).pipe(Effect.flip)).reason, CacheErrorReason.foreignHost)
       const calls = yield* Ref.get(yield* CachePurges)
       assert.deepStrictEqual(calls.map((c) => (c.kind === 'url' ? c.urls.length : c.hostname)), [100, 50, 'vizcad.test'])
-    }).pipe(Effect.provide(memory.pipe(Layer.provide(AppConfig.test())))),
+    }).pipe(Effect.provide(memory.pipe(Layer.provide(AppConfig.memory())))),
   )
 
   it.effect('memoryWith: unconfigured, or failing chosen calls', () =>
     Effect.gen(function* () {
-      const off = yield* Cache.use((c) => c.purge(['https://vizcad.test/'])).pipe(Effect.flip, Effect.provide(memoryWith({ configured: false }).pipe(Layer.provide(AppConfig.test()))))
+      const off = yield* Cache.use((c) => c.purge(['https://vizcad.test/'])).pipe(Effect.flip, Effect.provide(memoryWith({ configured: false }).pipe(Layer.provide(AppConfig.memory()))))
       assert.strictEqual(off.reason, CacheErrorReason.notConfigured)
       const failing = memoryWith({ fail: (call) => (call.kind === 'host' ? new CacheError({ reason: CacheErrorReason.rateLimited }) : undefined) })
       yield* Effect.gen(function* () {
         const cache = yield* Cache
         yield* cache.purge(['https://vizcad.test/'])
         assert.strictEqual((yield* cache.purgeHost('vizcad.test').pipe(Effect.flip)).reason, CacheErrorReason.rateLimited)
-      }).pipe(Effect.provide(failing.pipe(Layer.provide(AppConfig.test()))))
+      }).pipe(Effect.provide(failing.pipe(Layer.provide(AppConfig.memory()))))
     }),
   )
 })

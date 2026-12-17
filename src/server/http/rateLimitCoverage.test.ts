@@ -67,7 +67,7 @@ const spied = (events: Array<string>) => {
   const turnstile = Layer.effect(Turnstile, Effect.gen(function* () {
     const real = yield* Turnstile
     return Turnstile.of({ verify: (request) => note('turnstile').pipe(Effect.andThen(real.verify(request))) })
-  })).pipe(Layer.provide(TurnstileTest.test))
+  })).pipe(Layer.provide(TurnstileTest.memory))
   const auth = Layer.effect(Auth, Effect.gen(function* () {
     const real = yield* Auth
     return Auth.of({
@@ -76,7 +76,7 @@ const spied = (events: Array<string>) => {
       readSession: (headers) => note('auth').pipe(Effect.andThen(real.readSession(headers))),
     })
   })).pipe(Layer.provide(AuthMemory.memory))
-  return Layer.mergeAll(db, storage, rateLimit, turnstile, auth, Email.memory, Entitlements.fixed(defaultPlan)).pipe(Layer.provideMerge(AppConfig.test({})))
+  return Layer.mergeAll(db, storage, rateLimit, turnstile, auth, Email.memory, Entitlements.memory(defaultPlan)).pipe(Layer.provideMerge(AppConfig.memory({})))
 }
 
 /** Runs `program` and returns what it called, in order; its own success or failure does not matter here. */

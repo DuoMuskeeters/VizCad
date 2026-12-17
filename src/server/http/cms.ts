@@ -27,7 +27,7 @@ import { createLegalDraft, discardLegalDraft, listLegal, previewLegal, publishLe
 import { listPages, publishPageSeo, savePageSeoDraft, setPageLive } from '../programs/cms/pages'
 import { getSettings, saveSettings } from '../programs/cms/settings'
 import { discardTextDrafts, listSiteTexts, publishTexts, saveTextDrafts } from '../programs/cms/siteTexts'
-import type { Caller } from '../programs/shared'
+import type { Caller } from '../programs/ids'
 import { AppConfig } from '../services/AppConfig'
 import type { Auth } from '../services/Auth'
 import type { Cache } from '../services/Cache'
@@ -286,8 +286,7 @@ const sealed = (data: unknown) =>
  * trusted Origin, same-origin fetch, JSON) -> session (401; a suspended account counts as none) -> `canManageContent`
  * (403 `PermissionDenied`) -> `cmsWrite` rate limit for writes -> body schema (400) -> program. Never cached.
  */
-export const cmsProgram = (request: Request) =>
-  Effect.gen(function* () {
+const cmsProgram = Effect.fnUntraced(function* (request: Request) {
     const url = new URL(request.url)
     const { pathname } = url
     const name = pathname.startsWith(PREFIX) ? pathname.slice(PREFIX.length) : ''

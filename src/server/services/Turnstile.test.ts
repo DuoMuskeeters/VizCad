@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Layer } from 'effect'
 import * as AppConfig from './AppConfig'
-import { Turnstile, test as TurnstileTest, type VerifyRequest } from './Turnstile'
+import { Turnstile, memory as TurnstileTest, type VerifyRequest } from './Turnstile'
 import * as TurnstileLive from './Turnstile.live'
 
 const ok = { success: true, action: 'signup', hostname: 'vizcad.test' }
@@ -19,7 +19,7 @@ const siteverify = (reply: unknown, status = 200) => {
 const verify = (reply: unknown, request: VerifyRequest = { token: 'tok', action: 'signup', ip: '203.0.113.7' }, status = 200) => {
   const fake = siteverify(reply, status)
   return Turnstile.use((t) => t.verify(request)).pipe(
-    Effect.provide(TurnstileLive.make(fake.fetchFn).pipe(Layer.provide(AppConfig.test()))),
+    Effect.provide(TurnstileLive.make(fake.fetchFn).pipe(Layer.provide(AppConfig.memory()))),
     Effect.result,
     Effect.map((result) => ({ result, calls: fake.calls })),
   )
@@ -64,7 +64,7 @@ describe('Turnstile.live', () => {
     Effect.gen(function* () {
       const fetchFn: typeof fetch = () => Promise.resolve(new Response('<html>oops</html>', { status: 200 }))
       const error = yield* Turnstile.use((t) => t.verify({ token: 'tok', action: 'signup', ip: null })).pipe(
-        Effect.provide(TurnstileLive.make(fetchFn).pipe(Layer.provide(AppConfig.test()))),
+        Effect.provide(TurnstileLive.make(fetchFn).pipe(Layer.provide(AppConfig.memory()))),
         Effect.flip,
       )
       assert.strictEqual(error.reason, 'malformed-response')
@@ -82,7 +82,7 @@ describe('Turnstile.live', () => {
   )
 })
 
-describe('Turnstile.test', () => {
+describe('Turnstile.memory', () => {
   it.effect('accepts any token except "fail"', () =>
     Effect.gen(function* () {
       const t = yield* Turnstile

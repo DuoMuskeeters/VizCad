@@ -25,7 +25,8 @@ import { AppConfig } from '../../services/AppConfig'
 import { Db } from '../../services/Db'
 import { fromUnixSeconds, toUnixSeconds } from '../../time'
 import { drainCachePurges, enqueuePurges, PUBLISH_MAX_CALLS } from '../cachePurges'
-import { guard, newId, nowSeconds, runBatch } from '../shared'
+import { guard, runBatch } from '../batch'
+import { newId, nowSeconds } from '../ids'
 import { assetStillExists, conflictOrAssetGone } from './assets'
 import { blogImagePath, httpsLinks, safeImageUrl } from './blog'
 import { requireConfigured } from './cache'
@@ -243,14 +244,18 @@ export const saveAuthor = Effect.fn('saveAuthor')(function* (input: AuthorInput)
             guard(d, sql`(SELECT x."updatedAt" FROM ${a} AS x WHERE x."id" = ${id}) = ${input.revision}`),
             d.update(a).set(profile).where(eq(a.id, id)),
           ]),
-      ...Object.entries(translations).map(([locale, value]) =>
-        value.bio === null && value.jobTitle === null
-          ? d.delete(at).where(and(eq(at.authorId, id), eq(at.locale, locale as Locale)))
-          : d
-              .insert(at)
-              .values({ authorId: id, locale: locale as Locale, bio: value.bio, jobTitle: value.jobTitle, updatedAt })
-              .onConflictDoUpdate({ target: [at.authorId, at.locale], set: { bio: value.bio, jobTitle: value.jobTitle, updatedAt } }),
-      ),
+      ...LOCALES.flatMap((locale) => {
+        const value = translations[locale]
+        if (value === undefined) return []
+        return [
+          value.bio === null && value.jobTitle === null
+            ? d.delete(at).where(and(eq(at.authorId, id), eq(at.locale, locale)))
+            : d
+                .insert(at)
+                .values({ authorId: id, locale, bio: value.bio, jobTitle: value.jobTitle, updatedAt })
+                .onConflictDoUpdate({ target: [at.authorId, at.locale], set: { bio: value.bio, jobTitle: value.jobTitle, updatedAt } }),
+        ]
+      }),
       ...enqueuePurges(d, { targets, hostname: siteUrl.hostname, reason: 'author', now: nowS, subject: name }),
     ],
     [
