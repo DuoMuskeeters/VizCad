@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AppFailure } from './api'
+import type { AppFailure, AppInput, AppOperation, AppOutput, AppResult } from './api'
 import { useSession } from './session'
 
 export type PagedListState<T> =
@@ -9,18 +9,30 @@ export type PagedListState<T> =
 
 type Page<T> = { readonly items: readonly T[]; readonly nextCursor: string | null }
 
+/** The operations whose result is a page of rows with ids (and a `cursor` in the body). */
+export type PagedOperation = { [K in AppOperation]: AppOutput<K> extends Page<{ readonly id: string }> ? (AppInput<K> extends { readonly cursor?: unknown } ? K : never) : never }[AppOperation]
+export type PagedItem<K extends PagedOperation> = AppOutput<K> extends Page<infer T extends { readonly id: string }> ? T : never
+
 /**
  * Every paged `/api/app/*` list (files, trash, shared, activity) behaves the same (C-M12, A-F7): loaded on mount and
  * whenever `body` changes; a newer load (new body, reload, retry) wins over a slower older answer, including a load-more
  * of the older query; pages are appended without rows already shown; `Unauthenticated` ends the session.
  */
-export const usePagedList = <T extends { readonly id: string }>(operation: string, body: Readonly<Record<string, unknown>>) => {
+export const usePagedList = <K extends PagedOperation>(operation: K, body: AppInput<K>) => {
   const { call, expire } = useSession()
-  const [state, setState] = useState<PagedListState<T>>({ status: 'loading' })
+  const [state, setState] = useState<PagedListState<PagedItem<K>>>({ status: 'loading' })
   const generation = useRef(0)
   const key = JSON.stringify(body)
 
-  const request = useCallback((cursor: string | null) => call<Page<T>>(operation, { ...(JSON.parse(key) as Record<string, unknown>), ...(cursor === null ? {} : { cursor }) }), [call, operation, key])
+  const request = useCallback(
+    (cursor: string | null): Promise<AppResult<Page<PagedItem<K>>>> => {
+      // The body by value (`key`), so a new object with the same fields does not reload.
+      const same: AppInput<K> & object = JSON.parse(key)
+      // `PagedOperation` guarantees the page shape; TypeScript cannot follow it through the generic `K`.
+      return call(operation, { ...same, ...(cursor === null ? {} : { cursor }) }) as Promise<AppResult<Page<PagedItem<K>>>>
+    },
+    [call, operation, key],
+  )
 
   const load = useCallback(
     async (keepItems: boolean) => {
@@ -54,7 +66,7 @@ export const usePagedList = <T extends { readonly id: string }>(operation: strin
     })
   }, [state, request])
 
-  const patch = useCallback((id: string, change: (item: T) => T) => {
+  const patch = useCallback((id: string, change: (item: PagedItem<K>) => PagedItem<K>) => {
     setState((current) => (current.status === 'ready' ? { ...current, items: current.items.map((item) => (item.id === id ? change(item) : item)) } : current))
   }, [])
 

@@ -12,7 +12,7 @@ import { TabNav, TabNavLink } from '#/components/ui/Tabs'
 import { useToast } from '#/components/ui/Toast'
 import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
 import { codeText, isMarketingKey } from '#/i18n/marketing'
-import { type AdminPage, type AdminPageList, type AdminPageLocale, PAGE_SEO_LIMITS, type PageChanged, type PageSeoFields, SEO_HINTS, type SeoPage } from '#/shared/cmsTypes'
+import { type AdminPage, type AdminPageList, type AdminPageLocale, PAGE_SEO_LIMITS, type PageSeoFields, SEO_HINTS, type SeoPage } from '#/shared/cmsTypes'
 
 import { useAdminInfo } from './AdminLayout'
 import { AdminLink } from './AdminLink'
@@ -31,7 +31,7 @@ const usePages = () => {
   const reload = useCallback(() => setAttempt((n) => n + 1), [])
   useEffect(() => {
     let cancelled = false
-    void cmsCall<AdminPageList>('listPages').then((result) => {
+    void cmsCall('listPages', {}).then((result) => {
       if (!cancelled) setLoad(result.ok ? { status: 'ready', list: result.data } : { status: 'error', failure: result })
     })
     return () => {
@@ -146,7 +146,7 @@ export const PageDetail = ({ pageKey, locale }: { pageKey: SeoPage; locale: Loca
 
   const setLive = async (live: boolean) => {
     setBusy('live')
-    const result = await cmsCall<PageChanged>('setPageLive', { pageKey, locale, live })
+    const result = await cmsCall('setPageLive', { pageKey, locale, live })
     setBusy(null)
     if (!result.ok) return fail(result)
     const purged = result.data.purge?.done ?? result.data.purgeTargets
@@ -156,7 +156,7 @@ export const PageDetail = ({ pageKey, locale }: { pageKey: SeoPage; locale: Loca
 
   const saveDraft = async (): Promise<boolean> => {
     setErrors({})
-    const result = await cmsCall<{ saved: boolean }>('savePageSeoDraft', { pageKey, locale, ...form })
+    const result = await cmsCall('savePageSeoDraft', { pageKey, locale, ...form })
     if (!result.ok) {
       fail(result)
       return false
@@ -176,7 +176,7 @@ export const PageDetail = ({ pageKey, locale }: { pageKey: SeoPage; locale: Loca
   const publish = async () => {
     setBusy('publish')
     if (dirty && !(await saveDraft())) return setBusy(null)
-    const result = await cmsCall<PageChanged>('publishPageSeo', { pageKey, locale })
+    const result = await cmsCall('publishPageSeo', { pageKey, locale })
     setBusy(null)
     if (!result.ok) return fail(result)
     toast({ title: text.pages.seoPublished(result.data.purge?.done ?? result.data.purgeTargets), tone: 'success' })

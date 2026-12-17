@@ -7,7 +7,7 @@ import { PageHeader } from '#/components/ui/PageHeader'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
 import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
-import { type AdminSettings, type PurgeSummary, SETTINGS_LIMITS, type SiteSettings } from '#/shared/cmsTypes'
+import { SETTINGS_LIMITS, type SiteSettings } from '#/shared/cmsTypes'
 import { useAdminInfo } from './AdminLayout'
 import { ImageField } from './AssetsPage'
 import { cmsCall, type CmsFailure } from './api'
@@ -91,7 +91,7 @@ export const SettingsPage = () => {
   useEffect(() => {
     let cancelled = false
     setLoad({ status: 'loading' })
-    void cmsCall<AdminSettings>('getSettings').then((result) => {
+    void cmsCall('getSettings', {}).then((result) => {
       if (cancelled) return
       if (!result.ok) return setLoad({ status: 'error', failure: result })
       setForm(formOf(result.data.settings))
@@ -125,7 +125,7 @@ export const SettingsPage = () => {
     const checked = settingsOf(form, text)
     if ('errors' in checked) return setErrors(checked.errors)
     setBusy(true)
-    const result = await cmsCall<{ settings: SiteSettings; host: boolean; purge: PurgeSummary | null }>('saveSettings', { ...checked.settings })
+    const result = await cmsCall('saveSettings', { ...checked.settings })
     setBusy(false)
     if (!result.ok) {
       if (result.error === 'TextTooLong' && result.field !== undefined) return setErrors({ [result.field]: text.errors.tooLong(result.max ?? 0) })

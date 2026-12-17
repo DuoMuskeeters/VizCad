@@ -1,4 +1,4 @@
-import type { AnyFileView, FileFilter, FileSort } from './types'
+import type { FileFilter, FileSort } from './types'
 import { usePagedList } from '../usePagedList'
 
 export type FileQuery = {
@@ -11,7 +11,7 @@ export type FileQuery = {
 /** The paged `listFiles` result for one filter/search/sort (the shared paged-list behaviour, `usePagedList`). */
 export const useFileList = (workspaceId: string, query: FileQuery, projectId?: string) => {
   const text = query.query.trim()
-  return usePagedList<AnyFileView>('listFiles', {
+  return usePagedList('listFiles', {
     workspaceId,
     filter: query.filter,
     sort: query.sort,

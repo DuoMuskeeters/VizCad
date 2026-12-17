@@ -37,7 +37,7 @@ export const useTeam = (workspaceId: string) => {
   const [data, setData] = useState<TeamData | null>(null)
   const [failure, setFailure] = useState<{ error: string; reason?: string } | null>(null)
   const load = useCallback(async () => {
-    const result = await call<TeamData>('listMembers', { workspaceId })
+    const result = await call('listMembers', { workspaceId })
     if (result.ok) {
       setData(result.data)
       setFailure(null)

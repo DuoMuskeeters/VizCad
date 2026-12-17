@@ -15,7 +15,7 @@ import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
 import { LOCALE_NAMES, LOCALES } from '#/i18n/locales'
 import { keysOfGroup, textGroups, type TextGroup } from '#/i18n/marketing'
-import type { AdminTextList, AdminTextRow, TextsPublished } from '#/shared/cmsTypes'
+import type { AdminTextList, AdminTextRow } from '#/shared/cmsTypes'
 import { useAdminInfo } from './AdminLayout'
 import { AdminLink } from './AdminLink'
 import { cmsCall, type CmsFailure } from './api'
@@ -85,7 +85,7 @@ export const TextsPage = ({ search }: { search: TextsSearch }) => {
   useEffect(() => {
     let cancelled = false
     setLoad({ status: 'loading' })
-    void cmsCall<AdminTextList>('listSiteTexts', { locale, group }).then((result) => {
+    void cmsCall('listSiteTexts', { locale, group }).then((result) => {
       if (cancelled) return
       setLoad(result.ok ? { status: 'ready', list: result.data } : { status: 'error', failure: result })
       setEdits(result.ok ? Object.fromEntries(result.data.rows.map((row) => [row.key, initialEdit(row)])) : {})
@@ -125,7 +125,7 @@ export const TextsPage = ({ search }: { search: TextsSearch }) => {
   const saveDirty = async (): Promise<boolean> => {
     if (dirtyRows.length === 0) return true
     const drafts = dirtyRows.map((row) => ({ key: row.key, locale, value: draftOf(row, edits[row.key] ?? initialEdit(row)) }))
-    const result = await cmsCall<{ saved: number }>('saveTextDrafts', { drafts })
+    const result = await cmsCall('saveTextDrafts', { drafts })
     if (!result.ok) {
       fail(result)
       return false
@@ -148,7 +148,7 @@ export const TextsPage = ({ search }: { search: TextsSearch }) => {
     setBusy('publish')
     setErrors({})
     if (!(await saveDirty())) return setBusy(null)
-    const result = await cmsCall<TextsPublished>('publishTexts', { group, locale })
+    const result = await cmsCall('publishTexts', { group, locale })
     setBusy(null)
     if (!result.ok) {
       fail(result)
@@ -160,7 +160,7 @@ export const TextsPage = ({ search }: { search: TextsSearch }) => {
 
   const discard = async () => {
     setBusy('discard')
-    const result = await cmsCall<{ discarded: boolean }>('discardTextDrafts', { group, locale })
+    const result = await cmsCall('discardTextDrafts', { group, locale })
     setBusy(null)
     setConfirmDiscard(false)
     if (!result.ok) return fail(result)

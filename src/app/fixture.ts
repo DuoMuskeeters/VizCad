@@ -101,7 +101,7 @@ export const fixtureFetch = (scenario: string): typeof fetch => {
         if (email.startsWith('full')) return fail(409, 'SeatLimitReached')
         if (email.startsWith('limit')) return fail(429, 'RateLimitExceeded')
         const found = invitations.find((i) => i.email === email)
-        const role = String(body['role'])
+        const role = body['role'] === 'admin' || body['role'] === 'commenter' ? body['role'] : 'member'
         if (found) invitations = invitations.map((i) => (i === found ? { ...i, role, expiresAt: now() + 7 * day } : i))
         else invitations = [...invitations, { id: `inv-${++n + 2}`, email, role, expiresAt: now() + 7 * day }]
         return json(200, { ok: true, data: { email, role, resent: Boolean(found) } })

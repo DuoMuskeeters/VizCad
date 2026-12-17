@@ -11,9 +11,9 @@ import { Skeleton } from '#/components/ui/Skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/Tabs'
 import { useToast } from '#/components/ui/Toast'
 import { useI18n } from '#/i18n'
-import type { ProjectList, ProjectView } from '#/shared/fileViews'
+import type { ProjectView } from '#/shared/fileViews'
 import { AccessPanel } from '../access/AccessPanel'
-import { ActivityList, type ActivityItem } from '../activity/ActivityList'
+import { ActivityList } from '../activity/ActivityList'
 import { ConfirmDialog } from '../team/ConfirmDialog'
 import { failureKey } from '../errors'
 import { FilesPage } from '../files/FilesPage'
@@ -96,7 +96,7 @@ const AccessTab = ({ project, workspaceId, onModeChanged }: { project: ProjectVi
 
 const ProjectActivityLog = ({ project, workspaceId }: { project: ProjectView; workspaceId: string }) => {
   const { t } = useI18n()
-  const log = useLoad<{ items: ActivityItem[]; nextCursor: string | null }>('listActivity', { workspaceId, limit: 100 })
+  const log = useLoad('listActivity', { workspaceId, limit: 100 })
   if (log.state.status === 'loading') return <Skeleton className="h-40 w-full" />
   if (log.state.status === 'error')
     return (
@@ -123,7 +123,7 @@ export const ProjectPage = () => {
   const navigate = useNavigate()
   const { active } = useWorkspace()
   const uploads = useUploads()
-  const list = useLoad<ProjectList>('listProjects', { workspaceId: active.id })
+  const list = useLoad('listProjects', { workspaceId: active.id })
   const [tab, setTab] = useState('files')
   const [archiving, setArchiving] = useState(false)
   const [mode, setMode] = useState<Mode | null>(null)

@@ -12,7 +12,7 @@ import { InlineAlert } from '#/components/ui/Notice'
 import { PageHeader } from '#/components/ui/PageHeader'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
-import { type AdminAsset, type AdminAssetList, ASSET_UPLOAD, type AssetUsage, type UploadResult } from '#/shared/cmsTypes'
+import { type AdminAsset, ASSET_UPLOAD, type AssetUsage } from '#/shared/cmsTypes'
 import { cmsCall, type CmsFailure, cmsUpload } from './api'
 import { failureText } from './failures'
 import { prepareImage, uploadPrepared } from './imagePrep'
@@ -33,7 +33,7 @@ const UploadButton = ({ onUploaded }: { onUploaded: (asset: AdminAsset) => void 
       setBusy(false)
       return toast({ title: prepared.message(text), tone: 'danger' })
     }
-    const { result, variant } = await uploadPrepared(prepared, (image, variantOf) => cmsUpload<UploadResult>(image, variantOf))
+    const { result, variant } = await uploadPrepared(prepared, (image, variantOf) => cmsUpload(image, variantOf))
     setBusy(false)
     if (!result.ok) return toast({ title: failureText(text, result), tone: 'danger' })
     toast({ title: result.data.duplicate ? text.assets.duplicate : text.assets.uploaded, tone: 'success' })
@@ -73,7 +73,7 @@ const useLibrary = () => {
   useEffect(() => {
     let cancelled = false
     setLibrary({ status: 'loading' })
-    void cmsCall<AdminAssetList>('listAssets').then((result) => {
+    void cmsCall('listAssets', {}).then((result) => {
       if (!cancelled) setLibrary(result.ok ? { status: 'ready', rows: result.data.rows, next: result.data.next } : { status: 'error', failure: result })
     })
     return () => {
@@ -82,7 +82,7 @@ const useLibrary = () => {
   }, [attempt])
   const more = useCallback(async () => {
     if (library.status !== 'ready' || library.next === null) return
-    const result = await cmsCall<AdminAssetList>('listAssets', { cursor: library.next })
+    const result = await cmsCall('listAssets', { cursor: library.next })
     if (result.ok) setLibrary({ status: 'ready', rows: [...library.rows, ...result.data.rows], next: result.data.next })
   }, [library])
   const add = (asset: AdminAsset) => setLibrary((l) => (l.status === 'ready' ? { ...l, rows: [asset, ...l.rows.filter((r) => r.id !== asset.id)] } : l))
@@ -169,7 +169,7 @@ const AssetDetail = ({ asset, onClose, onChanged, onDeleted }: { asset: AdminAss
 
   useEffect(() => {
     let cancelled = false
-    void cmsCall<AssetUsage>('assetUsage', { assetId: asset.id }).then((result) => {
+    void cmsCall('assetUsage', { assetId: asset.id }).then((result) => {
       if (!cancelled && result.ok) setUsage(result.data)
     })
     return () => {
@@ -179,7 +179,7 @@ const AssetDetail = ({ asset, onClose, onChanged, onDeleted }: { asset: AdminAss
 
   const saveAlt = async () => {
     setBusy('alt')
-    const result = await cmsCall<{ alt: string | null }>('updateAssetAlt', { assetId: asset.id, alt })
+    const result = await cmsCall('updateAssetAlt', { assetId: asset.id, alt })
     setBusy(null)
     if (!result.ok) return toast({ title: failureText(text, result), tone: 'danger' })
     toast({ title: text.assets.altSaved, tone: 'success' })
@@ -188,7 +188,7 @@ const AssetDetail = ({ asset, onClose, onChanged, onDeleted }: { asset: AdminAss
 
   const remove = async () => {
     setBusy('delete')
-    const result = await cmsCall<unknown>('deleteAsset', { assetId: asset.id })
+    const result = await cmsCall('deleteAsset', { assetId: asset.id })
     setBusy(null)
     setConfirmDelete(false)
     if (!result.ok) return toast({ title: failureText(text, result), tone: 'danger' })

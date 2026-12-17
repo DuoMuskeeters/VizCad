@@ -1,42 +1,19 @@
 /** Browser-side shapes of the file API answers (src/shared/fileViews.ts has the file views themselves; programs stay server-only). */
 import type { AnyFileView, FileView, GuestFileView } from '#/shared/fileViews'
+import type { AppInput, AppOutput } from '../api'
 
 export type { AnyFileView, FileView, GuestFileView }
 
 export type FileFilter = 'all' | 'recent' | 'starred' | 'mine'
 export type FileSort = 'updated' | 'created' | 'name' | 'size'
 
-export type LinkLevel = 'view' | 'download'
+export type LinkLevel = ShareLinkSummary['level']
+/** Wire shapes, straight from the operations' results (src/server/http/app.ts `AppApi`). */
+export type ShareLinkSummary = AppOutput<'getShareSettings'>['links'][number]
+export type UploadTicket = AppOutput<'requestUpload'>
+export type UploadedFile = AppOutput<'completeUpload'>
 
-export type ShareLinkSummary = {
-  readonly id: string
-  readonly level: LinkLevel
-  /** Unix seconds, or null for a link that does not expire. */
-  readonly expiresAt: number | null
-  readonly hasPassword: boolean
-  readonly legacy: boolean
-  readonly expired: boolean
-}
-
-export type UploadTicket = {
-  readonly uploadId: string
-  readonly url: string
-  readonly headers: Readonly<Record<string, string>>
-  readonly expiresAt: number
-}
-
-export type UploadedFile = {
-  readonly fileId: string
-  readonly name: string
-  readonly extension: string
-  readonly size: number
-  readonly versionNumber: number
-  readonly isNewVersion: boolean
-  /** The largest STEP/IGES/3MF the browser converts to a GLB (`Entitlements.maxConvertBytes`). */
-  readonly maxConvertBytes: number
-}
-
-export type MoveEffects = { readonly links: number; readonly invitations: number; readonly guestGrants: number; readonly memberGrants: number }
+export type MoveEffects = NonNullable<AppInput<'moveFile'>['expected']>
 
 /** A full internal view carries `can.edit`; a guest's view only `download` and `comment`. */
 export const isFullView = (file: AnyFileView): file is FileView => 'projectId' in file

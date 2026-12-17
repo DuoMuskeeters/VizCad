@@ -14,7 +14,7 @@ import { RadioCard, RadioCardGroup } from '#/components/ui/RadioCard'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
 import { useI18n } from '#/i18n'
-import type { ProjectList, ProjectView } from '#/shared/fileViews'
+import type { ProjectView } from '#/shared/fileViews'
 import { ConfirmDialog } from '../team/ConfirmDialog'
 import { failureKey } from '../errors'
 import { formatWhen } from '../files/format'
@@ -61,7 +61,7 @@ const CreateProjectDialog = ({ workspaceId, onClose, onCreated }: { workspaceId:
     setNameError(null)
     setBusy(true)
     setError(null)
-    const result = await call<{ id: string; name: string }>('createProject', {
+    const result = await call('createProject', {
       workspaceId, name: trimmed, accessMode: mode, ...(description.trim() === '' ? {} : { description: description.trim() }),
     })
     setBusy(false)
@@ -201,7 +201,7 @@ export const ProjectsPage = () => {
   const { toast } = useToast()
   const navigate = useNavigate()
   const { active } = useWorkspace()
-  const list = useLoad<ProjectList>('listProjects', { workspaceId: active.id })
+  const list = useLoad('listProjects', { workspaceId: active.id })
   const [text, setText] = useState('')
   const [creating, setCreating] = useState(false)
   const [archiving, setArchiving] = useState<ProjectView | null>(null)

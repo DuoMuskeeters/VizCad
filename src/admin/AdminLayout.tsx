@@ -38,7 +38,7 @@ export const AdminLayout = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     let cancelled = false
     setGate({ status: 'loading' })
-    void cmsCall<{ configured: boolean }>('listPurges', { limit: 1 }).then((result) => {
+    void cmsCall('listPurges', { limit: 1 }).then((result) => {
       if (cancelled) return
       if (result.ok) setGate({ status: 'ready', purgeConfigured: result.data.configured })
       else if (result.status === 401) setGate({ status: 'anonymous' })

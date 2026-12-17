@@ -9,9 +9,10 @@ import { Textarea } from '#/components/ui/Input'
 import { InlineAlert, Notice } from '#/components/ui/Notice'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
-import type { CommentPage, CommentView, FileActivityPage, PendingPin, VersionEntry } from '#/shared/fileViews'
+import type { CommentView, PendingPin, VersionEntry } from '#/shared/fileViews'
 import { useI18n, type I18nKey } from '#/i18n'
 import { failureKey } from '../errors'
+import type { AppOutput } from '../api'
 import { useSession } from '../session'
 import { formatBytes, formatDateTime, formatWhen } from './format'
 import { contentUrl, type FileAbilities } from './types'
@@ -19,14 +20,16 @@ import { useUploads } from './UploadProvider'
 
 const COMMENT_MAX = 4000
 
+type TabOperation = 'listFileActivity' | 'listVersions'
+
 type Load<T> = { readonly status: 'loading' } | { readonly status: 'error'; readonly error: string } | { readonly status: 'ready'; readonly data: T }
 
 /** One call per tab; the error stays inside the tab (docs/03 §2.5: the panel never closes). */
-const useTabData = <T,>(operation: string, workspaceId: string, fileId: string, enabled = true, reloadKey = 0) => {
+const useTabData = <K extends TabOperation>(operation: K, workspaceId: string, fileId: string, enabled = true, reloadKey = 0) => {
   const { call, expire } = useSession()
-  const [state, setState] = useState<Load<T>>({ status: 'loading' })
+  const [state, setState] = useState<Load<AppOutput<K>>>({ status: 'loading' })
   const load = useCallback(async () => {
-    const result = await call<T>(operation, { workspaceId, fileId })
+    const result = await call(operation, { workspaceId, fileId })
     if (result.ok) setState({ status: 'ready', data: result.data })
     else if (result.error === 'Unauthenticated') expire()
     else setState({ status: 'error', error: result.error })
@@ -80,7 +83,7 @@ export const useComments = (workspaceId: string, fileId: string) => {
       const run = after === null ? ++live.current : live.current
       let next = after
       for (let page = 0; page < (after === null ? COMMENT_PAGES : 1); page++) {
-        const result = await call<CommentPage>('listComments', { workspaceId, fileId, limit: COMMENT_PAGE, ...(next === null ? {} : { cursor: next }) })
+        const result = await call('listComments', { workspaceId, fileId, limit: COMMENT_PAGE, ...(next === null ? {} : { cursor: next }) })
         // Another file (or a fresh start) meanwhile: this run's pages are not this list's.
         if (run !== live.current) return
         if (!result.ok) {
@@ -108,7 +111,7 @@ export const useComments = (workspaceId: string, fileId: string) => {
 
   const add = useCallback(
     async (input: { content: string; parentId?: string; anchor?: PendingPin }) => {
-      const result = await call<CommentView>('addComment', {
+      const result = await call('addComment', {
         workspaceId, fileId, content: input.content,
         ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
         ...(input.anchor === undefined ? {} : { anchor: { v: 1, path: input.anchor.path, point: input.anchor.point, version: input.anchor.version } }),
@@ -394,7 +397,7 @@ const ACTIONS = new Set([
 
 export const ActivityTab = ({ workspaceId, fileId, can }: { workspaceId: string; fileId: string; can: FileAbilities }) => {
   const { t, locale } = useI18n()
-  const { state, reload } = useTabData<FileActivityPage>('listFileActivity', workspaceId, fileId, can.edit)
+  const { state, reload } = useTabData('listFileActivity', workspaceId, fileId, can.edit)
   if (!can.edit) return <Notice>{t('file.tab.reasonActivity')}</Notice>
   if (state.status === 'loading') return <TabSkeleton />
   if (state.status === 'error') return <TabError onRetry={() => void reload()} />
@@ -419,7 +422,7 @@ export const ActivityTab = ({ workspaceId, fileId, can }: { workspaceId: string;
 
 /** ---- Versions ---------------------------------------------------------------------------------------------- */
 
-type VersionList = { current: VersionEntry; versions: readonly VersionEntry[] }
+
 
 export const VersionsTab = ({
   workspaceId,
@@ -438,7 +441,7 @@ export const VersionsTab = ({
   const { call } = useSession()
   const { toast } = useToast()
   const uploads = useUploads()
-  const { state, reload } = useTabData<VersionList>('listVersions', workspaceId, fileId, can.viewHistory, reloadKey)
+  const { state, reload } = useTabData('listVersions', workspaceId, fileId, can.viewHistory, reloadKey)
   const [restoring, setRestoring] = useState<string | null>(null)
 
   if (!can.viewHistory) return <Notice>{t('file.tab.reasonHistory')}</Notice>

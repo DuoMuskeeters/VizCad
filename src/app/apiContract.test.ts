@@ -1,0 +1,48 @@
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { makeCmsCall } from '#/admin/api'
+import { type AppOutput, makeCall } from './api'
+
+/**
+ * The client↔server contract (A-F1): operation names, bodies and results come from the server's operation tables.
+ * The `@ts-expect-error` lines are the test: `pnpm typecheck` fails if any of them starts to compile.
+ */
+const recorder = () => {
+  const sent: { url: string; body: unknown }[] = []
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    sent.push({ url: String(input), body: JSON.parse(String(init?.body)) })
+    return Response.json({ ok: true, data: { fileId: 'f1', name: 'b.step' } })
+  }) as typeof fetch
+  return { sent, fetcher }
+}
+
+describe('typed API contract', () => {
+  it('rejects unknown operations, wrong bodies and wrong result fields at compile time', async () => {
+    const { sent, fetcher } = recorder()
+    const call = makeCall(fetcher)
+    const cms = makeCmsCall(fetcher)
+    const typeErrors = () => {
+      // @ts-expect-error: no such operation
+      void call('renameFiles', { workspaceId: 'w', fileId: 'f', name: 'n' })
+      // @ts-expect-error: `name` is required
+      void call('renameFile', { workspaceId: 'w', fileId: 'f' })
+      // @ts-expect-error: unknown body field (the server answers 400 for it)
+      void call('renameFile', { workspaceId: 'w', fileId: 'f', name: 'n', extra: true })
+      // @ts-expect-error: wrong field type
+      void call('listFiles', { workspaceId: 'w', limit: '30' })
+      // @ts-expect-error: no such admin operation
+      void cms('listPost', {})
+      // @ts-expect-error: `level` is a link level
+      void call('createShareLink', { workspaceId: 'w', fileId: 'f', level: 'edit' })
+    }
+    expect(typeof typeErrors).toBe('function')
+
+    const result = await call('renameFile', { workspaceId: 'w', fileId: 'f1', name: 'b.step' })
+    expectTypeOf(result).toExtend<{ ok: true; data: AppOutput<'renameFile'> } | { ok: false }>()
+    if (result.ok) {
+      expectTypeOf(result.data.name).toEqualTypeOf<string>()
+      // @ts-expect-error: not a field of the result
+      void result.data.title
+    }
+    expect(sent).toEqual([{ url: '/api/app/renameFile', body: { workspaceId: 'w', fileId: 'f1', name: 'b.step' } }])
+  })
+})

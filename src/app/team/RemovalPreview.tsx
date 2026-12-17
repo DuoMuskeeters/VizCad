@@ -29,7 +29,7 @@ export const RemovalPreviewList = ({ call, workspaceId, userId }: { call: Call; 
   useEffect(() => {
     let cancelled = false
     setState({ status: 'loading' })
-    void call<RemovalPreview>('previewMemberRemoval', { workspaceId, userId }).then((result) => {
+    void call('previewMemberRemoval', { workspaceId, userId }).then((result) => {
       if (!cancelled) setState(result.ok ? { status: 'ready', preview: result.data } : { status: 'failed' })
     })
     return () => {

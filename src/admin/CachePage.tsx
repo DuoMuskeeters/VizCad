@@ -11,9 +11,9 @@ import { InlineAlert } from '#/components/ui/Notice'
 import { PageHeader } from '#/components/ui/PageHeader'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
-import type { PurgeLogEntry, PurgeLogStatus, PurgeSummary } from '#/shared/cmsTypes'
+import type { PurgeLogEntry, PurgeLogStatus } from '#/shared/cmsTypes'
 import { useAdminInfo } from './AdminLayout'
-import { cmsCall, type CmsFailure } from './api'
+import { cmsCall, type CmsFailure, type CmsInput, type CmsOperation, type CmsOutput } from './api'
 import { failureText } from './failures'
 import { useAdminText } from './text'
 
@@ -63,7 +63,7 @@ export const CachePage = () => {
 
   useEffect(() => {
     let cancelled = false
-    void cmsCall<Queue>('listPurges', { limit: 200 }).then((result) => {
+    void cmsCall('listPurges', { limit: 200 }).then((result) => {
       if (cancelled) return
       setLoad(result.ok ? { status: 'ready', queue: result.data } : { status: 'error', failure: result })
       setSelected(new Set())
@@ -75,9 +75,9 @@ export const CachePage = () => {
 
   const offReason = purgeConfigured ? {} : { disabledReason: text.gate.purgeOff }
 
-  const run = async <T,>(kind: NonNullable<typeof busy>, operation: string, body: Record<string, unknown>, done: (data: T) => string) => {
+  const run = async <K extends CmsOperation>(kind: NonNullable<typeof busy>, operation: K, body: CmsInput<K>, done: (data: CmsOutput<K>) => string) => {
     setBusy(kind)
-    const result = await cmsCall<T>(operation, body)
+    const result = await cmsCall(operation, body)
     setBusy(null)
     if (!result.ok) {
       if (kind === 'urls' && result.error === 'ValidationError') return setUrlError(text.cache.invalidUrls)
@@ -115,7 +115,7 @@ export const CachePage = () => {
             <Button
               variant="primary"
               loading={busy === 'drain'}
-              onClick={() => void run<{ purge: PurgeSummary }>('drain', 'drainPurges', {}, (d) => text.cache.drained(d.purge.done, d.purge.queued))}
+              onClick={() => void run('drain', 'drainPurges', {}, (d) => text.cache.drained(d.purge.done, d.purge.queued))}
               {...offReason}
             >
               {text.cache.drain}
@@ -138,7 +138,7 @@ export const CachePage = () => {
               </Button>
               <Button
                 loading={busy === 'retry'}
-                onClick={() => void run<{ retried: number }>('retry', 'retryPurges', { ids: chosen }, (d) => text.cache.retried(d.retried))}
+                onClick={() => void run('retry', 'retryPurges', { ids: chosen }, (d) => text.cache.retried(d.retried))}
                 {...(chosen.length === 0 ? { disabledReason: text.cache.onlyFailed } : offReason)}
               >
                 {text.cache.retry}
@@ -146,7 +146,7 @@ export const CachePage = () => {
               <Button
                 variant="danger-quiet"
                 loading={busy === 'clear'}
-                onClick={() => void run<{ cleared: number }>('clear', 'clearPurges', { ids: chosen }, (d) => text.cache.cleared(d.cleared))}
+                onClick={() => void run('clear', 'clearPurges', { ids: chosen }, (d) => text.cache.cleared(d.cleared))}
                 {...(chosen.length === 0 ? { disabledReason: text.cache.onlyFailed } : {})}
               >
                 {text.cache.clear}
@@ -234,7 +234,7 @@ export const CachePage = () => {
             onClick={() => {
               const list = urls.split('\n').map((u) => u.trim()).filter((u) => u !== '')
               if (list.length === 0 || list.length > 100) return setUrlError(text.cache.manualHint)
-              void run<{ urls: number }>('urls', 'purgeUrls', { urls: list }, (d) => text.cache.manualDone(d.urls)).then(() => setUrls(''))
+              void run('urls', 'purgeUrls', { urls: list }, (d) => text.cache.manualDone(d.urls)).then(() => setUrls(''))
             }}
             {...offReason}
           >
@@ -266,7 +266,7 @@ export const CachePage = () => {
                 variant="danger"
                 loading={busy === 'host'}
                 onClick={() =>
-                  void run<unknown>('host', 'purgeHost', {}, () => text.cache.hostDone).then(() => setConfirmHost(false))
+                  void run('host', 'purgeHost', {}, () => text.cache.hostDone).then(() => setConfirmHost(false))
                 }
               >
                 {text.cache.hostAction}

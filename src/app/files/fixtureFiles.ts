@@ -359,7 +359,7 @@ export const createFilesFixture = (role: Role, scenario: FilesScenario = 'normal
       case 'createShareLink': {
         if (link && !link.expired) return fail(409, 'LinkConflict')
         const expiresAt = typeof body['expiresAt'] === 'number' ? body['expiresAt'] : null
-        link = { id: 'l1', level: body['level'] === 'download' ? 'download' : 'view', expiresAt, hasPassword: typeof body['password'] === 'string', legacy: false, expired: false }
+        link = { id: 'l1', level: body['level'] === 'download' ? 'download' : 'view', expiresAt, hasPassword: typeof body['password'] === 'string', createdAt: now(), updatedAt: now(), legacy: false, expired: false }
         const linked = find(body['fileId'])
         if (linked) linked.link = 'active'
         return ok({ link, url: 'https://viz-cad.com/s/k8F2mQ-example-token' })

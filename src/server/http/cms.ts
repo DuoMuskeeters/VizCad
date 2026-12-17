@@ -44,23 +44,25 @@ export type CmsServices = Db | Auth | RateLimit | AppConfig | Cache | Storage
 type Decodable = Schema.Top & { readonly DecodingServices: never }
 type Fields = { readonly [key: string]: Decodable }
 
-interface Operation {
+/** `I` is the JSON body the client sends, `O` the `data` it gets back: both only exist for `CmsApi` (type level). */
+interface Operation<I = unknown, O = unknown> {
   /** Writes count against the `cmsWrite` limit (per admin and per IP) before the body is read. */
   readonly write: boolean
   /** Body cap in bytes (default 16 KiB); a post draft carries its markdown. */
   readonly maxBytes?: number
-  readonly run: (body: unknown, caller: Caller) => Effect.Effect<unknown, AppError, CmsServices>
+  readonly run: (body: unknown, caller: Caller) => Effect.Effect<O, AppError, CmsServices>
+  readonly '~input'?: I
 }
 
 const decode = <S extends Decodable>(schema: S, body: unknown) =>
   Schema.decodeUnknownEffect(schema)(body, { onExcessProperty: 'error' }).pipe(Effect.mapError(() => new ValidationError({ message: 'invalid request body' })))
 
-const op = <F extends Fields>(
+const op = <F extends Fields, O>(
   write: boolean,
   fields: F,
-  run: (input: Schema.Struct<F>['Type'], caller: Caller) => Effect.Effect<unknown, AppError, CmsServices>,
+  run: (input: Schema.Struct<F>['Type'], caller: Caller) => Effect.Effect<O, AppError, CmsServices>,
   maxBytes?: number,
-): Operation => ({
+): Operation<Schema.Struct<F>['Encoded'], O> => ({
   write,
   ...(maxBytes === undefined ? {} : { maxBytes }),
   run: (body, caller) => decode(Schema.Struct(fields), body).pipe(Effect.flatMap((input) => run(input, caller))),
@@ -71,7 +73,7 @@ const op = <F extends Fields>(
  * so the body must be an object with no keys: a record whose values can never decode.
  */
 const NoBody = Schema.Record(Schema.String, Schema.Never)
-const noInput = (write: boolean, run: () => Effect.Effect<unknown, AppError, CmsServices>): Operation => ({
+const noInput = <O>(write: boolean, run: () => Effect.Effect<O, AppError, CmsServices>): Operation<Record<string, never>, O> => ({
   write,
   run: (body) => decode(NoBody, body).pipe(Effect.flatMap(run)),
 })
@@ -125,7 +127,7 @@ const PurgeIds = Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 1, ma
  * The cache screen's queue and purges (6a: docs/12 §3.2 `listPurges`, `drainPurges`, `purgeUrls`, plus a site hostname
  * purge), the posts (6c), authors and images (6c-2), site texts, page SEO and settings (6d), legal documents (6e).
  */
-const operations: Readonly<Record<string, Operation>> = {
+const operations = {
   listPurges: op(false, { limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 }))) }, (input) =>
     listPurges({ limit: input.limit ?? 50 })),
   drainPurges: noInput(true, () => drainPurges()),
@@ -236,9 +238,20 @@ const operations: Readonly<Record<string, Operation>> = {
   // Contact form messages (6d-2): read only.
   listContactMessages: op(false, { page: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10_000 }))) }, (input) =>
     listContactMessages({ page: input.page ?? 1 })),
-}
+} satisfies Readonly<Record<string, Operation>>
 
+const table: Readonly<Record<string, Operation>> = operations
 export const cmsOperationNames = Object.keys(operations)
+
+/**
+ * The typed contract of `POST /api/cms/<operation>` (`import type` on the client: erased, no server code ships), plus
+ * the image upload `POST /api/cms/assets` (an image, or with `?variant=800&of=` its 800 px copy).
+ */
+export type CmsApi = {
+  readonly [K in keyof typeof operations]: (typeof operations)[K] extends Operation<infer I, infer O> ? { readonly input: I; readonly output: O } : never
+}
+export type CmsUploadOutput = Effect.Success<ReturnType<typeof uploadAsset>>
+export type CmsVariantOutput = Effect.Success<ReturnType<typeof uploadVariant>>
 
 const PREFIX = '/api/cms/'
 const UPLOAD = 'assets'
@@ -279,7 +292,7 @@ export const cmsProgram = (request: Request) =>
     const { pathname } = url
     const name = pathname.startsWith(PREFIX) ? pathname.slice(PREFIX.length) : ''
     const upload = name === UPLOAD
-    const operation = Object.hasOwn(operations, name) ? operations[name] : undefined
+    const operation = Object.hasOwn(table, name) ? table[name] : undefined
     if (operation === undefined && !upload) return yield* new ResourceUnavailable()
     const { trustedOrigins } = yield* AppConfig
     yield* checkMutationRequest(request, trustedOrigins, upload ? UPLOAD_TYPES : undefined)

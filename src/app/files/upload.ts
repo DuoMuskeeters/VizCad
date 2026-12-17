@@ -3,8 +3,8 @@
  * No React and no `effect` here. The type check before uploading is user experience only; the server's `completeUpload` decides.
  */
 import { extensionOf, fileTypeOfExtension, hasValidSignature, isValidFileName, SIGNATURE_BYTES, signatureNeedsTail } from '#/shared/fileTypes'
-import type { AppResult, Call } from '../api'
-import type { UploadedFile, UploadTicket } from './types'
+import type { Call } from '../api'
+import type { UploadedFile } from './types'
 
 export type UploadFailureReason =
   | 'unsupported'
@@ -124,7 +124,7 @@ export const runUpload = async (input: RunUploadInput): Promise<UploadOutcome> =
   const local = await checkBeforeUpload(file)
   if (local !== null) return failed(local)
 
-  const requested: AppResult<UploadTicket> = await call<UploadTicket>('requestUpload', {
+  const requested = await call('requestUpload', {
     workspaceId,
     name: file.name,
     size: file.size,
@@ -157,6 +157,6 @@ export const runUpload = async (input: RunUploadInput): Promise<UploadOutcome> =
   }
   input.onProgress(1)
 
-  const completed = await call<UploadedFile>('completeUpload', { uploadId: ticket.uploadId, etag: sent.etag })
+  const completed = await call('completeUpload', { uploadId: ticket.uploadId, etag: sent.etag })
   return completed.ok ? { ok: true, file: completed.data } : failed(reasonOf(completed))
 }

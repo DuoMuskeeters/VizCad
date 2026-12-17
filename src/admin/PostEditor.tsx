@@ -13,7 +13,7 @@ import { SwitchRow } from '#/components/ui/Switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/Tabs'
 import { useToast } from '#/components/ui/Toast'
 import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
-import { type AdminPost, type DraftSaved, POST_LIMITS, type PublishResult, type RenderWarnings, SEO_HINTS, type TranslationFields } from '#/shared/cmsTypes'
+import { type AdminPost, POST_LIMITS, type PublishResult, type RenderWarnings, SEO_HINTS, type TranslationFields } from '#/shared/cmsTypes'
 import { paths } from '#/shared/marketingRoutes'
 import { useAdminInfo } from './AdminLayout'
 import { AssetPicker, ImageField } from './AssetsPage'
@@ -105,7 +105,7 @@ export const PostEditor = ({ postId, locale }: { postId: string; locale: Locale 
 
   useEffect(() => {
     let cancelled = false
-    void cmsCall<AdminPost>('getPostAdmin', { postId }).then((result) => {
+    void cmsCall('getPostAdmin', { postId }).then((result) => {
       if (cancelled) return
       setLoad(result.ok ? { status: 'ready', post: result.data } : { status: 'error', failure: result })
     })
@@ -177,7 +177,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
   /** Saves this locale's draft when it changed; resolves to the revision to publish with, or null on failure. */
   const save = async (): Promise<number | null> => {
     if (!dirtyLocales.includes(locale)) return revisions[locale]
-    const result = await cmsCall<DraftSaved>('saveDraft', { postId: post.id, locale, fields: form, revision: revisions[locale] })
+    const result = await cmsCall('saveDraft', { postId: post.id, locale, fields: form, revision: revisions[locale] })
     if (!result.ok) {
       fail(result)
       return null
@@ -219,7 +219,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
    * later save of it meets `ContentConflict` instead of overwriting the newer server copy.
    */
   const refresh = async (saved?: { locale: Locale; fields: TranslationFields; revision: number }) => {
-    const result = await cmsCall<AdminPost>('getPostAdmin', { postId: post.id })
+    const result = await cmsCall('getPostAdmin', { postId: post.id })
     if (!result.ok) return
     const now = latest.current
     const kept = LOCALES.flatMap((l) => {
@@ -250,7 +250,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
     setBusy('publish')
     const revision = await save()
     if (revision === null) return setBusy(null)
-    const result = await cmsCall<PublishResult>('publishTranslation', { postId: post.id, locale, revision })
+    const result = await cmsCall('publishTranslation', { postId: post.id, locale, revision })
     setBusy(null)
     if (!result.ok) return fail(result)
     purgeDone(result.data, text.editor.published)
@@ -259,7 +259,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
 
   const unpublish = async (confirm: boolean) => {
     setBusy('unpublish')
-    const result = await cmsCall<PublishResult>('unpublishTranslation', { postId: post.id, locale, confirm })
+    const result = await cmsCall('unpublishTranslation', { postId: post.id, locale, confirm })
     setBusy(null)
     setConfirmUnpublish(null)
     if (!result.ok) {
@@ -274,7 +274,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
   useEffect(() => {
     if (purging === null || purging === 0) return
     const id = setTimeout(() => {
-      void cmsCall<{ purge: { queued: number } }>('drainPurges').then((result) => {
+      void cmsCall('drainPurges', {}).then((result) => {
         if (!result.ok) return setPurging(null)
         setPurging(result.data.purge.queued)
         setDrains((n) => n + 1)
@@ -505,7 +505,7 @@ const MetaPanel = ({ post, onSaved, onConflict }: { post: AdminPost; onSaved: ()
 
   const submit = async () => {
     setBusy(true)
-    const result = await cmsCall<PublishResult>('updatePostMeta', { postId: post.id, category, tags: splitList(tags), authorId, coverAssetId, removeCover, featured, tableOfContents: toc, revision: post.revision })
+    const result = await cmsCall('updatePostMeta', { postId: post.id, category, tags: splitList(tags), authorId, coverAssetId, removeCover, featured, tableOfContents: toc, revision: post.revision })
     setBusy(false)
     if (!result.ok) {
       if (result.error === 'ContentConflict') return onConflict()
@@ -566,7 +566,7 @@ const Lifecycle = ({ post, onChanged, onDeleted }: { post: AdminPost; onChanged:
 
   const act = async (operation: 'archivePost' | 'restorePost' | 'deletePost') => {
     setBusy(true)
-    const result = await cmsCall<unknown>(operation, { postId: post.id })
+    const result = await cmsCall(operation, { postId: post.id })
     setBusy(false)
     setAsk(null)
     if (!result.ok) return toast({ title: failureText(text, result), tone: 'danger' })

@@ -139,7 +139,7 @@ const Wizard = () => {
     setBusy(true)
     setError(null)
     // A retry after a failed switch must not create a second workspace.
-    const result = created ? { ok: true as const, data: created } : await call<WorkspaceSummary>('createWorkspace', { name: name.trim() })
+    const result = created ? { ok: true as const, data: created } : await call('createWorkspace', { name: name.trim() })
     if (!result.ok) {
       setBusy(false)
       return setError(t(failureKey(result)))

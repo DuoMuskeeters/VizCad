@@ -127,7 +127,7 @@ const Body = ({ invite }: { invite: InviteKind }) => {
   useEffect(() => {
     if (!signedIn) return
     let cancelled = false
-    void call<InvitationDetails>('getInvitation', invite.kind === 'member' ? { invitationId: invite.id } : { token: invite.token }).then((result) => {
+    void call('getInvitation', invite.kind === 'member' ? { invitationId: invite.id } : { token: invite.token }).then((result) => {
       if (cancelled) return
       if (result.ok) return setLoaded({ status: 'ready', details: result.data })
       if (result.error === 'Unauthenticated') return window.location.reload()
@@ -187,8 +187,8 @@ const Body = ({ invite }: { invite: InviteKind }) => {
     setBusy(true)
     const result =
       invite.kind === 'member'
-        ? await call<{ workspaceId: string }>('acceptInvitation', { invitationId: invite.id })
-        : await call<{ workspaceId: string }>('acceptGuestInvitation', { token: invite.token })
+        ? await call('acceptInvitation', { invitationId: invite.id })
+        : await call('acceptGuestInvitation', { token: invite.token })
     if (!result.ok) {
       setBusy(false)
       if (result.error === 'Unauthenticated') return window.location.reload()
@@ -197,7 +197,7 @@ const Body = ({ invite }: { invite: InviteKind }) => {
     // Land in the workspace that just opened; a failed switch still leaves the person in the app.
     await call('switchWorkspace', { workspaceId: result.data.workspaceId })
     // Someone who joins by invitation has no use for the sign-up onboarding.
-    await call('completeOnboarding')
+    await call('completeOnboarding', {})
     toast({ title: t('app.invite.joined'), tone: 'success' })
     void navigate({ to: '/app' })
   }

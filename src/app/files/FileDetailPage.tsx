@@ -238,7 +238,7 @@ export const FileDetailPage = () => {
   const latest = useRef<Promise<void>>(Promise.resolve())
   const read = useCallback((onError: 'show' | 'keep'): Promise<void> => {
     const mine = ++reads.current
-    const done: Promise<void> = call<AnyFileView>('getFile', { workspaceId: active.id, fileId: id }).then((result) => {
+    const done: Promise<void> = call('getFile', { workspaceId: active.id, fileId: id }).then((result) => {
       if (mine !== reads.current) return latest.current
       if (result.ok) setState({ status: 'ready', file: result.data })
       else if (result.error === 'Unauthenticated') expire()

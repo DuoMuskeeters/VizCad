@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AppFailure } from './api'
+import type { AppFailure, AppInput, AppOperation, AppOutput } from './api'
 import { useSession } from './session'
 
 export type LoadState<T> =
@@ -8,9 +8,9 @@ export type LoadState<T> =
   | { readonly status: 'ready'; readonly data: T }
 
 /** One read operation of `/api/app/*`, loaded on mount and whenever its body changes; a newer request wins over a slower older one. */
-export const useLoad = <T,>(operation: string, body: Record<string, unknown>) => {
+export const useLoad = <K extends AppOperation>(operation: K, body: AppInput<K>) => {
   const { call, expire } = useSession()
-  const [state, setState] = useState<LoadState<T>>({ status: 'loading' })
+  const [state, setState] = useState<LoadState<AppOutput<K>>>({ status: 'loading' })
   const generation = useRef(0)
   const key = JSON.stringify(body)
 
@@ -18,7 +18,9 @@ export const useLoad = <T,>(operation: string, body: Record<string, unknown>) =>
     async (keep: boolean) => {
       const mine = ++generation.current
       if (!keep) setState({ status: 'loading' })
-      const result = await call<T>(operation, JSON.parse(key) as Record<string, unknown>)
+      // The body by value (`key`), so a new object with the same fields does not reload.
+      const same: AppInput<K> = JSON.parse(key)
+      const result = await call(operation, same)
       if (mine !== generation.current) return
       if (result.ok) setState({ status: 'ready', data: result.data })
       else if (result.error === 'Unauthenticated') expire()
@@ -31,5 +33,5 @@ export const useLoad = <T,>(operation: string, body: Record<string, unknown>) =>
     void load(false)
   }, [load])
 
-  return { state, reload: () => load(true), retry: () => load(false), set: (data: T) => setState({ status: 'ready', data }) }
+  return { state, reload: () => load(true), retry: () => load(false), set: (data: AppOutput<K>) => setState({ status: 'ready', data }) }
 }

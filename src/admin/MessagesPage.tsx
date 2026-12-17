@@ -57,7 +57,7 @@ export const MessagesPage = () => {
   useEffect(() => {
     let cancelled = false
     setLoad({ status: 'loading' })
-    void cmsCall<MessageList>('listContactMessages', { page }).then((result) => {
+    void cmsCall('listContactMessages', { page }).then((result) => {
       if (!cancelled) setLoad(result.ok ? { status: 'ready', list: result.data } : { status: 'error', failure: result })
     })
     return () => {

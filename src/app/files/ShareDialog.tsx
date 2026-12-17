@@ -49,7 +49,7 @@ const LinkSection = ({ file, workspaceId }: { file: ShareTarget; workspaceId: st
 
   useEffect(() => {
     let cancelled = false
-    void call<{ links: ShareLinkSummary[] }>('getShareSettings', { workspaceId, fileId: file.id }).then((result) => {
+    void call('getShareSettings', { workspaceId, fileId: file.id }).then((result) => {
       if (cancelled) return
       if (result.ok) apply(result.data.links[0] ?? null)
       else setState({ status: 'error' })
@@ -74,7 +74,7 @@ const LinkSection = ({ file, workspaceId }: { file: ShareTarget; workspaceId: st
   const turnOn = async () => {
     setBusy(true)
     setError(null)
-    const result = await call<{ link: ShareLinkSummary; url: string }>('createShareLink', { workspaceId, fileId: file.id, level: 'view', expiresAt: nowSeconds() + DEFAULT_LINK_DAYS * DAY })
+    const result = await call('createShareLink', { workspaceId, fileId: file.id, level: 'view', expiresAt: nowSeconds() + DEFAULT_LINK_DAYS * DAY })
     setBusy(false)
     if (!result.ok) return fail(result)
     setUrl(result.data.url)
@@ -95,7 +95,7 @@ const LinkSection = ({ file, workspaceId }: { file: ShareTarget; workspaceId: st
   const update = async (change: { level?: LinkLevel; expiresAt?: number | null; password?: string | null }) => {
     setBusy(true)
     setError(null)
-    const result = await call<{ links: ShareLinkSummary[] }>('updateShareLink', { workspaceId, fileId: file.id, ...change })
+    const result = await call('updateShareLink', { workspaceId, fileId: file.id, ...change })
     setBusy(false)
     if (!result.ok) return fail(result)
     apply(result.data.links[0] ?? null)
@@ -104,7 +104,7 @@ const LinkSection = ({ file, workspaceId }: { file: ShareTarget; workspaceId: st
 
   const copy = async () => {
     setError(null)
-    const result = await call<{ url: string }>('copyShareLink', { workspaceId, fileId: file.id })
+    const result = await call('copyShareLink', { workspaceId, fileId: file.id })
     if (!result.ok) return fail(result)
     setUrl(result.data.url)
     try {

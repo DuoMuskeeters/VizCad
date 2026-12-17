@@ -10,14 +10,13 @@ import { PageHeader } from '#/components/ui/PageHeader'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/Tabs'
 import { useI18n, type I18nKey } from '#/i18n'
-import type { SharedByMeItem, SharedWithMeItem } from '#/shared/fileViews'
 import { formatBytes, formatDay, formatWhen, tileText } from '../files/format'
 import { ShareDialog, type ShareTarget } from '../files/ShareDialog'
 import { usePagedList } from '../usePagedList'
 import { useWorkspace } from '../workspace'
 
 /** A paged shared list (`listSharedWithMe` / `listSharedByMe`), loaded when its tab first opens. */
-const useShared = <T extends { readonly id: string }>(operation: 'listSharedWithMe' | 'listSharedByMe', workspaceId: string) => usePagedList<T>(operation, { workspaceId, limit: 30 })
+const useShared = <K extends 'listSharedWithMe' | 'listSharedByMe'>(operation: K, workspaceId: string) => usePagedList(operation, { workspaceId, limit: 30 })
 
 const Rows = () => (
   <div role="status" aria-busy="true" className="grid gap-px pt-2">
@@ -57,7 +56,7 @@ const byMeColumns = 'app:grid-cols-[minmax(0,1fr)_130px_120px_130px_150px]'
 
 const WithMe = ({ workspaceId }: { workspaceId: string }) => {
   const { t, locale } = useI18n()
-  const list = useShared<SharedWithMeItem>('listSharedWithMe', workspaceId)
+  const list = useShared('listSharedWithMe', workspaceId)
   if (list.state.status === 'loading') return <Rows />
   if (list.state.status === 'error') return <Failure title={t('shared.error.title')} onRetry={() => void list.retry()} />
   if (list.state.items.length === 0 && list.state.nextCursor === null) return <EmptyState icon={<Share2 />} title={t('shared.empty.withMe.title')} description={t('shared.empty.withMe.lead')} />
@@ -109,7 +108,7 @@ const WithMe = ({ workspaceId }: { workspaceId: string }) => {
 
 const ByMe = ({ workspaceId }: { workspaceId: string }) => {
   const { t, locale } = useI18n()
-  const list = useShared<SharedByMeItem>('listSharedByMe', workspaceId)
+  const list = useShared('listSharedByMe', workspaceId)
   const [managing, setManaging] = useState<ShareTarget | null>(null)
   if (list.state.status === 'loading') return <Rows />
   if (list.state.status === 'error') return <Failure title={t('shared.error.title')} onRetry={() => void list.retry()} />
