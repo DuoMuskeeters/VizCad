@@ -97,6 +97,13 @@ const isTypeOnlyImport = (node: ts.ImportDeclaration): boolean => {
   )
 }
 
+const isTypeOnlyExport = (node: ts.ExportDeclaration): boolean =>
+  node.isTypeOnly ||
+  (node.exportClause !== undefined &&
+    ts.isNamedExports(node.exportClause) &&
+    node.exportClause.elements.length > 0 &&
+    node.exportClause.elements.every((element) => element.isTypeOnly))
+
 /** Value imports of a file: static imports and re-exports (type-only ones skipped), `import('…')`, and `new Worker(new URL('…', import.meta.url))`. */
 const importsOf = (file: string): ReadonlyArray<Import> => {
   const found: Array<Import> = []
@@ -106,7 +113,7 @@ const importsOf = (file: string): ReadonlyArray<Import> => {
   visit(source, (node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       if (!isTypeOnlyImport(node)) found.push({ specifier: node.moduleSpecifier.text, dynamic: false, serverSide: false, line: lineOf(node) })
-    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier) && !node.isTypeOnly) {
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier) && !isTypeOnlyExport(node)) {
       found.push({ specifier: node.moduleSpecifier.text, dynamic: false, serverSide: false, line: lineOf(node) })
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const [arg] = node.arguments

@@ -52,7 +52,7 @@ const syntaxRules = {
   'server-date-now': [{ selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: 'Use Clock (TestClock in tests).' }],
   'core-layering': [
     { selector: "MemberExpression[object.name='schema'][property.name=/^(member|organization|invitation)$/]", message: 'Core knows only workspaceId + a permission result (A-F3).' },
-    { selector: 'TemplateElement[value.raw=/\\bFROM member\\b|\\bJOIN member\\b/]', message: 'Tenancy SQL belongs in a tenancy module (A-F3).' },
+    { selector: 'TemplateElement[value.raw=/\\b(FROM|JOIN)\\s+(member|organization|invitation)\\b/i]', message: 'Tenancy SQL belongs in a tenancy module (A-F3).' },
     { selector: "ImportSpecifier[imported.name='defaultPlan']", message: 'Plan limits only through the Entitlements service (A-F3).' },
   ],
   'includes-cast': [{ selector: "CallExpression[callee.property.name='includes'][callee.object.type='TSAsExpression']", message: 'Use a type guard over the value list (A-F5).' }],
@@ -110,6 +110,7 @@ export default tseslint.config(
       // Burn-down.
       '@typescript-eslint/consistent-type-assertions': ['warn', { assertionStyle: 'never' }],
       '@typescript-eslint/no-non-null-assertion': 'warn',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'warn',
       'max-lines': ['warn', { max: 500, skipBlankLines: true, skipComments: true }],
       ...syntax('home-path', 'warn'),
     },
