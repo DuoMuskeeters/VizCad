@@ -92,6 +92,10 @@ describe('POST /api/app/<operation>', () => {
       assert.strictEqual((yield* call(post('inviteMember', { workspaceId: 'acme', email: 'not-an-email', role: 'member' }, { cookie: 'session=tok-bob' }))).status, 400)
       assert.strictEqual((yield* call(post('inviteMember', { workspaceId: 'acme', email: 'x@example.com', role: 'owner' }, { cookie: 'session=tok-bob' }))).status, 400)
       assert.strictEqual((yield* call(post('inviteGuest', { workspaceId: 'acme', email: 'x@example.com', accessExpiresAt: T0 + 60 }, { cookie: 'session=tok-bob' }))).status, 400)
+      for (const name of ['listMyWorkspaces', 'currentWorkspace', 'completeOnboarding']) {
+        assert.strictEqual((yield* call(post(name, { extra: 1 }))).status, 400, `${name} extra key`)
+        assert.strictEqual((yield* call(post(name, []))).status, 400, `${name} array`)
+      }
     })))
 
   it.effect('timestamps and the activity cursor are bounded: beyond year 2100 is 400', () =>

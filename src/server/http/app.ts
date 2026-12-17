@@ -104,16 +104,33 @@ const op = <F extends Fields, O>(
   limit?: Operation['limit'],
 ): Operation<Schema.Struct<F>['Encoded'], O> => opResult(fields, (input, ctx) => run(input, ctx).pipe(Effect.map((data) => ({ data }))), limit)
 
+/**
+ * An operation without input. `Schema.Struct({})` accepts any object (and arrays) even with `onExcessProperty: 'error'`,
+ * so the body must be an object with no keys: a record whose values can never decode.
+ */
+const NoBody = Schema.Record(Schema.String, Schema.Never)
+const noInput = <O>(
+  run: (ctx: Context) => Effect.Effect<O, AppError, AppServices>,
+  limit?: Operation['limit'],
+): Operation<Record<string, never>, O> => ({
+  ...(limit === undefined ? {} : { limit }),
+  run: (body, ctx) =>
+    decode(NoBody, body).pipe(
+      Effect.flatMap(() => run(ctx)),
+      Effect.map((data) => ({ data })),
+    ),
+})
+
 const operations = {
   // Workspaces
   createWorkspace: op({ name: Name }, (input, { caller }) => createWorkspace(caller, { name: input.name.trim() })),
-  listMyWorkspaces: op({}, (_, { caller }) => listMyWorkspaces(caller)),
-  currentWorkspace: op({}, (_, { caller, activeWorkspaceId }) =>
+  listMyWorkspaces: noInput(({ caller }) => listMyWorkspaces(caller)),
+  currentWorkspace: noInput(({ caller, activeWorkspaceId }) =>
     Effect.gen(function* () {
       const workspaceId = yield* selectWorkspace(caller, activeWorkspaceId)
       return { workspaceId, needsOnboarding: yield* needsOnboarding(caller) }
     })),
-  completeOnboarding: op({}, (_, { caller }) => completeOnboarding(caller)),
+  completeOnboarding: noInput(({ caller }) => completeOnboarding(caller)),
   switchWorkspace: opResult(Workspace, (input, { caller, request }) =>
     switchWorkspace(caller, request.headers, input.workspaceId).pipe(Effect.map(({ workspaceId, headers }) => ({ data: { workspaceId }, headers }))),
   ),

@@ -37,6 +37,12 @@ describe('typed API contract', () => {
       void call('switchWorkspace', {})
       // @ts-expect-error: unknown body field on switchWorkspace
       void call('switchWorkspace', { bogus: 123 })
+      // @ts-expect-error: no-body operations reject extra keys
+      void call('listMyWorkspaces', { extra: 1 })
+      // @ts-expect-error: no-body operations reject extra keys
+      void call('currentWorkspace', { workspaceId: 'w' })
+      // @ts-expect-error: no-body operations reject extra keys
+      void call('completeOnboarding', { done: true })
     }
     expect(typeof typeErrors).toBe('function')
 
