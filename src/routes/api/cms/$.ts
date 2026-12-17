@@ -1,12 +1,22 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { allMethods, serverRoute } from '../../-server'
 
 /** Admin CMS API: every method lands here; src/server/http/cms.ts answers 404 for unknown operations and 403 for non-POST. */
-const cms = serverRoute(
-  () => import('#/server/http/entry.cmsAdmin'),
-  ({ handleCms }, { request }, { env }) => handleCms(request, env),
-)
+const cms = async ({ request }: { request: Request }) => {
+  // Server-only modules are loaded here so they never reach the client bundle.
+  const [{ env }, { handleCms }] = await Promise.all([import('cloudflare:workers'), import('#/server/http/entry.cmsAdmin')])
+  return handleCms(request, env)
+}
 
 export const Route = createFileRoute('/api/cms/$')({
-  server: { handlers: allMethods(cms) },
+  server: {
+    handlers: {
+      GET: cms,
+      POST: cms,
+      PUT: cms,
+      PATCH: cms,
+      DELETE: cms,
+      OPTIONS: cms,
+      HEAD: cms,
+    },
+  },
 })
