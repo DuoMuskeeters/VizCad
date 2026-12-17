@@ -178,6 +178,19 @@ export default tseslint.config(
     },
   },
   {
+    files: [...SERVER, 'scripts/**/*.ts'],
+    ignores: TESTS,
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
+  {
+    files: [...SERVER, 'scripts/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+    },
+  },
+  {
     files: TESTS,
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'off',

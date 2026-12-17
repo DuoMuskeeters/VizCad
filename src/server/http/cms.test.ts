@@ -39,7 +39,7 @@ const call = (request: Request) =>
   Effect.gen(function* () {
     const context = yield* Effect.context<CmsServices>()
     const response = yield* cmsResponse(request, Layer.succeedContext(context), meta)
-    const body = yield* Effect.promise(() => response.json() as Promise<{ ok: boolean; data?: unknown; error?: string; reason?: string; fields?: Array<string>; field?: string; max?: number }>)
+    const body = yield* Effect.promise(() => response.json<{ ok: boolean; data?: unknown; error?: string; reason?: string; fields?: Array<string>; field?: string; max?: number }>())
     return { status: response.status, body, headers: response.headers }
   })
 

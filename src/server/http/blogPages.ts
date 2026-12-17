@@ -32,7 +32,7 @@ const page = <A, R extends Db | AppConfig>(operation: string, program: Effect.Ef
   Effect.gen(function* () {
     const { siteUrl } = yield* AppConfig
     const data = yield* program
-    return { ok: true, siteOrigin: siteUrl.origin, data } as PageResult<A>
+    return { ok: true, siteOrigin: siteUrl.origin, data } satisfies PageResult<A>
   }).pipe(
     // Provided first, so a layer failure (config) is caught below like any other error.
     Effect.provide(layer),

@@ -13,6 +13,7 @@
  */
 import { and, eq, isNotNull, or, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
+import { byLocale } from '#/i18n/locales'
 import { isMarketingKey, keysOfGroup, type MarketingKey, missingKeys, textDef } from '#/i18n/marketing'
 import { type AdminPage, type AdminPageList, PAGE_SEO_LIMITS, type PageChanged, type PageSeoFields, SEO_PAGES } from '#/shared/cmsTypes'
 import { LOCALES, type Locale, pagePaths } from '#/shared/marketingRoutes'
@@ -69,27 +70,22 @@ export const listPages = Effect.fn('listPages')(function* () {
   const published = texts.filter((row) => row.value !== null)
   const pages = SEO_PAGES.map((pageKey): AdminPage => {
     const groupKeys = new Set<string>(keysOfGroup(pageKey))
-    const locales = Object.fromEntries(
-      LOCALES.map((locale) => {
-        const row = seo.find((r) => r.pageKey === pageKey && r.locale === locale)
-        const fields = (title: string | null | undefined, description: string | null | undefined, og: string | null | undefined): PageSeoFields => ({
-          title: title ?? null,
-          description: description ?? null,
-          ogAssetId: og ?? null,
-        })
-        return [
-          locale,
-          {
-            live: locale === 'en' || row?.live === true,
-            missing: missingKeys(pageKey, locale, publishedLookup(published, locale)),
-            seo: fields(row?.title, row?.description, row?.ogAssetId),
-            draft: fields(row?.draftTitle, row?.draftDescription, row?.draftOgAssetId),
-            publishedAt: row?.publishedAt == null ? null : toUnixSeconds(row.publishedAt),
-            textDrafts: texts.filter((t) => t.locale === locale && t.hasDraft !== null && groupKeys.has(t.key)).length,
-          },
-        ]
-      }),
-    ) as AdminPage['locales']
+    const locales = byLocale((locale) => {
+      const row = seo.find((r) => r.pageKey === pageKey && r.locale === locale)
+      const fields = (title: string | null | undefined, description: string | null | undefined, og: string | null | undefined): PageSeoFields => ({
+        title: title ?? null,
+        description: description ?? null,
+        ogAssetId: og ?? null,
+      })
+      return {
+        live: locale === 'en' || row?.live === true,
+        missing: missingKeys(pageKey, locale, publishedLookup(published, locale)),
+        seo: fields(row?.title, row?.description, row?.ogAssetId),
+        draft: fields(row?.draftTitle, row?.draftDescription, row?.draftOgAssetId),
+        publishedAt: row?.publishedAt == null ? null : toUnixSeconds(row.publishedAt),
+        textDrafts: texts.filter((t) => t.locale === locale && t.hasDraft !== null && groupKeys.has(t.key)).length,
+      }
+    })
     return {
       pageKey,
       path: pagePaths[pageKey],

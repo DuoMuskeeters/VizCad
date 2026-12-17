@@ -41,14 +41,14 @@ const sortColumn = (sort: FileSort) => {
 /** Keyset cursor `<id>|<sort value>`; the id never contains `|`, the value may. */
 const encodeCursor = (id: string, value: string | number) => `${id}|${value}`
 
-const decodeCursor = (cursor: string, sort: FileSort) => {
+const decodeCursor = (cursor: string, sort: FileSort): Effect.Effect<{ readonly id: string; readonly value: string | number }, ValidationError> => {
   const bar = cursor.indexOf('|')
   const id = cursor.slice(0, bar)
   const raw = cursor.slice(bar + 1)
   if (bar < 1) return Effect.fail(new ValidationError({ message: 'invalid cursor' }))
-  if (sort === 'name') return Effect.succeed({ id, value: raw as string | number })
+  if (sort === 'name') return Effect.succeed({ id, value: raw })
   const value = Number(raw)
-  return Number.isSafeInteger(value) && raw !== '' ? Effect.succeed({ id, value: value as string | number }) : Effect.fail(new ValidationError({ message: 'invalid cursor' }))
+  return Number.isSafeInteger(value) && raw !== '' ? Effect.succeed({ id, value }) : Effect.fail(new ValidationError({ message: 'invalid cursor' }))
 }
 
 const likePattern = (query: string) => `%${query.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`

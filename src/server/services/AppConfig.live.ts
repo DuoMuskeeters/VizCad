@@ -147,7 +147,7 @@ const trustedOrigins = (e: Env) =>
       Effect.map((url) => url.origin),
       Effect.mapError(() => new ConfigError({ message: 'TRUSTED_ORIGINS: every entry must be an http(s) URL' })),
     ),
-  ).pipe(Effect.map((extra) => new Set([e.SITE_URL.origin, ...extra]) as ReadonlySet<string>))
+  ).pipe(Effect.map((extra): ReadonlySet<string> => new Set([e.SITE_URL.origin, ...extra])))
 
 const authSettings = (e: Env) => {
   const rehashPasswords = e.PASSWORD_REHASH === '1'

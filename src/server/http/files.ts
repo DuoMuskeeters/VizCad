@@ -53,7 +53,7 @@ const decodeId = (value: string) =>
 
 /** Bytes (or a 416 with no body) exactly as the program decided; the status and headers are not touched here. */
 export const deliveryResponse = (delivery: Delivery) =>
-  new Response(delivery.body as BodyInit | null, { status: delivery.status, headers: delivery.headers as HeadersInit })
+  new Response(delivery.body as BodyInit | null, { status: delivery.status, headers: { ...delivery.headers } })
 
 const sealed = (data: unknown) =>
   Response.json({ ok: true, data }, { status: 200, headers: { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } })

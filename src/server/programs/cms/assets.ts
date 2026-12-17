@@ -134,7 +134,7 @@ const usageOf = Effect.fnUntraced(function* (row: AssetRow) {
         .limit(20),
     ]),
   )
-  const flagRow = (flags[0] ?? {}) as Record<string, number>
+  const flagRow = flags[0] ?? {}
   return { places: conditions.map(([place]) => place).filter((place) => Number(flagRow[place] ?? 0) > 0), posts } satisfies AssetUsage
 })
 

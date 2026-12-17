@@ -333,8 +333,15 @@ const purgeContext = Effect.fnUntraced(function* (postId: string) {
     entry.slugs[row.locale] = row.slug
     byPost.set(row.postId, entry)
   }
-  const visibleCount = new Map<Locale, number>(blogLocales.map((locale, i) => [locale, (counts[i] as ReadonlyArray<{ n: number }> | undefined)?.[0]?.n ?? 0]))
-  return { candidates: [...byPost.values()] as ReadonlyArray<RelatedCandidate>, visibleCount }
+  const visibleCount = new Map<Locale, number>(
+    blogLocales.map((locale, i) => {
+      const bucket = counts[i]
+      const first = Array.isArray(bucket) ? bucket[0] : undefined
+      return [locale, typeof first === 'object' && first !== null && 'n' in first && typeof first.n === 'number' ? first.n : 0]
+    }),
+  )
+  const candidates: ReadonlyArray<RelatedCandidate> = [...byPost.values()]
+  return { candidates, visibleCount }
 })
 
 const pagesOf = (n: number) => Math.max(1, Math.ceil(n / POSTS_PER_PAGE))

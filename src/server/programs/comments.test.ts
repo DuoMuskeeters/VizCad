@@ -4,7 +4,7 @@ import { TestClock } from 'effect/testing'
 import { eq } from 'drizzle-orm'
 import * as schema from '../db/schema'
 import type { FilePage } from '../../shared/fileViews'
-import { decidePermission, type WorkspaceRole } from '../permissions'
+import { decidePermission } from '../permissions'
 import { Db } from '../services/Db'
 import { defaultPlan } from '../services/Entitlements'
 import { caller, programLayer, rows, seedFile, seedMember, seedUploaderGrant, seedUser, seedWorkspace, T0 } from '../testing/fixtures'
@@ -104,7 +104,7 @@ describe('listComments visibility', () => {
             ...base,
             action: {
               kind: 'viewComment', authorUserId: c.userId, authorScopeAtWrite: c.authorScopeAtWrite,
-              authorRole: (members.find((m) => m.userId === c.userId && m.organizationId === 'acme')?.role ?? null) as WorkspaceRole | null,
+              authorRole: members.find((m) => m.userId === c.userId && m.organizationId === 'acme')?.role ?? null,
             },
           }).allowed)
           .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())

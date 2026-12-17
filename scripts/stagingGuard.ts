@@ -51,8 +51,7 @@ export const checkStagingConfig = (config: WranglerLike): ReadonlyArray<string> 
     if (bucket['bucket_name'] !== STAGING.r2Bucket) problems.push(`R2 bucket ${JSON.stringify(bucket['bucket_name'])} is not ${STAGING.r2Bucket}`)
   }
 
-  const vars = typeof config.vars === 'object' && config.vars !== null ? (config.vars as Record<string, unknown>) : {}
-  for (const [name, value] of Object.entries(vars)) {
+  for (const [name, value] of Object.entries(typeof config.vars === 'object' && config.vars !== null ? config.vars : {})) {
     if (name.startsWith('R2_BUCKET') && value !== STAGING.r2Bucket) problems.push(`var ${name} is ${JSON.stringify(value)}`)
   }
 

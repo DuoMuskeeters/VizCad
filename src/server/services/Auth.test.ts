@@ -302,7 +302,7 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
       yield* signUp('ada@example.com')
       yield* verify
       const cookie = jar(yield* signIn('ada@example.com'))
-      const session = () => handle(get('get-session', cookie)).pipe(Effect.flatMap((r) => Effect.promise(() => r.json() as Promise<{ user?: { email: string } } | null>)))
+      const session = () => handle(get('get-session', cookie)).pipe(Effect.flatMap((r) => Effect.promise(() => r.json<{ user?: { email: string } } | null>())))
       assert.strictEqual((yield* session())?.user?.email, 'ada@example.com')
       d1.sqlite.exec('update user set banned = 1')
       assert.isNull(yield* session())
@@ -380,7 +380,7 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
         // A sibling subdomain's `Domain=` cookie with a longer path is sent first; neither session may be picked.
         for (const header of [`${planted}; ${own}`, `${own}; ${planted}`, `${own}; ${own}`]) {
           assert.isTrue(Option.isNone(yield* Auth.use((a) => a.readSession(new Headers({ cookie: header })))), header)
-          const body = yield* handle(get('get-session', header)).pipe(Effect.flatMap((r) => Effect.promise(() => r.json() as Promise<unknown>)))
+          const body = yield* handle(get('get-session', header)).pipe(Effect.flatMap((r) => Effect.promise(() => r.json<unknown>())))
           assert.isNull(body, header)
           // The SDK's own endpoints get the header without the repeated cookie, so they see no session either.
           assert.strictEqual((yield* handle(get('list-sessions', header))).status, 401, header)

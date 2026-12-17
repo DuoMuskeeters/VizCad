@@ -329,7 +329,10 @@ export const getPublicAuthor = Effect.fn('getPublicAuthor')(function* (locale: L
 
 /** The newest public posts in `locale` (RSS, llms.txt), newest first. */
 export const latestPosts = Effect.fn('latestPosts')(function* (locale: Locale, limit: number) {
-  if (!requireBlogLocale(locale)) return [] as ReadonlyArray<PostCard>
+  if (!requireBlogLocale(locale)) {
+    const empty: ReadonlyArray<PostCard> = []
+    return empty
+  }
   const db = yield* Db
   const rows = yield* db.use((d) => cardQuery(d).where(visible(locale)).orderBy(desc(t.publishedAt), t.postId).limit(limit))
   return rows.map(toCard)
@@ -346,7 +349,10 @@ export interface SitemapPost {
 /** Every public post translation in `locales`, for sitemaps (one query; alternates come from the same rows). */
 export const sitemapPosts = Effect.fn('sitemapPosts')(function* (locales: ReadonlyArray<Locale>) {
   const open = locales.filter(requireBlogLocale)
-  if (open.length === 0) return [] as ReadonlyArray<SitemapPost>
+  if (open.length === 0) {
+    const empty: ReadonlyArray<SitemapPost> = []
+    return empty
+  }
   const db = yield* Db
   const rows = yield* db.use((d) =>
     d
