@@ -1,0 +1,45 @@
+name: Check
+
+on:
+  push:
+    branches:
+      - rewrite
+      - 'rewrite-*'
+  pull_request:
+    branches:
+      - rewrite
+      - 'rewrite-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        # Reads the pinned version from package.json `packageManager` (pnpm@10.33.3).
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check (migrations, typecheck, tests)
+        run: pnpm check
+
+      - name: Build
+        run: pnpm build
