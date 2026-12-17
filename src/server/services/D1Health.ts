@@ -12,6 +12,7 @@ export const healthResponse = (d1: D1Database, requestId: string | null): Promis
     .then(
       (row) => (row?.ok === 1 ? Response.json({ ok: true }, { status: 200, headers }) : Response.json({ ok: false }, { status: 503, headers })),
       () => {
+        // eslint-disable-next-line no-console -- Effect-free health check (CLAUDE.md): a fixed line, no payload
         console.error(`health: D1 unavailable (request ${requestId ?? 'none'})`)
         return Response.json({ ok: false }, { status: 503, headers })
       },

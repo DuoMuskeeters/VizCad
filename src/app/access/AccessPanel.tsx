@@ -76,7 +76,7 @@ export const AccessPanel = ({ workspaceId, target }: { workspaceId: string; targ
   const targetKey = target.kind === 'file' ? target.fileId : target.projectId
   const operation = useMemo(
     () => ops(call, workspaceId, target),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `targetKey` stands for `target` (a new object each render)
     [call, workspaceId, target.kind, targetKey],
   )
 

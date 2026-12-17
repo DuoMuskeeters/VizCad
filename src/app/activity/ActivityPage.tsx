@@ -25,7 +25,7 @@ const ActivityLog = () => {
   const [type, setType] = useState<ActivityCategory>('all')
   const [person, setPerson] = useState(EVERYONE)
 
-  const loaded = first.state.status === 'ready' ? first.state.items : []
+  const loaded = useMemo(() => (first.state.status === 'ready' ? first.state.items : []), [first.state])
   const nextCursor = first.state.status === 'ready' ? first.state.nextCursor : null
   const loadingMore = first.state.status === 'ready' && first.state.loadingMore
 

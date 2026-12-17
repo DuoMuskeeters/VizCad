@@ -83,6 +83,7 @@ export const authOptions = (input: AuthOptionsInput) => {
     logger: {
       level: 'error',
       log: (level, message) => {
+        // eslint-disable-next-line no-console -- better-auth's logger hook: only its fixed message text
         if (level === 'error') console.error(`[better-auth] ${message}`)
       },
     },

@@ -24,5 +24,7 @@ export const Route = createFileRoute('/{-$locale}/blog/page/$page')({
   headers: ({ loaderData }) => pageHeaders(loaderData),
   head: ({ loaderData, params }) => listHead(loaderData, params.locale ?? 'en'),
   notFoundComponent: BlogNotFound,
-  component: () => <BlogList result={Route.useLoaderData()} locale={Route.useParams().locale ?? 'en'} />,
+  component: function BlogListPage() {
+    return <BlogList result={Route.useLoaderData()} locale={Route.useParams().locale ?? 'en'} />
+  },
 })

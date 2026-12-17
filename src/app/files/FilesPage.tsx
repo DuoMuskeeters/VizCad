@@ -87,13 +87,13 @@ export const FilesPage = ({ project }: { project?: { readonly id: string } }) =>
   }, [text])
 
   const list = useFileList(active.id, { filter, query: debounced, sort, direction: sort === 'name' ? 'asc' : 'desc' }, project?.id)
-  const items = list.state.status === 'ready' ? list.state.items : []
+  const items = useMemo(() => (list.state.status === 'ready' ? list.state.items : []), [list.state])
 
   // A finished upload shows up in the list without a manual refresh.
   const { reload } = list
   useEffect(() => {
     if (uploads.finished > 0) void reload()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a newly finished upload reloads, not a new `reload`
   }, [uploads.finished])
 
   // Selection only keeps files that are still in the list (filters and deletions change it).

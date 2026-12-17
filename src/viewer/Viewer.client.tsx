@@ -385,8 +385,7 @@ const Viewer = ({
       scene.current?.dispose()
       scene.current = null
     }
-    // The label is set once; a language switch while the viewer is open keeps the first text until the next open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the label is set once; a language switch keeps the first text until the next open
   }, [sceneKey])
 
   // One load per attempt: download → (GLB: GLTFLoader | source: Worker) → three objects. Leaving the page or Cancel stops both.

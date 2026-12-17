@@ -29,12 +29,41 @@ Kimlik bilgisi ortam değişkenlerinden okunur (`CLOUDFLARE_API_TOKEN`, `CLOUDFL
 
 ```sh
 pnpm infra:plan                  # build + alchemy plan --stage staging (hiçbir şey uygulanmaz)
-pnpm deploy:staging:alchemy      # build + alchemy deploy --stage staging (onay sorar)
+pnpm deploy:staging:alchemy      # kapılı staging yayını + alchemy deploy --stage staging (onay sorar)
 pnpm deploy:staging:alchemy --yes
-pnpm deploy:staging              # Wrangler yolu, yedek olarak çalışır durumda
+pnpm deploy:staging              # kapılı staging yayını (Wrangler yolu, yedek olarak çalışır durumda)
+pnpm staging:cpu                 # yayındaki vizcad-rewrite Worker'ı için son 24 saatlik CPU P50/P99 bütçe denetimi
 ```
 
-İkisi de `scripts/staging.ts` üzerinden gider: `CLOUDFLARE_ENV` silinir, build'in hedefi staging guard'dan geçer, sahne her zaman `staging` verilir, telemetri kapalıdır. Yalnız `--adopt`, `--yes`, `--detailed` geçer. `alchemy.run.ts` başka bir sahne adıyla çalışmayı reddeder.
+İki yayın komutu da `scripts/staging.ts` üzerinden gider: `CLOUDFLARE_ENV` silinir, build'in hedefi staging guard'dan geçer, sahne her zaman `staging` verilir, telemetri kapalıdır. Alchemy'ye yalnız `--adopt`, `--yes`, `--detailed` geçer; kapı geçersiz kılma bayrakları (`--allow-dirty`, `--allow-branch`) yalnız `scripts/staging.ts` tarafından tüketilir. `alchemy.run.ts` başka bir sahne adıyla çalışmayı reddeder.
+
+### 2.1 Yayın kapıları (V-F12)
+
+`pnpm deploy:staging:alchemy` ve `pnpm deploy:staging`, yayından önce ve sonra aşağıdaki kapıları sırayla koşturur; ilk başarısızlıkta durur, kalan adımları `SKIP` olarak işaretler ve sonunda özet tablo basar (`scripts/stagingGates.ts`):
+
+1. **`git`:** Çalışma ağacı temiz ve aktif branch `rewrite` olmalıdır (istisnai durumlar için açıkça `--allow-dirty` ve/veya `--allow-branch` verilebilir).
+2. **`check`:** `pnpm check` (`check:migrations`, `tsc --noEmit`, `vitest run`).
+3. **`migrations`:** Salt-okunur `wrangler d1 migrations list vizcad-staging --remote` çalıştırılır. Bekleyen migration varsa adları listelenir ve yayın durdurulur; uygulama ayrı ve açık bir komut olarak kalır (`pnpm db:migrate:staging`).
+4. **`build`:** `pnpm build` çalıştırılır, üretilen `.wrangler/deploy/config.json` yönlendirmesi ve `dist/server/wrangler.json` `stagingGuard` ile doğrulanır.
+5. **`target` (yalnız Alchemy):** `CLOUDFLARE_ACCOUNT_ID` staging hesabı ve `vizcad-staging` D1 kimliği doğrulanır.
+6. **`deploy`:** `alchemy deploy --stage staging` (veya Wrangler yolunda `wrangler deploy`). `--yes` etkileşimsiz kullanım için korunur.
+7. **`smoke:health`:** `https://staging.viz-cad.com/api/health` 200 ve `{"ok":true}` döndürmelidir.
+8. **`smoke:routes`:** `/`, `/pricing` ve `/sign-in` (yönlendirme izlenmeden) 200 döndürmelidir.
+9. **`smoke:cache`:** Pazarlama sayfasına (`/faq`) ardışık iki istek atılır; ilk istekte `x-vizcad-cache` (`miss` veya `hit`), ikinci istekte `x-vizcad-cache: hit` dönmelidir (`src/server/services/EdgeCache.ts`).
+
+### 2.2 CI iş akışı (`.github/workflows/check.yml`)
+
+`rewrite` ve `rewrite-*` branch'lerine her `push` ve `pull_request`'te GitHub Actions üzerinde secret gerektirmeden (yayın yapmadan) şu adımlar çalışır: `package.json` `packageManager` alanındaki `pnpm` 10 sürümü, `.node-version` ile eşleşen Node sürümü, pnpm store önbelleği, `pnpm install --frozen-lockfile`, `pnpm check` ve `pnpm build`.
+
+### 2.3 Staging CPU bütçe denetimi (`pnpm staging:cpu`, V-F1)
+
+Workers Free planı istek başına 10 ms CPU sınırı uygular. `scripts/staging-cpu.ts`, Cloudflare GraphQL Analytics API (`workersInvocationsAdaptive`, `scriptName: "vizcad-rewrite"`) üzerinden son N saatteki (varsayılan `--hours=24`, isteğe bağlı `--minutes=N` veya `--json`) yol başına `cpuTimeP50` / `cpuTimeP99` değerlerini ve `exceededCpu` durumlarını okur; betikteki bütçe tablosuyla karşılaştırır (bütçe aşımı veya `exceededCpu > 0` durumunda çıkış kodu 1).
+
+```sh
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... pnpm staging:cpu --hours=6
+```
+
+`CLOUDFLARE_API_TOKEN` ve `CLOUDFLARE_ACCOUNT_ID` yalnızca ortam değişkenlerinden okunur; hiçbir zaman çıktıya veya hata mesajlarına yazdırılmaz. Staging kabul betiklerinden (`scripts/staging-verify-*.sh`) sonra `--minutes=30` ile koşturulması önerilir.
 
 Planda Worker her seferinde `update` görünür: her build yeni bir build id taşır. D1 ve R2'nin `noop` olması beklenir; başka bir şey görünürse uygulamadan önce bakılır.
 

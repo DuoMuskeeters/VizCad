@@ -10,5 +10,7 @@ export const Route = createFileRoute('/{-$locale}/contact/failed')({
   loader: ({ params }) => cmsPageLoader('contact', params.locale ?? 'en'),
   headers: () => RESULT_HEADERS,
   head: ({ loaderData }) => resultHead(loaderData, 'contact.failed.title', 'Message not sent'),
-  component: () => <ContactResultPage locale={Route.useParams().locale ?? 'en'} result={Route.useLoaderData()} failure={Route.useSearch().reason} />,
+  component: function ContactFailedPage() {
+    return <ContactResultPage locale={Route.useParams().locale ?? 'en'} result={Route.useLoaderData()} failure={Route.useSearch().reason} />
+  },
 })

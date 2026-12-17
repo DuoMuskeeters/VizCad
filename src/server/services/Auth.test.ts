@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { Effect, Layer, Option, Redacted, Ref } from 'effect'
 import { vi } from 'vitest'
 import * as schema from '../db/schema'
+import { allowErrorLogs } from '#/test/logs'
 import { openMemoryD1, type MemoryD1 } from '../testing/memoryD1'
 import * as AppConfig from './AppConfig'
 import { Auth, MemoryAuth, memory, type SelectableWorkspaceId } from './Auth'
@@ -74,6 +75,7 @@ const google = (claims: { sub: string; email: string; email_verified: boolean })
 
 const rows = <T>(d1: MemoryD1, sql: string) => d1.sqlite.prepare(sql).all() as Array<T>
 
+
 describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
   it.effect('mail is deferred: the response does not wait for the send', () => {
     const deferred: Array<() => Promise<void>> = []
@@ -90,6 +92,7 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
   })
 
   it.effect('sign-up, verification, sign-in and session: verification is required and idempotent', () => {
+    allowErrorLogs()
     const { d1, layer } = setup()
     return Effect.gen(function* () {
       assert.strictEqual((yield* signUp('Ada@Example.com')).status, 200)
@@ -128,6 +131,7 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
   })
 
   it.effect('a banned user gets no session (password and Google); an expired ban does not block', () => {
+    allowErrorLogs()
     const { d1, layer } = setup()
     return Effect.gen(function* () {
       yield* signUp('ada@example.com')
@@ -156,6 +160,7 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
   })
 
   it.effect('password reset ends other sessions and does not verify the email', () => {
+    allowErrorLogs()
     const { d1, layer } = setup()
     return Effect.gen(function* () {
       yield* signUp('ada@example.com')
@@ -198,6 +203,7 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
   })
 
   it.effect('Google pre-account takeover: an unverified password account is never linked, verified or signed into', () => {
+    allowErrorLogs()
     const { d1, layer } = setup()
     return Effect.gen(function* () {
       // The attacker registers the victim's address with a password they know.
@@ -220,6 +226,7 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
   })
 
   it.effect('Google does not auto-link a verified password account either; unverified Google emails are refused', () => {
+    allowErrorLogs()
     const { d1, layer } = setup()
     return Effect.gen(function* () {
       yield* signUp('ada@example.com')
@@ -235,6 +242,7 @@ describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
   })
 
   it.effect('Google: a previously linked account whose email is still unverified (legacy data) is refused', () => {
+    allowErrorLogs()
     const { d1, layer } = setup()
     d1.sqlite.exec(`
       insert into user (id, name, email, emailVerified, createdAt, updatedAt) values ('u1', 'Old', 'old@example.com', 0, 1, 1);
@@ -510,6 +518,7 @@ describe('login passwords: PBKDF2 for new hashes, scrypt verify, one-time rehash
     })
 
   it.effect('sign-up writes p1$10000$; sign-in works with it; a wrong password is 401', () => {
+    allowErrorLogs()
     const { d1, layer } = setup()
     return Effect.gen(function* () {
       yield* signUp('ada@example.com')
@@ -531,6 +540,7 @@ describe('login passwords: PBKDF2 for new hashes, scrypt verify, one-time rehash
   })
 
   it.effect('a legacy scrypt account signs in and its hash becomes p1$ (flag on); it keeps signing in', () => {
+    allowErrorLogs()
     const { d1, layer } = setup(undefined, withRehash(true))
     return Effect.gen(function* () {
       const legacy = yield* legacyAccount(d1)
@@ -556,6 +566,7 @@ describe('login passwords: PBKDF2 for new hashes, scrypt verify, one-time rehash
   })
 
   it.effect('malformed stored hashes are a plain 401, never a 500 and never a rewrite', () => {
+    allowErrorLogs()
     const { d1, layer } = setup(undefined, withRehash(true))
     return Effect.gen(function* () {
       yield* signUp('ada@example.com')
@@ -585,6 +596,7 @@ describe('login passwords: PBKDF2 for new hashes, scrypt verify, one-time rehash
   })
 
   it.effect('a password reset and a password change write p1$', () => {
+    allowErrorLogs()
     const { d1, layer } = setup(undefined, withRehash(true))
     return Effect.gen(function* () {
       yield* legacyAccount(d1)
@@ -602,6 +614,7 @@ describe('login passwords: PBKDF2 for new hashes, scrypt verify, one-time rehash
   })
 
   it.effect('changing a legacy password: the rewrite of the old hash never overwrites the new one', () => {
+    allowErrorLogs()
     const { d1, layer } = setup(undefined, withRehash(true))
     return Effect.gen(function* () {
       yield* legacyAccount(d1)

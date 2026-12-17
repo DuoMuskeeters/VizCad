@@ -315,7 +315,7 @@ export const FileDetailPage = () => {
       void load()
       setVersionKey((key) => key + 1)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a newly finished upload reloads, not a new `load`
   }, [finishedHere])
 
   // Another model (a new version, another file) or Preparing (no viewer, so no model): the studio starts over at once
@@ -386,7 +386,7 @@ export const FileDetailPage = () => {
   const sentPins = marks.some((mark) => mark.id !== '')
   const ensureTools = tools.ensure
   useEffect(() => {
-    if (wantPins) ensureTools()
+    if (wantPins) void ensureTools()
   }, [wantPins, ensureTools])
   const liveTools = tools.tools
   useEffect(() => {

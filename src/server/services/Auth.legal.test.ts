@@ -1,5 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Layer } from 'effect'
+import { allowErrorLogs } from '#/test/logs'
 import { openMemoryD1, type MemoryD1 } from '../testing/memoryD1'
 import * as AppConfig from './AppConfig'
 import { Auth } from './Auth'
@@ -84,6 +85,7 @@ describe('legal acceptance at sign-up (docs/12 §8.3)', () => {
   })
 
   it.effect('a failing acceptance write never fails the sign-up', () => {
+    allowErrorLogs()
     const { d1, layer } = setup()
     return Effect.gen(function* () {
       publish(d1, 'terms', 'en', 1)

@@ -2,9 +2,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import { FileDetailPage } from './FileDetailPage'
+import { allowErrorLogsMatching } from '#/test/logs'
 import { failure, renderApp } from './testApp'
 import { UploadProvider } from './UploadProvider'
 
+
+// jsdom has no WebGL: the lazily loaded viewer reports it and shows its fallback.
+allowErrorLogsMatching(/THREE\.WebGLRenderer: .*Error creating WebGL context/)
 vi.mock('@tanstack/react-router', async () => (await import('./routerMock')).routerMock)
 // jsdom has no WebGL: answer like a browser without it (quietly, instead of jsdom's "not implemented" log).
 HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext']
