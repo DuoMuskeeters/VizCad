@@ -21,6 +21,13 @@ describe('domain value lists (A-F4, A-F5)', () => {
   it('every role has its own label and every invitable role its own hint', () => {
     expect(new Set(WORKSPACE_ROLES.map(roleKey)).size).toBe(WORKSPACE_ROLES.length)
     expect(new Set(INVITABLE_ROLES.map(roleHintKey)).size).toBe(INVITABLE_ROLES.length)
+    const rejected = () => {
+      // @ts-expect-error: owner is not an invitable role
+      void roleHintKey('owner')
+      // @ts-expect-error: guest is not an invitable role
+      void roleHintKey('guest')
+    }
+    expect(typeof rejected).toBe('function')
   })
 
   it('an exhaustive switch falls back for a value outside its union', () => {
