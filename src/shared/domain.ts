@@ -37,9 +37,6 @@ export type ProjectAccessMode = (typeof PROJECT_ACCESS_MODES)[number]
 export const WORKSPACE_KINDS = ['personal', 'company'] as const
 export type WorkspaceKind = (typeof WORKSPACE_KINDS)[number]
 
-/** Legal documents (the CMS `legal_documents` kinds and the `/legal/{kind}` pages). */
-export const LEGAL_KINDS = ['privacy', 'terms', 'cookies', 'subprocessors', 'kvkk'] as const
-
 /** A type guard for one of the list's values: `isOneOf(LOCALES)(value)` instead of `(LOCALES as …).includes(value)`. */
 export const isOneOf =
   <const T>(list: ReadonlyArray<T>) =>

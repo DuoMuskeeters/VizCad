@@ -1,5 +1,5 @@
 import type { I18nKey } from '#/i18n'
-import { INVITABLE_ROLES, type InvitableRole, isOneOf, unreachable } from '#/shared/domain'
+import { ACCESS_LEVELS, INVITABLE_ROLES, type InvitableRole, isOneOf, unreachable } from '#/shared/domain'
 import type { Role, WorkspaceSummary } from './api'
 
 export const roleKey = (role: Role): I18nKey => {
@@ -33,6 +33,7 @@ export const roleHintKey = (role: InvitableRole): I18nKey => {
 }
 
 export type { InvitableRole }
+export { ACCESS_LEVELS }
 /** A role picker's value (a plain string from the control) narrowed to the roles it offers. */
 export const isInvitableRole = isOneOf(INVITABLE_ROLES)
 

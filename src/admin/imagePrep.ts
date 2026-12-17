@@ -1,7 +1,6 @@
 import { type AdminAsset, ASSET_UPLOAD, type UploadResult } from '#/shared/cmsTypes'
 import type { CmsResult } from './api'
 import type { AdminText } from './text'
-import { isOneOf } from '#/shared/domain'
 
 /**
  * Image preparation before upload (docs/12 §7.3), in the browser. SVG and other types are refused here with the
@@ -46,7 +45,7 @@ const encode = async (bitmap: ImageBitmap, size: Size) => {
 
 export const prepareImage = async (file: File): Promise<Prepared> => {
   if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) return { ok: false, message: (t) => t.assets.svgRefused }
-  if (!isOneOf(ASSET_UPLOAD.types)(file.type)) return { ok: false, message: (t) => t.assets.typeRefused }
+  if (!ASSET_UPLOAD.types.some((type) => type === file.type)) return { ok: false, message: (t) => t.assets.typeRefused }
   let bitmap: ImageBitmap
   try {
     // The EXIF orientation is applied (the default): sizes here are the displayed ones, as the server stores them.

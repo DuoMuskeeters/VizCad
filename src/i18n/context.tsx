@@ -1,5 +1,5 @@
 import { createContext, use, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react'
-import { DEFAULT_LOCALE, isLocale, type Locale } from './locales'
+import { DEFAULT_LOCALE, LOCALES, type Locale } from './locales'
 import { dictionaries, servedLocale, type AppLocale, type I18nKey } from './dict'
 import { formatText } from './format'
 
@@ -18,7 +18,8 @@ const getInitialLocale = (): Locale => {
   if (typeof window === 'undefined') return DEFAULT_LOCALE
   try {
     const saved = localStorage.getItem('vizcad_locale')
-    if (isLocale(saved)) return saved
+    const found = LOCALES.find((locale) => locale === saved)
+    if (found) return found
     const nav = navigator.language?.toLowerCase()
     if (nav?.startsWith('tr')) return 'tr'
     if (nav?.startsWith('de')) return 'de'

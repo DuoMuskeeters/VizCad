@@ -5,13 +5,13 @@ import {
   FILE_ACCESS_SOURCES,
   GUEST_LEVELS,
   INVITABLE_ROLES,
-  LEGAL_KINDS,
   LINK_LEVELS,
   PROJECT_ACCESS_MODES,
   WORKSPACE_KINDS,
   WORKSPACE_ROLES,
 } from "../../shared/domain";
 import { LOCALES } from "../../i18n/locales";
+import { legalKinds } from "../../shared/marketingRoutes";
 
 // The domain lists come from one module (A-F5); the CHECK constraints below are generated from them.
 const workspaceKinds = WORKSPACE_KINDS;
@@ -32,7 +32,7 @@ export const derivativeStates = ["ready", "failed", "too_large"] as const;
 export const storageDeletionReasons = ["upload_rejected", "upload_expired", "upload_canceled", "purged", "trash_retention"] as const;
 export const cmsLocales = LOCALES;
 export const cmsAssetMimes = ["image/webp", "image/png", "image/jpeg", "image/gif", "image/avif"] as const;
-export const legalKinds = LEGAL_KINDS;
+export { legalKinds };
 export const cachePurgeKinds = ["url", "host"] as const;
 export const securityEvents = ["sign_in_succeeded", "sign_in_failed", "password_reset_requested", "link_opened", "link_password_failed", "file_downloaded"] as const;
 
