@@ -316,7 +316,7 @@ export const deleteAsset = Effect.fn('deleteAsset')(function* (input: { readonly
   )
   const storage = yield* Storage
   yield* storage.delete([...new Set([row.r2Key, ...Object.values(row.variants ?? {}), ...variantKeysOf(row)])]).pipe(
-    Effect.catch(() => Effect.logWarning('cms asset object delete failed').pipe(Effect.annotateLogs({ asset: row.id }))),
+    Effect.catchTag('StorageError', () => Effect.logWarning('cms asset object delete failed').pipe(Effect.annotateLogs({ asset: row.id }))),
   )
   return { deleted: true }
 })

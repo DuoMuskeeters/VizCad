@@ -40,6 +40,7 @@ export const readBody = (request: Request, maxBytes: number = MAX_BODY_BYTES) =>
       catch: () => new ValidationError({ message: 'unreadable body' }),
     })
     if (text === null) return yield* new PayloadTooLarge()
+    // eslint-disable-next-line vizcad/server-json-parse -- HTTP JSON body boundary; callers validate the unknown payload with Schema.
     return yield* Effect.try({ try: (): unknown => JSON.parse(text), catch: () => new ValidationError({ message: 'invalid JSON' }) })
   })
 

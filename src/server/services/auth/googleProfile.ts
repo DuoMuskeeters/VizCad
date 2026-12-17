@@ -31,35 +31,36 @@ export interface GoogleUserInfo {
 /** An existing user with this (lowercase) email: None, or whether its email is verified. */
 export type FindUserByEmail = (email: string) => Effect.Effect<Option.Option<{ readonly emailVerified: boolean }>, unknown>
 
-const decodeBase64Url = (segment: string) =>
+const ClaimsJson = Schema.fromJsonString(Claims)
+
+const decodeBase64UrlText = (segment: string) =>
   Effect.try({
     try: () => {
       const padded = segment.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(segment.length / 4) * 4, '=')
-      return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(padded), (c) => c.charCodeAt(0)))) as unknown
+      return new TextDecoder().decode(Uint8Array.from(atob(padded), (c) => c.charCodeAt(0)))
     },
     catch: () => 'malformed-id-token' as const,
   })
 
-export const googleUserInfo = (idToken: string | undefined, findUser: FindUserByEmail) =>
-  Effect.gen(function* () {
-    const payload = (idToken ?? '').split('.')[1]
-    if (payload === undefined) return null
-    const claims = yield* decodeBase64Url(payload).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Claims)))
-    if (claims.email_verified !== true && claims.email_verified !== 'true') return null
-    const email = claims.email.trim().toLowerCase()
-    const existing = yield* findUser(email)
-    if (Option.isSome(existing) && !existing.value.emailVerified) return null
-    return {
-      user: {
-        id: claims.sub,
-        name: claims.name ?? email,
-        email,
-        ...(claims.picture === undefined ? {} : { image: claims.picture }),
-        emailVerified: true as const,
-      },
-      data: claims,
-    } satisfies GoogleUserInfo
-  }).pipe(
-    // Anything unexpected (bad token, database trouble) is a refusal, never a sign-in.
-    Effect.catch(() => Effect.succeed(null)),
-  )
+export const googleUserInfo = Effect.fnUntraced(function* (idToken: string | undefined, findUser: FindUserByEmail) {
+  const payload = (idToken ?? '').split('.')[1]
+  if (payload === undefined) return null
+  // Anything unexpected (malformed token, invalid claims, database trouble) fails closed to null, never a sign-in.
+  const claims = yield* Effect.option(decodeBase64UrlText(payload).pipe(Effect.flatMap(Schema.decodeUnknownEffect(ClaimsJson))))
+  if (Option.isNone(claims)) return null
+  if (claims.value.email_verified !== true && claims.value.email_verified !== 'true') return null
+  const email = claims.value.email.trim().toLowerCase()
+  const lookup = yield* Effect.option(findUser(email))
+  if (Option.isNone(lookup)) return null
+  if (Option.isSome(lookup.value) && !lookup.value.value.emailVerified) return null
+  return {
+    user: {
+      id: claims.value.sub,
+      name: claims.value.name ?? email,
+      email,
+      ...(claims.value.picture === undefined ? {} : { image: claims.value.picture }),
+      emailVerified: true as const,
+    },
+    data: claims.value,
+  } satisfies GoogleUserInfo
+})

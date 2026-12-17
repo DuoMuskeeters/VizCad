@@ -57,7 +57,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
       const send = (operation: string, message: RenderedEmail, to: string) => {
         defer(() =>
           email.send({ to, ...message }).pipe(
-            Effect.catch(() => Effect.logError('identity email failed').pipe(Effect.annotateLogs({ error: 'EmailError', operation }))),
+            Effect.catchTag('EmailError', () => Effect.logError('identity email failed').pipe(Effect.annotateLogs({ error: 'EmailError', operation }))),
             Effect.asVoid,
             Effect.runPromise,
           ),
@@ -167,6 +167,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
             catch: fail('readSession'),
           })
           if (row === undefined) return Option.none<Found>()
+          // eslint-disable-next-line vizcad/server-date-now -- better-auth stores wall-clock session expiry; readSession must compare on the same clock.
           const now = Date.now()
           if (row.expiresAt.getTime() < now) {
             yield* Effect.tryPromise({ try: () => db.delete(schema.session).where(eq(schema.session.id, row.sessionId)), catch: fail('readSession') })
@@ -210,6 +211,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
       const refreshedCookie = (token: string, expiresAt: Date) =>
         Effect.tryPromise({ try: () => signCookieValue(token, secret), catch: fail('readSession') }).pipe(
           Effect.map((value) => {
+            // eslint-disable-next-line vizcad/server-date-now -- better-auth stores wall-clock session expiry; Max-Age must count down on the same clock.
             const maxAge = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000))
             return `${sessionCookieName(secure)}=${value}; Max-Age=${maxAge}; Path=/; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Lax`
           }),

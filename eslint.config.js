@@ -76,7 +76,12 @@ const clientImports = {
 }
 const serverImports = {
   patterns: [
-    { regex: '^(#/|(\\.\\./)+|\\./)(app|admin|auth|components|viewer)/', message: 'Server code must not import UI modules (app, admin, auth, components, viewer).' },
+    { regex: '^(#/|(\\.\\./)+)(app|admin|auth|components|viewer)/', message: 'Server code must not import UI modules (app, admin, auth, components, viewer).' },
+  ],
+}
+const serverEntryImports = {
+  patterns: [
+    { regex: '^(#/|\\./)(app|admin|auth|components|viewer)/', message: 'Server code must not import UI modules (app, admin, auth, components, viewer).' },
   ],
 }
 
@@ -142,9 +147,9 @@ export default tseslint.config(
     rules: {
       ...syntax('server-effect', 'error'),
       ...syntax('effect-gen-arrow', 'warn'),
-      ...syntax('effect-catch-all', 'warn'),
-      ...syntax('server-json-parse', 'warn'),
-      ...syntax('server-date-now', 'warn'),
+      ...syntax('effect-catch-all', 'error'),
+      ...syntax('server-json-parse', 'error'),
+      ...syntax('server-date-now', 'error'),
     },
   },
   { files: CORE, ignores: TESTS, rules: syntax('core-layering', 'error') },
@@ -158,10 +163,17 @@ export default tseslint.config(
     },
   },
   {
-    files: SERVER,
+    files: ['src/server/**'],
     ignores: TESTS,
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', serverImports],
+      ...syntax('includes-cast', 'warn'),
+    },
+  },
+  {
+    files: ['src/server.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', serverEntryImports],
       ...syntax('includes-cast', 'warn'),
     },
   },

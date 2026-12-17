@@ -106,7 +106,7 @@ const shareTokenKeys = (e: Env) =>
   Effect.gen(function* () {
     if (e.SHARE_TOKEN_KEYS === undefined) return Option.none<ShareTokenKeys>()
     const ring = yield* Schema.decodeUnknownEffect(KeyRingJson)(e.SHARE_TOKEN_KEYS).pipe(
-      Effect.catch(() => badKeys('SHARE_TOKEN_KEYS', 'must be a JSON object of version to base64 key')),
+      Effect.catchTag('SchemaError', () => badKeys('SHARE_TOKEN_KEYS', 'must be a JSON object of version to base64 key')),
     )
     const keys = new Map<number, Redacted.Redacted<Uint8Array>>()
     for (const [version, value] of Object.entries(ring)) {

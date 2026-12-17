@@ -139,7 +139,8 @@ export const authOptions = (input: AuthOptionsInput) => {
               .from(schema.user)
               .where(eq(schema.user.id, session.userId))
               .limit(1)
-            return isBanned(row) ? false : { data: session }
+            // eslint-disable-next-line vizcad/server-date-now -- better-auth databaseHook runs outside Effect against wall-clock banExpires.
+            return isBanned(row, Date.now()) ? false : { data: session }
           },
         },
       },
