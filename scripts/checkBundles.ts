@@ -56,11 +56,21 @@ export const staticClosure = (start: ReadonlyArray<string>, read: (path: string)
   return [...seen]
 }
 
-const filesUnder = (dir: string, pattern: RegExp): ReadonlyArray<string> =>
-  existsSync(dir)
-    ? readdirSync(dir).flatMap((name) => {
+const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+export const filesUnder = (
+  dir: string,
+  pattern: RegExp,
+  fsOps: { readonly exists: (path: string) => boolean; readonly readdir: (path: string) => ReadonlyArray<string>; readonly isDir: (path: string) => boolean } = {
+    exists: existsSync,
+    readdir: (path) => readdirSync(path),
+    isDir: (path) => statSync(path).isDirectory(),
+  },
+): ReadonlyArray<string> =>
+  fsOps.exists(dir)
+    ? [...fsOps.readdir(dir)].sort(byCodePoint).flatMap((name) => {
         const path = join(dir, name)
-        return statSync(path).isDirectory() ? filesUnder(path, pattern) : pattern.test(name) ? [path] : []
+        return fsOps.isDir(path) ? filesUnder(path, pattern, fsOps) : pattern.test(name) ? [path] : []
       })
     : []
 

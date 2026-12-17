@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { measureBundles, relativeStaticImports, staticClosure, verdict, type Check } from './checkBundles'
+import { filesUnder, measureBundles, relativeStaticImports, staticClosure, verdict, type Check } from './checkBundles'
 
 describe('relativeStaticImports', () => {
   it('finds ./ and ../ static imports and re-exports, not import() or packages', () => {
@@ -19,6 +19,21 @@ describe('staticClosure', () => {
       '/d/assets/react.js': 'import"./entry.js"',
     }
     expect(staticClosure(['/d/index.js'], (path) => files[path] ?? '')).toEqual(['/d/index.js', '/d/assets/entry.js', '/d/assets/react.js'])
+  })
+})
+
+describe('filesUnder', () => {
+  it('sorts directory entries deterministically regardless of filesystem order', () => {
+    const entries: Record<string, ReadonlyArray<string>> = {
+      '/d': ['z.js', 'sub', 'a.js', 'ignore.txt'],
+      '/d/sub': ['b.js', 'a.js'],
+    }
+    const found = filesUnder('/d', /\.js$/, {
+      exists: (path) => path in entries,
+      readdir: (path) => entries[path] ?? [],
+      isDir: (path) => path in entries,
+    })
+    expect(found).toEqual(['/d/a.js', '/d/sub/a.js', '/d/sub/b.js', '/d/z.js'])
   })
 })
 
