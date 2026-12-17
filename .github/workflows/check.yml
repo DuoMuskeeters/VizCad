@@ -1,10 +1,11 @@
 name: Check
 
+# Pushes to rewrite run once after a merge; work branches run through their pull request, so a commit is not
+# checked twice (push + pull_request).
 on:
   push:
     branches:
       - rewrite
-      - 'rewrite-*'
   pull_request:
     branches:
       - rewrite
