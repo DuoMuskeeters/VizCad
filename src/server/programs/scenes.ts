@@ -136,6 +136,9 @@ const writeSceneOnce = Effect.fnUntraced(function* (caller: Caller, input: Scene
       WHERE NOT EXISTS (SELECT 1 FROM access_log WHERE workspaceId = ${workspaceId} AND targetKind = 'file' AND targetId = ${file.id}
         AND action = 'scene.updated' AND createdAt > ${now - SCENE_ACTIVITY_SECONDS})`),
   ], [['file_scenes_file_model_uq', () => new SceneConflict()]]).pipe(
+    // The guard does not say which part failed. Opened again: a trashed or moved file, a lost edit right and a new
+    // model (version, GLB) each answer with their own error; a role that changed but still edits writes once more;
+    // what is left is a stale revision.
     Effect.catchTag('WriteConflict', Effect.fnUntraced(function* () {
         const again = yield* openForScene(caller, input.fileId)
         yield* authorizeDelivery(again.base, { kind: 'edit' })

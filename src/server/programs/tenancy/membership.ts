@@ -36,6 +36,20 @@ export const requireMembership = Effect.fnUntraced(function* (workspaceId: strin
   return { workspace, role: row.role }
 })
 
+/**
+ * The workspace columns and join for a core query that already knows the workspace id column, so a hot path (the
+ * public share link: every page open and every Range request) gets its workspace in the same D1 round trip without
+ * naming the tenancy table itself. Read the selected columns back with `workspaceRowOf`.
+ */
+export const workspaceJoin = {
+  table: schema.organization,
+  on: (workspaceIdColumn: AnyColumn) => eq(schema.organization.id, workspaceIdColumn),
+  columns: { id: schema.organization.id, name: schema.organization.name, kind: schema.organization.kind, archivedAt: schema.organization.archivedAt },
+} as const
+
+export const workspaceRowOf = (row: { readonly id: string; readonly name: string; readonly kind: 'personal' | 'company'; readonly archivedAt: Date | null }): WorkspaceRow =>
+  ({ id: row.id, name: row.name, kind: row.kind, archived: row.archivedAt !== null })
+
 /** A workspace's summary by id (including archived ones), or undefined when absent. */
 export const workspaceOf = Effect.fnUntraced(function* (workspaceId: string): Effect.fn.Return<WorkspaceRow | undefined, DbError, Db> {
   const db = yield* Db
@@ -79,7 +93,7 @@ export const fileGrantRoleCountSql = (fileId: string, scope: 'guest' | 'internal
     ? sql`(SELECT count(*) FROM file_access fa JOIN member m ON m.organizationId = fa.workspaceId AND m.userId = fa.userId
         WHERE fa.fileId = ${fileId} AND fa.source = 'grant' AND m.role = 'guest')`
     : sql`(SELECT count(*) FROM file_access fa JOIN member m ON m.organizationId = fa.workspaceId AND m.userId = fa.userId
-        WHERE fa.fileId = ${fileId} AND fa.source = 'grant' AND m.role <> 'guest')`
+        WHERE fa.fileId = ${fileId} AND fa.source = 'grant' AND m.role IN ${INTERNAL_ROLE_LIST})`
 
 /** SQL: the guest still has at least one live grant in the workspace (project or file). */
 export const liveGuestScope = (workspaceId: string | AnyColumn, userId: string | AnyColumn, now: number) =>

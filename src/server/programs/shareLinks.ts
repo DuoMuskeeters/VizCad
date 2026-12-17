@@ -20,7 +20,7 @@ import type { SceneAnswer } from '../../shared/scene'
 import { toUnixSeconds } from '../time'
 import { fileForPermission } from './authorize'
 import { nowSeconds, truncateIp, truncateUserAgent, type Trace } from './ids'
-import { workspaceOf } from './tenancy/membership'
+import { workspaceJoin, workspaceRowOf } from './tenancy/membership'
 
 /** What the link endpoints know about a request: no session, only the visitor's address, agent and cookies. */
 export interface LinkRequest {
@@ -61,8 +61,10 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
         createdByUserId: schema.projects.createdByUserId, creatorManagerUserId: schema.projects.creatorManagerUserId,
       },
       sharer: { name: schema.user.name, banned: schema.user.banned, banExpires: schema.user.banExpires },
+      workspace: workspaceJoin.columns,
     }).from(schema.shareLinks)
       .innerJoin(f, and(eq(f.id, schema.shareLinks.fileId), eq(f.workspaceId, schema.shareLinks.workspaceId)))
+      .innerJoin(workspaceJoin.table, workspaceJoin.on(schema.shareLinks.workspaceId))
       .leftJoin(schema.projects, eq(schema.projects.id, f.projectId))
       .leftJoin(schema.user, eq(schema.user.id, schema.shareLinks.createdByUserId))
       .where(eq(schema.shareLinks.tokenDigest, digest))
@@ -70,9 +72,7 @@ const loadByToken = Effect.fnUntraced(function* (token: string) {
   )
   const row = rows[0]
   if (row === undefined || row.file.workspaceId === null) return yield* new LinkUnavailable()
-  const workspace = yield* workspaceOf(row.file.workspaceId)
-  if (workspace === undefined) return yield* new LinkUnavailable()
-  return { ...row, workspace, workspaceId: row.file.workspaceId }
+  return { ...row, workspace: workspaceRowOf(row.workspace), workspaceId: row.file.workspaceId }
 })
 
 type Loaded = Effect.Success<ReturnType<typeof loadByToken>>
