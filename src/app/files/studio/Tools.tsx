@@ -50,9 +50,8 @@ const saveBlob = (blob: Blob, fileName: string) => {
  */
 const shareOrSave = async (blob: Blob, fileName: string) => {
   const file = new File([blob], fileName, { type: 'image/png' })
-  const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean }
-  if (typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
-    const done = await nav.share({ files: [file], title: fileName }).then(
+  if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+    const done = await navigator.share({ files: [file], title: fileName }).then(
       () => true,
       (error: unknown) => error instanceof Error && error.name === 'AbortError',
     )

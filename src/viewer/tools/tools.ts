@@ -139,7 +139,7 @@ export const createTools = (host: ToolHost): ToolsApi => {
   /** CSS px of a world point on the canvas, or null behind the camera. */
   const projected = new Vector3()
   const toScreen = (p: Vec3 | Vector3, width = canvas.clientWidth, height = canvas.clientHeight): Screen | null => {
-    const v = Array.isArray(p) ? projected.set(p[0], p[1], p[2]) : projected.copy(p as Vector3)
+    const v = p instanceof Vector3 ? projected.copy(p) : projected.set(p[0], p[1], p[2])
     v.project(camera)
     if (v.z > 1 || v.z < -1) return null
     return [((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height]
@@ -205,8 +205,8 @@ export const createTools = (host: ToolHost): ToolsApi => {
     const model = host.model()
     if (model === null) return
     model.traverse((object) => {
-      if (!(object as Mesh).isMesh) return
-      const source = object as Mesh
+      if (!(object instanceof Mesh)) return
+      const source = object
       const make = (material: MeshBasicMaterial) => {
         const mesh = new Mesh(source.geometry, material)
         mesh.matrixAutoUpdate = false

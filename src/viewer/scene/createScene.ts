@@ -7,6 +7,7 @@ import {
   Color,
   EdgesGeometry,
   GridHelper,
+  Light,
   LineBasicMaterial,
   LineSegments,
   Mesh,
@@ -94,11 +95,13 @@ export class WebGlUnavailable extends Error {
   }
 }
 
+const hasWireframe = (m: Material): m is Material & { wireframe: boolean } => 'wireframe' in m && typeof m.wireframe === 'boolean'
+
 const materialsOf = (root: Object3D) => {
   const out = new Set<Material>()
   root.traverse((object) => {
     if (object instanceof Mesh) {
-      const m = object.material as Material | Material[]
+      const m = object.material
       if (Array.isArray(m)) m.forEach((x) => out.add(x))
       else out.add(m)
     }
@@ -304,8 +307,12 @@ export const createScene = (container: HTMLElement, label: string, options: Scen
 
   const clearEdges = () => {
     const geometries = new Set(edges.map((line) => line.geometry))
-    const materials = new Set(edges.map((line) => line.material as Material))
-    for (const line of edges) line.removeFromParent()
+    const materials = new Set<Material>()
+    for (const line of edges) {
+      if (Array.isArray(line.material)) line.material.forEach((m) => materials.add(m))
+      else materials.add(line.material)
+      line.removeFromParent()
+    }
     geometries.forEach((g) => g.dispose())
     materials.forEach((m) => m.dispose())
     edges = []
@@ -345,7 +352,7 @@ export const createScene = (container: HTMLElement, label: string, options: Scen
     setWireframe: (on) => {
       wireframe = on
       if (model === null) return
-      for (const m of materialsOf(model)) if ('wireframe' in m) (m as Material & { wireframe: boolean }).wireframe = on
+      for (const m of materialsOf(model)) if (hasWireframe(m)) m.wireframe = on
       dirty = true
     },
     setEdges: (on) => {
@@ -391,7 +398,7 @@ export const createScene = (container: HTMLElement, label: string, options: Scen
       if (studio === null || model === null) return
       studio.apply(next)
       // Materials the studio swapped in (styled ones, cached highlight clones made while it was on) follow the toggle.
-      for (const m of materialsOf(model)) if ('wireframe' in m) (m as Material & { wireframe: boolean }).wireframe = wireframe
+      for (const m of materialsOf(model)) if (hasWireframe(m)) m.wireframe = wireframe
       dirty = true
     },
     focus: (path) => {
@@ -435,7 +442,7 @@ export const createScene = (container: HTMLElement, label: string, options: Scen
         // The headlight rides on the camera, which is in the scene: one traversal finds every light.
         const lights: Object3D[] = []
         scene.traverse((object) => {
-          if ((object as { isLight?: boolean }).isLight) lights.push(object)
+          if (object instanceof Light) lights.push(object)
         })
         lights.forEach((light) => light.layers.enable(1))
         const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), near: camera.near, far: camera.far, aspect: camera.aspect }

@@ -12,7 +12,7 @@ import { Skeleton } from '#/components/ui/Skeleton'
 import { SwitchRow } from '#/components/ui/Switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/Tabs'
 import { useToast } from '#/components/ui/Toast'
-import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
+import { byLocale, LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
 import { type AdminPost, POST_LIMITS, type PublishResult, type RenderWarnings, SEO_HINTS, type TranslationFields } from '#/shared/cmsTypes'
 import { paths } from '#/shared/marketingRoutes'
 import { useAdminInfo } from './AdminLayout'
@@ -135,7 +135,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
   const [post, setPost] = useState(initial)
   // Working copies of every locale opened in this session, so switching tabs keeps unsaved text.
   const [forms, setForms] = useState<Partial<Record<Locale, TranslationFields>>>({})
-  const [revisions, setRevisions] = useState<Record<Locale, number>>(() => Object.fromEntries(LOCALES.map((l) => [l, initial.locales[l].revision])) as Record<Locale, number>)
+  const [revisions, setRevisions] = useState<Record<Locale, number>>(() => byLocale((l) => initial.locales[l].revision))
   const [baseline, setBaseline] = useState<Partial<Record<Locale, TranslationFields>>>({})
   const [errors, setErrors] = useState<FieldErrors>({})
   const [hints, setHints] = useState<{ slugTaken: boolean; slugInvalid: boolean }>({ slugTaken: false, slugInvalid: false })
@@ -233,7 +233,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
       return [{ l, working, was, revision: unchanged ? result.data.locales[l].revision : l === saved?.locale ? saved.revision : now.revisions[l] }]
     })
     setPost(result.data)
-    setRevisions(Object.fromEntries(LOCALES.map((l) => [l, kept.find((k) => k.l === l)?.revision ?? result.data.locales[l].revision])) as Record<Locale, number>)
+    setRevisions(byLocale((l) => kept.find((k) => k.l === l)?.revision ?? result.data.locales[l].revision))
     setBaseline(Object.fromEntries(kept.map((k) => [k.l, k.was])))
     setForms(Object.fromEntries(kept.map((k) => [k.l, k.working])))
   }

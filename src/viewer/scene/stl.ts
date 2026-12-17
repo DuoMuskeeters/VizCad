@@ -4,7 +4,7 @@
  * source (OBJ, a Y-up GLB) was turned at load, so its part comes out Z-up, as slicers expect. Loaded lazily, only
  * when someone downloads a part. Hidden parts under the node are included: the export is the part, not the screen.
  */
-import { Box3, type BufferAttribute, type Mesh, type Object3D, Vector3 } from 'three'
+import { Box3, Mesh, type Object3D, Vector3 } from 'three'
 import { STL_CHUNK_TRIANGLES, STL_MAX_BYTES, stlBytes } from '../../shared/stl'
 
 export { stlBytes }
@@ -12,13 +12,13 @@ export { stlBytes }
 const meshesOf = (object: Object3D): Mesh[] => {
   const out: Mesh[] = []
   object.traverse((child) => {
-    if ((child as Mesh).isMesh) out.push(child as Mesh)
+    if (child instanceof Mesh) out.push(child)
   })
   return out
 }
 
 const trianglesIn = (mesh: Mesh) => {
-  const position = mesh.geometry.getAttribute('position') as BufferAttribute | undefined
+  const position = mesh.geometry.getAttribute('position')
   if (!position) return 0
   return Math.floor((mesh.geometry.index?.count ?? position.count) / 3)
 }
@@ -54,7 +54,7 @@ export const writeStl = (object: Object3D, options: { readonly centered: boolean
   const ab = new Vector3()
   const ac = new Vector3()
   for (const mesh of meshes) {
-    const position = mesh.geometry.getAttribute('position') as BufferAttribute | undefined
+    const position = mesh.geometry.getAttribute('position')
     if (!position) continue
     const index = mesh.geometry.index
     const count = trianglesIn(mesh)

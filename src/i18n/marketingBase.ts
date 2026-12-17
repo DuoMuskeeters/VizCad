@@ -87,5 +87,7 @@ export type SharedKey = keyof typeof sharedTexts
  * The frame's text: the page's resolved `shared` texts (CMS), else the code text of the URL's locale, else English. Blog
  * pages do not load site texts yet, so they show the code texts.
  */
-export const sharedLookup = (texts: Readonly<Partial<Record<string, string>>> | undefined, locale: Locale) => (key: SharedKey) =>
-  texts?.[key] ?? (sharedTexts[key] as TextDef)[locale] ?? sharedTexts[key].en
+export const sharedLookup = (texts: Readonly<Partial<Record<string, string>>> | undefined, locale: Locale) => (key: SharedKey) => {
+  const entry: TextDef = sharedTexts[key]
+  return texts?.[key] ?? entry[locale] ?? entry.en
+}

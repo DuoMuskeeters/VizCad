@@ -5,16 +5,19 @@ import { cx, fastTransition } from './cx'
 import { controlBase } from './Input'
 import { useFieldControl } from './Field'
 
-export type SelectOption = {
-  value: string
+export type SelectOption<T extends string = string> = {
+  value: T
   label: ReactNode
   /** Second line in the list (not in the closed trigger). */
   description?: string
   disabled?: boolean
 }
 
-export type SelectProps = Omit<ComponentProps<typeof S.Root>, 'children'> & {
-  options: readonly SelectOption[]
+export type SelectProps<T extends string = string> = Omit<ComponentProps<typeof S.Root>, 'children' | 'value' | 'defaultValue' | 'onValueChange'> & {
+  value?: T | undefined
+  defaultValue?: T | undefined
+  onValueChange?: ((value: T) => void) | undefined
+  options: readonly SelectOption<T>[]
   placeholder?: string
   /**
    * `field`: bordered control for forms (mockup `.selectish`).
@@ -26,17 +29,24 @@ export type SelectProps = Omit<ComponentProps<typeof S.Root>, 'children'> & {
   className?: string
 }
 
-export const Select = ({
+export const Select = <T extends string = string>({
   options,
   placeholder,
   variant = 'field',
   className,
   'aria-label': ariaLabel,
+  onValueChange,
   ...root
-}: SelectProps) => {
+}: SelectProps<T>) => {
   const field = useFieldControl()
+  const handleChange = onValueChange
+    ? (next: string) => {
+        const option = options.find((item) => item.value === next)
+        if (option !== undefined) onValueChange(option.value)
+      }
+    : undefined
   return (
-    <S.Root {...root}>
+    <S.Root {...root} {...(handleChange ? { onValueChange: handleChange } : {})}>
       <S.Trigger
         {...field}
         {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}

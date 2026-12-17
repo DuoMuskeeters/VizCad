@@ -8,7 +8,9 @@ import { legalFixture } from './fixtureLegal'
 import { siteFixture } from './fixtureSite'
 import { type AdminAsset, type AdminAuthor, type AdminPost, type AdminPostRow, type LocaleState, type PreviewResult, type PurgeLogEntry, purgeLogStatus, type TranslationFields } from '#/shared/cmsTypes'
 
-export type AdminScenario = 'admin' | 'admin-empty' | 'admin-denied' | 'admin-anon' | 'admin-nopurge'
+const ADMIN_SCENARIOS = ['admin', 'admin-empty', 'admin-denied', 'admin-anon', 'admin-nopurge'] as const
+export type AdminScenario = (typeof ADMIN_SCENARIOS)[number]
+export const isAdminScenario = (value: string): value is AdminScenario => ADMIN_SCENARIOS.some((s) => s === value)
 
 const T = 1_795_514_400
 const empty = (): LocaleState => ({ live: null, draft: null, revision: 0 })

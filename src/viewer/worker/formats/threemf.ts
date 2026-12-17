@@ -54,7 +54,7 @@ export const parseTransform = (value: string | undefined): number[] | null => {
   if (value === undefined || value.trim() === '') return null
   const m = value.trim().split(/\s+/).map(Number)
   if (m.length !== 12 || m.some((v) => !Number.isFinite(v))) throw new ParseFailure('corrupt', 'bad 3MF transform')
-  const [m00, m01, m02, m10, m11, m12, m20, m21, m22, m30, m31, m32] = m as [number, number, number, number, number, number, number, number, number, number, number, number]
+  const [m00 = 0, m01 = 0, m02 = 0, m10 = 0, m11 = 0, m12 = 0, m20 = 0, m21 = 0, m22 = 0, m30 = 0, m31 = 0, m32 = 0] = m
   return [m00, m01, m02, 0, m10, m11, m12, 0, m20, m21, m22, 0, m30, m31, m32, 1]
 }
 

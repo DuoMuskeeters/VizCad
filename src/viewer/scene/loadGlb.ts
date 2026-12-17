@@ -4,7 +4,7 @@
  * (`scene/glb.ts`) is turned back into the viewer's Z-up world. Limits of §2.3 "Güven" apply: a GLB claiming more
  * nodes or triangles than the viewer accepts is refused before anything reaches the GPU.
  */
-import { Box3, type BufferGeometry, Group, LoadingManager, type Mesh, type Object3D } from 'three'
+import { Box3, type BufferGeometry, Group, LoadingManager, Mesh, type Object3D } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MAX_NODES, MAX_TRIANGLES, ParseFailure, type Stats } from '../worker/protocol'
 import { disposeObject } from './dispose'
@@ -20,11 +20,10 @@ export const statsOfObject = (root: Object3D, ms: number): Stats => {
     if (typeof object.userData['vizcadPath'] === 'string') {
       nodes++
       // A node draws when it is a mesh or holds the primitives GLTFLoader split a multi-material mesh into.
-      const drawn = (object as Mesh).isMesh || object.children.some((child) => (child as Mesh).isMesh && typeof child.userData['vizcadPath'] !== 'string')
+      const drawn = object instanceof Mesh || object.children.some((child) => child instanceof Mesh && typeof child.userData['vizcadPath'] !== 'string')
       if (drawn) parts++
     }
-    const mesh = object as Mesh
-    if (mesh.isMesh) triangles += trianglesOf(mesh.geometry)
+    if (object instanceof Mesh) triangles += trianglesOf(object.geometry)
   })
   const box = new Box3().setFromObject(root)
   return {
@@ -35,6 +34,8 @@ export const statsOfObject = (root: Object3D, ms: number): Stats => {
     ms,
   }
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 const embedded = (uri: unknown) => typeof uri !== 'string' || /^(data|blob):/i.test(uri)
 
@@ -53,12 +54,12 @@ export const onlyEmbeddedUris = (bytes: ArrayBuffer): boolean => {
   } catch {
     return false
   }
-  if (typeof json !== 'object' || json === null) return false
+  if (!isRecord(json)) return false
   const listed = (key: string): unknown[] => {
-    const value: unknown = (json as Record<string, unknown>)[key]
+    const value: unknown = json[key]
     return Array.isArray(value) ? value : []
   }
-  return [...listed('buffers'), ...listed('images')].every((entry) => typeof entry !== 'object' || entry === null || embedded((entry as { uri?: unknown }).uri))
+  return [...listed('buffers'), ...listed('images')].every((entry) => !isRecord(entry) || embedded(entry['uri']))
 }
 
 /** Parses GLB bytes into a Z-up root ready for `SceneHandle.setModel`, or a ParseFailure (`corrupt`, `empty`, `too_complex`). */

@@ -19,10 +19,12 @@ export interface ShareFailure {
 
 export type ShareResult<T> = { readonly ok: true; readonly data: T } | ShareFailure
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
 const readJson = async (response: Response): Promise<Record<string, unknown>> => {
   try {
     const body: unknown = await response.json()
-    return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
+    return isRecord(body) ? body : {}
   } catch {
     return {}
   }

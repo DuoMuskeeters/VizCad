@@ -389,11 +389,13 @@ export const CommentsTab = ({ comments, can, pins }: { comments: Comments; can: 
 
 /** ---- Activity ---------------------------------------------------------------------------------------------- */
 
-const ACTIONS = new Set([
+const ACTIONS = [
   'file.uploaded', 'file.version_uploaded', 'file.version_restored', 'file.renamed', 'file.moved', 'file.trashed', 'file.restored', 'file.purged',
   'file.previewed', 'file.downloaded', 'file.access_granted', 'file.access_revoked', 'comment.created', 'comment.deleted', 'link.created',
   'link.updated', 'link.revoked', 'link.copied', 'link.opened', 'link.password_failed', 'scene.updated',
-])
+] as const
+
+const ACTION_KEYS = new Map<string, I18nKey>(ACTIONS.map((action) => [action, `activity.${action}`]))
 
 export const ActivityTab = ({ workspaceId, fileId, can }: { workspaceId: string; fileId: string; can: FileAbilities }) => {
   const { t, locale } = useI18n()
@@ -406,7 +408,7 @@ export const ActivityTab = ({ workspaceId, fileId, can }: { workspaceId: string;
     <ul aria-label={t('activity.list')} className="divide-y divide-line">
       {state.data.items.map((item) => {
         const actor = item.actor.kind === 'link' ? t('activity.link') : item.actor.kind === 'system' ? t('activity.system') : (item.actor.displayName ?? t('activity.someone'))
-        const key = (ACTIONS.has(item.action) ? `activity.${item.action}` : 'activity.other') as I18nKey
+        const key = ACTION_KEYS.get(item.action) ?? 'activity.other'
         return (
           <li key={item.id} className="flex items-baseline gap-3 py-2.5">
             <span className="min-w-0 flex-1 text-md">{t(key, { actor })}</span>

@@ -5,7 +5,7 @@
  * and a GLB derivative alike). Materials it creates are its own and freed by `dispose`; the model's own ones are put
  * back first, so the model's dispose frees them as before.
  */
-import { Box3, Color, type Intersection, type Material, type Mesh, MeshStandardMaterial, type Object3D, type Plane, type Raycaster } from 'three'
+import { Box3, Color, type Intersection, type Material, Mesh, MeshStandardMaterial, type Object3D, type Plane, type Raycaster } from 'three'
 import { chainOf, isUnder, type OutlineNode } from '../tree/outline'
 
 export type Finish = 'matte' | 'satin' | 'metal'
@@ -39,7 +39,10 @@ export const pathOf = (object: Object3D): string | null => {
   return typeof path === 'string' ? path : null
 }
 
-const isMesh = (object: Object3D): object is Mesh => (object as Mesh).isMesh === true
+const isMesh = (object: Object3D): object is Mesh => object instanceof Mesh
+
+const materialColor = (material: Material | undefined): Color | null =>
+  material !== undefined && 'color' in material && material.color instanceof Color ? material.color : null
 
 const lastIndex = (path: string) => Number(path.slice(path.lastIndexOf('.') + 1))
 
@@ -142,14 +145,15 @@ export const createStudio = (model: Object3D): Studio => {
   const lit = new Map<Material, Material>()
 
   const styledFor = (look: Look, from: Material): MeshStandardMaterial => {
-    const standard = from as Partial<MeshStandardMaterial>
-    const color = look.color ?? `#${(standard.color ?? new Color(0xb8c4d0)).getHexString()}`
-    const flat = standard.flatShading === true
-    const vertexColors = look.color === null && standard.vertexColors === true
+    const standard = from instanceof MeshStandardMaterial ? from : null
+    const baseColor = materialColor(from)
+    const color = look.color ?? `#${(baseColor ?? new Color(0xb8c4d0)).getHexString()}`
+    const flat = standard?.flatShading === true
+    const vertexColors = look.color === null && from.vertexColors === true
     const key = `${color}|${look.finish ?? '-'}|${flat}|${vertexColors}`
     let material = styled.get(key)
     if (material === undefined) {
-      const finish = look.finish === null ? { metalness: standard.metalness ?? 0.1, roughness: standard.roughness ?? 0.6 } : FINISHES[look.finish]
+      const finish = look.finish === null ? { metalness: standard?.metalness ?? 0.1, roughness: standard?.roughness ?? 0.6 } : FINISHES[look.finish]
       material = new MeshStandardMaterial({ color: new Color(color), ...finish, side: from.side, flatShading: flat, vertexColors })
       styled.set(key, material)
     }
@@ -159,10 +163,9 @@ export const createStudio = (model: Object3D): Studio => {
     let out = lit.get(material)
     if (out === undefined) {
       out = material.clone()
-      const emissive = out as Partial<MeshStandardMaterial>
-      if (emissive.emissive instanceof Color) {
-        emissive.emissive.setHex(HIGHLIGHT)
-        emissive.emissiveIntensity = 0.45
+      if ('emissive' in out && out.emissive instanceof Color) {
+        out.emissive.setHex(HIGHLIGHT)
+        if ('emissiveIntensity' in out) out.emissiveIntensity = 0.45
       }
       lit.set(material, out)
     }
@@ -217,8 +220,9 @@ export const createStudio = (model: Object3D): Studio => {
       for (const [mesh, at] of meshes) {
         if (!isUnder(at, path)) continue
         const original = base.get(mesh)
-        const first = (Array.isArray(original) ? original[0] : original) as Partial<MeshStandardMaterial> | undefined
-        if (first?.color instanceof Color) return `#${first.color.getHexString()}`
+        const first = Array.isArray(original) ? original[0] : original
+        const color = materialColor(first)
+        if (color !== null) return `#${color.getHexString()}`
       }
       return null
     },

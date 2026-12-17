@@ -7,6 +7,9 @@ import { useI18n } from '#/i18n'
 import type { Locale } from '#/i18n/locales'
 import type { PurgeLogStatus } from '#/shared/cmsTypes'
 
+/** Widens an object literal to an indexable string map without a cast (keeps `typeof en` open for `tr`). */
+const labels = (entries: Record<string, string>): Record<string, string> => entries
+
 const en = {
   nav: { label: 'Content', posts: 'Posts', authors: 'Authors', pages: 'Pages', texts: 'Site texts', assets: 'Images', cache: 'Cache', settings: 'Settings', backToApp: 'Back to the app', menu: 'Menu', skip: 'Skip to content', missing: 'This page does not exist.' },
   gate: {
@@ -18,8 +21,8 @@ const en = {
     retry: 'Try again',
     purgeOff: 'Cache purging is not configured; publishing is off.',
   },
-  status: { draft: 'Draft', published: 'Published', archived: 'Archived' } as Record<'draft' | 'published' | 'archived', string>,
-  coverage: { live: 'live', draft: 'draft', 'live-draft': 'live, draft pending', none: 'none' } as Record<'live' | 'draft' | 'live-draft' | 'none', string>,
+  status: { draft: 'Draft', published: 'Published', archived: 'Archived' },
+  coverage: { live: 'live', draft: 'draft', 'live-draft': 'live, draft pending', none: 'none' },
   list: {
     title: 'Posts',
     newPost: 'New post',
@@ -86,7 +89,7 @@ const en = {
     serpPreview: 'Search result preview',
     socialPreview: 'Social card preview',
     ogNoImage: 'No image: shared links show text only. Choose an OG image or a cover.',
-    ogSource: { og: 'Image: the OG image', cover: 'Image: the cover (no OG image chosen)', none: 'No image' } as Record<'og' | 'cover' | 'none', string>,
+    ogSource: { og: 'Image: the OG image', cover: 'Image: the cover (no OG image chosen)', none: 'No image' },
     ogFits: (w: number, h: number) => `${w} × ${h}: fits the 1200 × 630 card`,
     ogSmall: (w: number, h: number) => `${w} × ${h}: smaller than 1200 × 630, may look blurry`,
     ogCropped: (w: number, h: number, edges: 'top-bottom' | 'sides', percent: number) =>
@@ -179,7 +182,7 @@ const en = {
     unused: 'Unused',
     usedIn: 'Used in',
     inUseReason: 'The image is used; remove it from those places first.',
-    places: { post: 'post cover or legacy text', translation: 'published post text or OG image', draft: 'draft text or OG image', legal: 'legal text', pageSeo: 'page SEO', setting: 'site settings', author: 'author avatar' } as Record<string, string>,
+    places: labels({ post: 'post cover or legacy text', translation: 'published post text or OG image', draft: 'draft text or OG image', legal: 'legal text', pageSeo: 'page SEO', setting: 'site settings', author: 'author avatar' }),
     more: 'Load more',
     pick: 'Choose image',
     pickTitle: 'Image library',
@@ -193,7 +196,7 @@ const en = {
   pages: {
     title: 'Pages',
     subtitle: 'Each page in each language: live (indexed), English fallback, or missing texts.',
-    names: { landing: 'Home', pricing: 'Pricing', faq: 'FAQ', contact: 'Contact' } as Record<string, string>,
+    names: labels({ landing: 'Home', pricing: 'Pricing', faq: 'FAQ', contact: 'Contact' }),
     live: 'Live',
     fallback: 'English fallback',
     missing: (n: number) => `${n} text${n === 1 ? '' : 's'} missing`,
@@ -230,7 +233,7 @@ const en = {
   texts: {
     title: 'Site texts',
     subtitle: 'Texts of the public pages. Plain text; {name} parameters must stay as in English.',
-    groups: { shared: 'Top bar and footer', landing: 'Home', pricing: 'Pricing', faq: 'FAQ', contact: 'Contact', blog: 'Blog', legal: 'Legal' } as Record<string, string>,
+    groups: labels({ shared: 'Top bar and footer', landing: 'Home', pricing: 'Pricing', faq: 'FAQ', contact: 'Contact', blog: 'Blog', legal: 'Legal' }),
     group: 'Page',
     language: 'Language',
     missingOnly: 'Only missing',
@@ -326,11 +329,11 @@ const en = {
     history: 'Last 50 changes',
     historyHint: 'Each publish or manual purge, and what became of its purges (every target is purged now and again 60 s later).',
     emptyHistory: 'No changes yet.',
-    reasons: {
+    reasons: labels({
       publish: 'Post published', unpublish: 'Post unpublished', 'post-meta': 'Post details', archive: 'Post archived', restore: 'Post restored',
       page: 'Page SEO', 'page-live': 'Page language', texts: 'Site texts', settings: 'Settings', legal: 'Legal document', author: 'Author', manual: 'Manual purge',
-    } as Record<string, string>,
-    statuses: { done: 'Purged', pending: 'Waiting', failed: 'Failed', partial: 'Partly purged' } as Record<PurgeLogStatus, string>,
+    }),
+    statuses: { done: 'Purged', pending: 'Waiting', failed: 'Failed', partial: 'Partly purged' } satisfies Record<PurgeLogStatus, string>,
     targets: (n: number) => `${n} target${n === 1 ? '' : 's'}`,
     counts: (purged: number, pending: number, failed: number, dropped: number) =>
       [`${purged} purged`, pending > 0 ? `${pending} waiting` : '', failed > 0 ? `${failed} failed` : '', dropped > 0 ? `${dropped} cleared unpurged` : ''].filter(Boolean).join(' · '),
@@ -338,7 +341,7 @@ const en = {
   picker: { close: 'Close' },
   dialog: { close: 'Close' },
   toolbar: { heading: 'Heading', bold: 'Bold', link: 'Link', image: 'Image', code: 'Code' },
-  blocked: {
+  blocked: labels({
     'locale-closed': 'This language is not open on the blog yet (D9).',
     'en-not-live': 'Publish English first.',
     archived: 'Restore the post before publishing.',
@@ -350,8 +353,8 @@ const en = {
     'render-limit': 'The text nests too deep or renders too large. Flatten lists and quotes, or split the post.',
     'no-controller': 'Set the data controller in Settings first.',
     'draft-marker': 'Remove the DRAFT notice and every [[TO DECIDE]] item first (after legal review).',
-  } as Record<string, string>,
-  fields: { name: 'Display name', sameAs: 'Profiles', alt: 'Alt text', slug: 'Slug', title: 'Title', excerpt: 'Excerpt', contentMd: 'Text', metaTitle: 'Meta title', metaDescription: 'Meta description', keywords: 'Keywords', coverAlt: 'Alt text', category: 'Category', tags: 'Tags', description: 'Description', legalName: 'Legal name', contactRecipient: 'Recipient', controllerName: 'Name', controllerAddress: 'Address', controllerEmail: 'Email', changeSummary: 'What changed', effectiveAt: 'Effective date' } as Record<string, string>,
+  }),
+  fields: labels({ name: 'Display name', sameAs: 'Profiles', alt: 'Alt text', slug: 'Slug', title: 'Title', excerpt: 'Excerpt', contentMd: 'Text', metaTitle: 'Meta title', metaDescription: 'Meta description', keywords: 'Keywords', coverAlt: 'Alt text', category: 'Category', tags: 'Tags', description: 'Description', legalName: 'Legal name', contactRecipient: 'Recipient', controllerName: 'Name', controllerAddress: 'Address', controllerEmail: 'Email', changeSummary: 'What changed', effectiveAt: 'Effective date' }),
   errors: {
     tooLong: (max: number) => `Too long: at most ${max}.`,
     tooLongBytes: (kb: number) => `Too long for one post: at most ${kb} KB of Markdown. Split it into two posts.`,

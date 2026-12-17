@@ -15,7 +15,7 @@ export type DeviceHints = {
 }
 
 export const readDeviceHints = (): DeviceHints => ({
-  deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+  deviceMemory: 'deviceMemory' in navigator && typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : undefined,
   coarsePointer: typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches,
   shortSide: Math.min(window.screen.width, window.screen.height),
   touchPoints: navigator.maxTouchPoints,

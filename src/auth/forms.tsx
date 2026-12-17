@@ -65,7 +65,7 @@ const OrDivider = ({ children }: { children: ReactNode }) => (
 const startGoogle = async (next: string | undefined, fetcher: typeof fetch | undefined): Promise<AuthFailure | null> => {
   const result = await postAuth('/sign-in/social', { provider: 'google', callbackURL: next ?? '/app', disableRedirect: true }, { fetcher })
   if (!result.ok) return result.failure
-  const url = (result.data as { url?: unknown } | undefined)?.url
+  const url = typeof result.data === 'object' && result.data !== null && 'url' in result.data ? result.data.url : undefined
   if (typeof url !== 'string') return 'generic'
   window.location.assign(url)
   return null

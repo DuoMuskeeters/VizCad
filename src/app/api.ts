@@ -21,10 +21,12 @@ export type AppResult<T> = { readonly ok: true; readonly data: T } | AppFailure
 
 export type Call = <K extends AppOperation>(operation: K, body: AppInput<K>) => Promise<AppResult<AppOutput<K>>>
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
 const readJson = async (response: Response): Promise<Record<string, unknown>> => {
   try {
     const body: unknown = await response.json()
-    return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
+    return isRecord(body) ? body : {}
   } catch {
     return {}
   }
@@ -58,10 +60,10 @@ export const readSessionUser = async (fetcher: typeof fetch = (...args) => fetch
     const response = await fetcher('/api/auth/get-session', { credentials: 'same-origin' })
     if (!response.ok) return response.status === 401 ? null : 'error'
     const body: unknown = await response.json().catch(() => null)
-    if (typeof body !== 'object' || body === null) return null
-    const user = (body as { user?: unknown }).user
-    if (typeof user !== 'object' || user === null) return null
-    const { id, name, email } = user as Record<string, unknown>
+    if (!isRecord(body)) return null
+    const user = body['user']
+    if (!isRecord(user)) return null
+    const { id, name, email } = user
     if (typeof id !== 'string' || typeof email !== 'string') return null
     return { id, name: typeof name === 'string' && name !== '' ? name : email, email }
   } catch {

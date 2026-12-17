@@ -14,7 +14,7 @@ import { Select } from '#/components/ui/Select'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
 import { LOCALE_NAMES, LOCALES } from '#/i18n/locales'
-import { keysOfGroup, textGroups, type TextGroup } from '#/i18n/marketing'
+import { keysOfGroup, textGroups } from '#/i18n/marketing'
 import type { AdminTextList, AdminTextRow } from '#/shared/cmsTypes'
 import { useAdminInfo } from './AdminLayout'
 import { AdminLink } from './AdminLink'
@@ -54,7 +54,9 @@ export const draftOf = (row: AdminTextRow, edit: Edit): string | null => {
 
 const isDirty = (row: AdminTextRow, edit: Edit | undefined) => edit !== undefined && draftOf(row, edit) !== row.draft
 
-const state = (row: AdminTextRow, edit: Edit): { readonly tone: BadgeTone; readonly label: keyof ReturnType<typeof useAdminText>['text']['texts'] } => {
+type StateLabel = 'stateMissing' | 'stateDraft' | 'stateStale' | 'stateHidden' | 'stateCustom' | 'stateDefault'
+
+const state = (row: AdminTextRow, edit: Edit): { readonly tone: BadgeTone; readonly label: StateLabel } => {
   if (row.missing && draftOf(row, edit) === null && row.draft === null) return { tone: 'warn', label: 'stateMissing' }
   if (row.draft !== null) return { tone: 'accent', label: 'stateDraft' }
   if (row.stale) return { tone: 'warn', label: 'stateStale' }
@@ -220,10 +222,10 @@ export const TextsPage = ({ search }: { search: TextsSearch }) => {
         <div className="grid min-w-0 content-start gap-4">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end lg:grid-cols-[minmax(0,16rem)_auto]">
             <Field label={text.texts.group} className="lg:hidden">
-              <Select value={group} onValueChange={(value) => go({ group: value as TextGroup })} options={groups.map((g) => ({ value: g, label: text.texts.groups[g] ?? g }))} />
+              <Select value={group} onValueChange={(next) => go({ group: next })} options={groups.map((g) => ({ value: g, label: text.texts.groups[g] ?? g }))} />
             </Field>
             <Field label={text.texts.language}>
-              <Select value={locale} onValueChange={(value) => go({ locale: value as TextsSearch['locale'] })} options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }))} />
+              <Select value={locale} onValueChange={(next) => go({ locale: next })} options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }))} />
             </Field>
             <CheckboxField label={text.texts.missingOnly} checked={missingOnly} onCheckedChange={(on) => go({ missingOnly: on === true })} className="min-h-11" />
           </div>
@@ -302,7 +304,7 @@ const TextRow = ({ row, locale, edit, error, onChange }: { row: AdminTextRow; lo
     <li className="grid gap-2 rounded-md border border-line p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-sm text-text-2 [overflow-wrap:anywhere]">{row.key}</span>
-        <Badge tone={badge.tone}>{text.texts[badge.label] as string}</Badge>
+        <Badge tone={badge.tone}>{text.texts[badge.label]}</Badge>
       </div>
       {locale === 'en' ? null : (
         <p lang="en" className="text-md text-text-3 [overflow-wrap:anywhere]">

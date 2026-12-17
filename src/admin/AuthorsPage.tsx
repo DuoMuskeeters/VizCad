@@ -11,7 +11,7 @@ import { PageHeader } from '#/components/ui/PageHeader'
 import { Select } from '#/components/ui/Select'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
-import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
+import { byLocale, LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
 import { type AdminAuthor, type AdminAuthorList, AUTHOR_LIMITS, type AuthorTranslation } from '#/shared/cmsTypes'
 import { cmsCall, type CmsFailure } from './api'
 import { ImageField } from './AssetsPage'
@@ -97,7 +97,7 @@ export const AuthorsPage = () => {
   )
 }
 
-const emptyTranslations = (): Record<Locale, AuthorTranslation> => Object.fromEntries(LOCALES.map((l) => [l, { bio: '', jobTitle: '' }])) as Record<Locale, AuthorTranslation>
+const emptyTranslations = (): Record<Locale, AuthorTranslation> => byLocale(() => ({ bio: '', jobTitle: '' }))
 
 type FieldErrors = Partial<Record<string, string>>
 
