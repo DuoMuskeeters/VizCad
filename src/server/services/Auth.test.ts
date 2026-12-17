@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { Effect, Layer, Option, Redacted, Ref } from 'effect'
 import { vi } from 'vitest'
 import * as schema from '../db/schema'
+import { allowErrorLogsMatching } from '#/test/logs'
 import { openMemoryD1, type MemoryD1 } from '../testing/memoryD1'
 import * as AppConfig from './AppConfig'
 import { Auth, MemoryAuth, memory, type SelectableWorkspaceId } from './Auth'
@@ -74,6 +75,9 @@ const google = (claims: { sub: string; email: string; email_verified: boolean })
 
 const rows = <T>(d1: MemoryD1, sql: string) => d1.sqlite.prepare(sql).all() as Array<T>
 
+
+// Failure paths (wrong password, refused Google link, …) make better-auth log its fixed message text (authOptions.ts).
+allowErrorLogsMatching(/^\[better-auth\] /)
 describe('Auth.live (better-auth 1.4.7 on in-memory D1)', () => {
   it.effect('mail is deferred: the response does not wait for the send', () => {
     const deferred: Array<() => Promise<void>> = []

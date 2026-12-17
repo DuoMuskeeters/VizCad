@@ -44,6 +44,8 @@
 
 **B1 paket bütçeleri (`scripts/checkBundles.ts`, `pnpm build` ve `deploy:staging` çalıştırır; 2026-12-17 ölçümü / bütçe):** görüntüleyici chunk'ı (`Viewer.client` + `three.core`) 132,4 / 134 KB brotli (eski 160 KB gzip bütçesinin brotli karşılığı; gzip 158,6); Worker paketi (`dist/server` .js/.wasm) 1.557,6 / 1.700 KB gzip (Free sınırı 3 MB); sunucu giriş grafiği (`index.js` statik importları, V-F3) 215,9 / 225 KB gzip; istemci giriş grafiği (kök rota) 112,2 / 115 KB brotli. Bütçe küçülünce düşürülür, yükseltme commit mesajında gerekçe ister.
 
+**B1 test çıktısı:** `src/test/logs.ts` (vitest `setupFiles`) beklenmeyen `console.error` ya da Effect ERROR/FATAL satırını yazan testi düşürür. Bekleyen test `allowErrorLogs()` çağırır; konusu sabit bir satır yazan dosya `allowErrorLogsMatching(/…/)` kullanır (bugün: better-auth hata mesajları, jsdom'da WebGL yok). Rate limit kapsama (`http/rateLimitCoverage.test.ts`) ve sorgu planı (`db/queryPlans.test.ts`) testleri A1'de vardı.
+
 **Dalga C, doğrulama ve yayın kapısı:**
 - GitHub Actions: `rewrite*` için check + build.
 - Kapılı `deploy:staging`: check, bekleyen migration, build, yayın, sağlık ve önbellek kontrolü (V-F12).
