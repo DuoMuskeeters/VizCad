@@ -1,16 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useI18n, type I18nKey } from '#/i18n'
-import type { Call } from '../api'
+import type { AppOutput, Call } from '../api'
 
-export type RemovalPreview = {
-  readonly role: string
-  readonly uploadedFiles: number
-  readonly guestGrants: number
-  readonly activeLinks: number
-  readonly pendingInvitations: number
-  readonly managedProjects: number
-}
+export type RemovalPreview = AppOutput<'previewMemberRemoval'>
 
 type State = { readonly status: 'loading' } | { readonly status: 'failed' } | { readonly status: 'ready'; readonly preview: RemovalPreview }
 

@@ -1,6 +1,9 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { makeCmsCall } from '#/admin/api'
+import type { LinkFileView, ResolvedLink } from '#/shared/fileViews'
 import { type AppOutput, makeCall } from './api'
+import { type LinkFileView as ShareLinkFileView, makeShareCall, type ResolvedLink as ShareResolvedLink, sendPassword } from './share/api'
+import type { RemovalPreview } from './team/RemovalPreview'
 
 /**
  * The client↔server contract (A-F1): operation names, bodies and results come from the server's operation tables.
@@ -20,6 +23,7 @@ describe('typed API contract', () => {
     const { sent, fetcher } = recorder()
     const call = makeCall(fetcher)
     const cms = makeCmsCall(fetcher)
+    const share = makeShareCall(fetcher)
     const typeErrors = () => {
       // @ts-expect-error: no such operation
       void call('renameFiles', { workspaceId: 'w', fileId: 'f', name: 'n' })
@@ -43,6 +47,12 @@ describe('typed API contract', () => {
       void call('currentWorkspace', { workspaceId: 'w' })
       // @ts-expect-error: no-body operations reject extra keys
       void call('completeOnboarding', { done: true })
+      // @ts-expect-error: unknown share post route
+      void share('bogus', { token: 't' })
+      // @ts-expect-error: share resolve requires token and rejects extra keys
+      void share('resolve', { token: 't', extra: 1 })
+      // @ts-expect-error: share password requires password
+      void share('password', { token: 't' })
     }
     expect(typeof typeErrors).toBe('function')
 
@@ -54,5 +64,9 @@ describe('typed API contract', () => {
       void result.data.title
     }
     expect(sent).toEqual([{ url: '/api/app/renameFile', body: { workspaceId: 'w', fileId: 'f1', name: 'b.step' } }])
+    expectTypeOf<RemovalPreview>().toEqualTypeOf<AppOutput<'previewMemberRemoval'>>()
+    expectTypeOf<ShareLinkFileView>().toEqualTypeOf<LinkFileView>()
+    expectTypeOf<ShareResolvedLink>().toEqualTypeOf<ResolvedLink>()
+    expectTypeOf<Extract<Awaited<ReturnType<typeof sendPassword>>, { ok: true }>['data']>().toEqualTypeOf<{ readonly verified: true }>()
   })
 })
