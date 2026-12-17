@@ -146,7 +146,7 @@ export default tseslint.config(
     ignores: [...TESTS, ...EFFECT_FREE],
     rules: {
       ...syntax('server-effect', 'error'),
-      ...syntax('effect-gen-arrow', 'warn'),
+      ...syntax('effect-gen-arrow', 'error'),
       ...syntax('effect-catch-all', 'error'),
       ...syntax('server-json-parse', 'error'),
       ...syntax('server-date-now', 'error'),

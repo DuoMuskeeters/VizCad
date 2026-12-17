@@ -65,8 +65,7 @@ export const memory = Layer.effect(
   Effect.gen(function* () {
     const outbox = yield* EmailOutbox
     return Email.of({
-      send: (message) =>
-        Effect.gen(function* () {
+      send: Effect.fnUntraced(function* (message) {
           yield* checkHeaders(message)
           if (message.to.endsWith('@fail.test')) return yield* new EmailError({ cause: 'test-rejected' })
           const sent = yield* Ref.updateAndGet(outbox, (all) => [...all, { ...message, messageId: `msg-${all.length + 1}` }])

@@ -21,15 +21,14 @@ const FILL_ROUNDS = 10
  * rows run out. The next cursor is the last row consumed, kept or dropped, so dropped rows never end the list early and
  * never come back.
  */
-const fillPage = <Row, Item, E, R>(input: {
+const fillPage = Effect.fnUntraced(function* <Row, Item, E, R>(input: {
   readonly limit: number
   readonly after: Position | null
   readonly read: (after: Position | null, count: number) => Effect.Effect<ReadonlyArray<Row>, E, R>
   /** One entry per row, `undefined` for a row the caller may not see. */
   readonly keep: (rows: ReadonlyArray<Row>) => Effect.Effect<ReadonlyArray<Item | undefined>, E, R>
   readonly positionOf: (row: Row) => Position
-}) =>
-  Effect.gen(function* () {
+}) {
     const items: Array<Item> = []
     let after = input.after
     const page = (more: boolean): SharedPage<Item> => ({ items, nextCursor: more && after !== null ? encodeCursor(after.createdAt, after.id) : null })

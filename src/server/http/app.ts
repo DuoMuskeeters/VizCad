@@ -125,8 +125,7 @@ const operations = {
   // Workspaces
   createWorkspace: op({ name: Name }, (input, { caller }) => createWorkspace(caller, { name: input.name.trim() })),
   listMyWorkspaces: noInput(({ caller }) => listMyWorkspaces(caller)),
-  currentWorkspace: noInput(({ caller, activeWorkspaceId }) =>
-    Effect.gen(function* () {
+  currentWorkspace: noInput(Effect.fnUntraced(function* ({ caller, activeWorkspaceId }) {
       const workspaceId = yield* selectWorkspace(caller, activeWorkspaceId)
       return { workspaceId, needsOnboarding: yield* needsOnboarding(caller) }
     })),
@@ -147,8 +146,7 @@ const operations = {
   // Guests
   inviteGuest: op(
     { ...Workspace, fileId: Schema.optional(Id), projectId: Schema.optional(Id), email: EmailAddress, level: Schema.optional(GuestLevel), accessExpiresAt: Seconds, locale: LocaleField },
-    (input, { caller, locale }) =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (input, { caller, locale }) {
         const target = input.fileId !== undefined && input.projectId === undefined ? { fileId: input.fileId }
           : input.projectId !== undefined && input.fileId === undefined ? { projectId: input.projectId }
           : yield* new ValidationError({ message: 'exactly one of fileId, projectId' })
@@ -313,8 +311,7 @@ const sealed = (data: unknown, extra?: Headers) => {
  * suspended account counts as none) -> rate limit where needed -> body schema (400) -> program. Responses are never
  * cached. better-auth's `/organization/*` stays closed; programs write the organization tables themselves.
  */
-const appProgram = (request: Request) =>
-  Effect.gen(function* () {
+const appProgram = Effect.fnUntraced(function* (request: Request) {
     const { pathname } = new URL(request.url)
     const name = pathname.startsWith(PREFIX) ? pathname.slice(PREFIX.length) : ''
     const operation = Object.hasOwn(table, name) ? table[name] : undefined

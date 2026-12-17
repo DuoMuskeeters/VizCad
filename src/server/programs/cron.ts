@@ -50,8 +50,7 @@ export type Jobs = ReadonlyArray<readonly [name: string, run: Effect.Effect<unkn
  * Runs every job in order, each isolated. When any failed, the run fails with `CronJobsFailed` after the last one, so the
  * `scheduled` invocation is marked failed in the dashboard instead of looking fine (review 2026-12-07 V-F2).
  */
-export const runJobs = (jobs: Jobs) =>
-  Effect.gen(function* () {
+export const runJobs = Effect.fnUntraced(function* (jobs: Jobs) {
     const failed: Array<string> = []
     for (const [name, run] of jobs) if (!(yield* job(name, run))) failed.push(name)
     if (failed.length > 0) return yield* new CronJobsFailed({ jobs: failed })
@@ -65,8 +64,7 @@ export const runJobs = (jobs: Jobs) =>
  * Daily: delete auth sessions that expired more than 30 days ago (privacy policy, docs/12 §8).
  * Every 10 minutes: drain the edge cache purge queue, at most 3 API calls / 300 URLs (docs/12 §7.4).
  */
-export const runCron = (cron: string) =>
-  Effect.gen(function* () {
+export const runCron = Effect.fnUntraced(function* (cron: string) {
     if (cron === HOURLY) {
       return yield* runJobs([
         ['expireUploadSessions', expireUploadSessions()],

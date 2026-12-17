@@ -338,8 +338,7 @@ export const completeUpload = Effect.fn('completeUpload')(function* (caller: Cal
   yield* write.pipe(
     // A concurrent call may have completed this very session (same result), taken the space (reject) or moved the file's
     // version (retry); anything else is a plain conflict the client may retry.
-    Effect.catchTag('WriteConflict', (conflict) =>
-      Effect.gen(function* () {
+    Effect.catchTag('WriteConflict', Effect.fnUntraced(function* (conflict) {
         const latest = yield* loadSession(caller.userId, session.id)
         if (latest.status === 'completed') return
         if (latest.status !== 'pending') return yield* new UploadUnavailable()

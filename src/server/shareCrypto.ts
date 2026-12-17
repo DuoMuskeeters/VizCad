@@ -191,8 +191,7 @@ export interface PasswordProof {
  * The proof the request's cookie carries for this link at its current revision, or undefined: missing, malformed, expired,
  * or a MAC that does not match (a different link, an older revision or a forged value).
  */
-export const readProof = (key: Uint8Array, cookieHeader: string | null, linkId: string, revision: number, now: number) =>
-  Effect.gen(function* () {
+export const readProof = Effect.fnUntraced(function* (key: Uint8Array, cookieHeader: string | null, linkId: string, revision: number, now: number) {
     const name = proofCookieName(linkId)
     const value = name === undefined ? undefined : cookieValue(cookieHeader, name)
     const parts = value?.split('.')

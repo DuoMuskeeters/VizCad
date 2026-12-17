@@ -217,8 +217,7 @@ const isRole = isOneOf(WORKSPACE_ROLES)
  * Expired grants stay in the list (flagged) until somebody removes them; pending guest invitations come with it. Rows are
  * allow-listed field by field; no token or invitation digest leaves here.
  */
-const accessList = (caller: Caller, workspaceId: string, target: Target, base: Omit<PermissionInput, 'action'>, role: WorkspaceRole) =>
-  Effect.gen(function* () {
+const accessList = Effect.fnUntraced(function* (caller: Caller, workspaceId: string, target: Target, base: Omit<PermissionInput, 'action'>, role: WorkspaceRole) {
     const input = base
     const manage = decidePermission({ ...input, action: { kind: target.kind === 'file' ? 'shareFile' : 'manageProjectAccess' } }).allowed && role !== 'guest'
     const db = yield* Db

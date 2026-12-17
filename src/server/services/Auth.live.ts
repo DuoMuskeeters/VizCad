@@ -137,8 +137,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
        * and read as none -> a session older than `updateAge` is extended (unless the sign-in asked not to be remembered).
        * Authority always comes from D1 (no cookie cache).
        */
-      const find = (headers: Headers): Effect.Effect<Option.Option<Found>, AuthError> =>
-        Effect.gen(function* () {
+      const find = Effect.fnUntraced(function* (headers: Headers): Effect.fn.Return<Option.Option<Found>, AuthError> {
           const cookies = headers.get('cookie')
           const token = yield* Effect.tryPromise({
             try: () => verifySignedCookie(readCookie(cookies, sessionCookieName(secure)), secret),
@@ -271,8 +270,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
             ),
           ),
 
-        setActiveWorkspace: (headers, workspaceId) =>
-          Effect.gen(function* () {
+        setActiveWorkspace: Effect.fnUntraced(function* (headers, workspaceId) {
             const found = yield* find(headers)
             if (Option.isNone(found)) return yield* new Unauthenticated()
             if (workspaceId !== null) {

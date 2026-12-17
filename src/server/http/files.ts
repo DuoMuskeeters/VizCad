@@ -65,8 +65,7 @@ const sealed = (data: unknown) =>
  * derivative/start|complete|failed: the CSRF check for a JSON mutation, the body schema, then the program (docs/11 §2.3).
  * Unknown paths are 404; an unknown `v` is the program's 404.
  */
-const filesProgram = (request: Request) =>
-  Effect.gen(function* () {
+const filesProgram = Effect.fnUntraced(function* (request: Request) {
     const url = new URL(request.url)
     const match = PATH.exec(url.pathname)
     if (match === null) return yield* new ResourceUnavailable()

@@ -74,8 +74,7 @@ export const memory = Layer.effect(
   Effect.gen(function* () {
     const state = yield* MemoryAuth
     return Auth.of({
-      handleIdentityRequest: (request) =>
-        Effect.gen(function* () {
+      handleIdentityRequest: Effect.fnUntraced(function* (request) {
           const url = new URL(request.url)
           if (url.pathname.endsWith('/crash')) return yield* new AuthError({ operation: 'handler', cause: 'test-crash' })
           yield* Ref.update(state, (s) => ({ ...s, handled: [...s.handled, `${request.method} ${url.pathname}`] }))
@@ -88,8 +87,7 @@ export const memory = Layer.effect(
             return Option.fromNullishOr(token === undefined ? undefined : s.sessions.get(token))
           }),
         ),
-      setActiveWorkspace: (headers, workspaceId) =>
-        Effect.gen(function* () {
+      setActiveWorkspace: Effect.fnUntraced(function* (headers, workspaceId) {
           const current = yield* Ref.get(state)
           const token = tokenOf(headers)
           const session = token === undefined ? undefined : current.sessions.get(token)

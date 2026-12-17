@@ -102,8 +102,7 @@ const badKeys = (name: string, why: string) => Effect.fail(new ConfigError({ mes
 const KeyRingJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String))
 
 /** `{"1": "<base64 32 bytes>", "2": ...}`; versions are positive integers, the highest one is active (docs/09 §4.1). */
-const shareTokenKeys = (e: Env) =>
-  Effect.gen(function* () {
+const shareTokenKeys = Effect.fnUntraced(function* (e: Env) {
     if (e.SHARE_TOKEN_KEYS === undefined) return Option.none<ShareTokenKeys>()
     const ring = yield* Schema.decodeUnknownEffect(KeyRingJson)(e.SHARE_TOKEN_KEYS).pipe(
       Effect.catchTag('SchemaError', () => badKeys('SHARE_TOKEN_KEYS', 'must be a JSON object of version to base64 key')),

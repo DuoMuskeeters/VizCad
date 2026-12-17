@@ -107,8 +107,7 @@ export const logFields = (error: AppError, meta: RequestMeta) => ({
 })
 
 /** Clients get the error tag only; 5xx are logged with logFields. */
-const errorResponse = (error: AppError, meta: RequestMeta) =>
-  Effect.gen(function* () {
+const errorResponse = Effect.fnUntraced(function* (error: AppError, meta: RequestMeta) {
     const status = STATUS[error._tag]
     if (status >= 500) yield* Effect.logError('request failed').pipe(Effect.annotateLogs(logFields(error, meta)))
     // Turnstile's reason is a fixed, non-sensitive code (never the token); it tells a bad widget from an attack.

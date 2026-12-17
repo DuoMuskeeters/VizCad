@@ -142,8 +142,7 @@ export const memory = Layer.effectContext(
   Effect.gen(function* () {
     const state = yield* Ref.make<MemoryState>({ objects: new Map(), calls: [], deletesFail: false })
     const call = (name: string) => Ref.update(state, (s) => ({ ...s, calls: [...s.calls, name] }))
-    const store = (key: string, bytes: Uint8Array, contentType: string | null) =>
-      Effect.gen(function* () {
+    const store = Effect.fnUntraced(function* (key: string, bytes: Uint8Array, contentType: string | null) {
         const info: ObjectInfo = {
           key,
           size: bytes.byteLength,
@@ -225,8 +224,7 @@ export const memory = Layer.effectContext(
     })
 
     const control = MemoryStorageControl.of({
-      simulateBrowserPut: (url, bytes, headers = {}) =>
-        Effect.gen(function* () {
+      simulateBrowserPut: Effect.fnUntraced(function* (url, bytes, headers = {}) {
           const sent = new Map(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]))
           const params = url.searchParams
           const key = decodeURIComponent(url.pathname.slice(1))

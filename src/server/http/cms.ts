@@ -286,8 +286,7 @@ const sealed = (data: unknown) =>
  * trusted Origin, same-origin fetch, JSON) -> session (401; a suspended account counts as none) -> `canManageContent`
  * (403 `PermissionDenied`) -> `cmsWrite` rate limit for writes -> body schema (400) -> program. Never cached.
  */
-const cmsProgram = (request: Request) =>
-  Effect.gen(function* () {
+const cmsProgram = Effect.fnUntraced(function* (request: Request) {
     const url = new URL(request.url)
     const { pathname } = url
     const name = pathname.startsWith(PREFIX) ? pathname.slice(PREFIX.length) : ''

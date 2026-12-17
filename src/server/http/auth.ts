@@ -52,8 +52,7 @@ const emailOf = (body: unknown) =>
 const clientIp = (request: Request) => request.headers.get('cf-connecting-ip')
 
 /** Protections that run BEFORE the SDK: rate limit (and Turnstile for sign-up), per action. */
-const guard = (action: IdentityAction, request: Request) =>
-  Effect.gen(function* () {
+const guard = Effect.fnUntraced(function* (action: IdentityAction, request: Request) {
     const limiter = yield* RateLimit
     const ip = clientIp(request)
     const emailFrom = readBody(request).pipe(Effect.flatMap(emailOf))
@@ -109,8 +108,7 @@ const sealed = (response: Response) => {
  * `/api/auth/*`: allowlist (404 for everything else) -> CSRF for POST -> rate limit / Turnstile -> better-auth.
  * Nothing outside the allowlist ever reaches the SDK, so `/organization/*` and `/admin/*` do not exist from outside.
  */
-export const identityProgram = (request: Request) =>
-  Effect.gen(function* () {
+export const identityProgram = Effect.fnUntraced(function* (request: Request) {
     const route = matchIdentityRoute(request.method, new URL(request.url).pathname)
     if (Option.isNone(route)) return yield* new ResourceUnavailable()
     if (route.value.method === 'POST') {

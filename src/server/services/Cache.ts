@@ -78,14 +78,12 @@ export const memoryWith = (options: MemoryOptions = {}) =>
       const notConfigured = Effect.fail(new CacheError({ reason: CacheErrorReason.notConfigured }))
       return Cache.of({
         configured,
-        purge: (urls) =>
-          Effect.gen(function* () {
+        purge: Effect.fnUntraced(function* (urls) {
             if (!configured) return yield* notConfigured
             yield* checkUrls(siteUrl, urls)
             for (let i = 0; i < urls.length; i += PURGE_BATCH) yield* record({ kind: 'url', urls: urls.slice(i, i + PURGE_BATCH) })
           }),
-        purgeHost: (hostname) =>
-          Effect.gen(function* () {
+        purgeHost: Effect.fnUntraced(function* (hostname) {
             if (!configured) return yield* notConfigured
             yield* checkHost(siteUrl, hostname)
             yield* record({ kind: 'host', hostname })

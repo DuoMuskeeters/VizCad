@@ -21,8 +21,7 @@ export const make = (fetchFn: typeof fetch, buildId: string = BUILD_ID) =>
     Effect.gen(function* () {
       const { cachePurge, siteUrl } = yield* AppConfig
 
-      const call = (zoneId: string, token: string, body: { files: ReadonlyArray<string> } | { hosts: ReadonlyArray<string> }) =>
-        Effect.gen(function* () {
+      const call = Effect.fnUntraced(function* (zoneId: string, token: string, body: { files: ReadonlyArray<string> } | { hosts: ReadonlyArray<string> }) {
           const response = yield* Effect.tryPromise({
             try: (signal) =>
               fetchFn(`https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(zoneId)}/purge_cache`, {
@@ -53,8 +52,7 @@ export const make = (fetchFn: typeof fetch, buildId: string = BUILD_ID) =>
       return Cache.of({
         configured,
         purge: (urls) =>
-          withConfig((zoneId, token) =>
-            Effect.gen(function* () {
+          withConfig(Effect.fnUntraced(function* (zoneId, token) {
               const checked = yield* checkUrls(siteUrl, urls)
               const keys = checked.map((url) => cacheKeyUrl(url.origin, url.pathname, buildId))
               for (let i = 0; i < keys.length; i += PURGE_BATCH) yield* call(zoneId, token, { files: keys.slice(i, i + PURGE_BATCH) })

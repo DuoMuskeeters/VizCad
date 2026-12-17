@@ -51,8 +51,7 @@ const ok = () => Response.json({ ok: true }, { status: 200, headers: { 'cache-co
  * - without JS the browser posts the form itself and gets a 303 to `/contact/sent` or `/contact/failed?reason=…` in the
  *   form's locale. 5xx causes are logged by tag only, as in respond.ts. A CSRF rejection never redirects.
  */
-export const contactProgram = (request: Request, meta: RequestMeta) =>
-  Effect.gen(function* () {
+export const contactProgram = Effect.fnUntraced(function* (request: Request, meta: RequestMeta) {
     const { trustedOrigins } = yield* AppConfig
     yield* checkMutationRequest(request, trustedOrigins, ['application/json', FORM])
     const visitor = { ip: request.headers.get('cf-connecting-ip') }

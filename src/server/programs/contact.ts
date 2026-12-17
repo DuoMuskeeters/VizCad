@@ -71,8 +71,7 @@ export const contactRecipient = Effect.gen(function* () {
  * stays unsent for the cron (`emailAttempts` + 1). A failed bookkeeping write after a successful send is logged too: the
  * visitor's message is already stored and delivered, so the request must not fail (the cron may then send it twice).
  */
-const deliver = (recipient: string, mail: ContactMail) =>
-  Effect.gen(function* () {
+const deliver = Effect.fnUntraced(function* (recipient: string, mail: ContactMail) {
     const db = yield* Db
     const email = yield* Email
     const sent = yield* email.send(contactEmail(recipient, mail)).pipe(

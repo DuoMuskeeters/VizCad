@@ -100,12 +100,7 @@ const DRAIN_CHUNK = 40
  * uses, and anything under `blog/`, are never queued. D1 first, R2 second: the objects are deleted right after, best
  * effort; the hourly worker retries.
  */
-export const purgeOne = (
-  caller: Caller | null, workspaceId: string, fileId: string, role: WorkspaceRole | null, now: number,
-  /** The system purge (cron) passes the retention it selected the file by; the guard rechecks it, so a restore and re-trash after the selection wins. */
-  due?: { readonly floor: number; readonly cutoff: number },
-) =>
-  Effect.gen(function* () {
+export const purgeOne = Effect.fnUntraced(function* (caller: Caller | null, workspaceId: string, fileId: string, role: WorkspaceRole | null, now: number, due?: { readonly floor: number; readonly cutoff: number }) {
     const keys = yield* keysOf(fileId)
     const activityId = yield* newUlid
     yield* runBatch((d) => [

@@ -54,8 +54,7 @@ const rehash = (db: DrizzleD1Database<typeof schema>, oldHash: string, password:
     Effect.catch((error) => Effect.logError('password rehash failed').pipe(Effect.annotateLogs({ error: error._tag }))),
   )
 
-const verifyLoginPassword = (db: DrizzleD1Database<typeof schema>, rehashEnabled: boolean, stored: string, password: string) =>
-  Effect.gen(function* () {
+const verifyLoginPassword = Effect.fnUntraced(function* (db: DrizzleD1Database<typeof schema>, rehashEnabled: boolean, stored: string, password: string) {
     if (isPbkdf2Hash(stored)) return yield* verifyPassword(stored, normalized(password))
     const ok = yield* checkScrypt(stored, password)
     if (ok && rehashEnabled) yield* rehash(db, stored, password)

@@ -196,8 +196,7 @@ export const completeDerivative = Effect.fn('completeDerivative')(function* (
     d.update(schema.derivativeSessions).set({ status: 'completed', completedAt: fromUnixSeconds(now) }).where(eq(schema.derivativeSessions.id, session.id)),
   ]).pipe(
     // A concurrent call completed this very session (same answer), or the file moved on (the GLB is stale).
-    Effect.catchTag('WriteConflict', (conflict) =>
-      Effect.gen(function* () {
+    Effect.catchTag('WriteConflict', Effect.fnUntraced(function* (conflict) {
         const latest = yield* loadSession(caller.userId, input.fileId, session.id)
         if (latest.status === 'completed') return
         if (latest.status !== 'pending') return yield* new UploadUnavailable()

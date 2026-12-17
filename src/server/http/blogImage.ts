@@ -51,8 +51,7 @@ const headersOf = ({ contentType, etag, size }: ObjectInfo): Record<string, stri
  * HEAD and a revalidation (`If-None-Match`) read only the object's metadata: no R2 body is opened that nobody reads
  * (review 2026-12-07 S-F12), and a matching ETag is a 304 without the bytes.
  */
-const blogImage = (request: Request) =>
-  Effect.gen(function* () {
+const blogImage = Effect.fnUntraced(function* (request: Request) {
     const key = blogImageKeyOf(new URL(request.url).pathname)
     if (key === null) return yield* new ResourceUnavailable()
     const storage = yield* Storage
