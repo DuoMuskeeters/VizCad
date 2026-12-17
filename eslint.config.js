@@ -25,7 +25,7 @@ const SERVER = ['src/server/**', 'src/server.ts']
 const EFFECT_FREE = ['src/server/services/EdgeCache.ts', 'src/server/services/D1Health.ts', 'src/server/durable/**', 'src/server.ts']
 // Core knows only workspaceId and a permission result (CLAUDE.md "Domain layering").
 const CORE = [
-  'src/server/programs/{files,comments,links,shareLinks,shared,sharedFiles,versions,trash,uploads,move,scenes,delivery,derivatives,fileContext,activity}.ts',
+  'src/server/programs/{files,comments,links,shareLinks,sharedFiles,versions,trash,uploads,move,scenes,delivery,derivatives,fileContext,activity,ids,authorize,batch,loaders}.ts',
 ]
 
 /** One `no-restricted-syntax` alias per selector group, so each group has its own severity and count. */
@@ -36,6 +36,7 @@ const syntaxRules = {
     { selector: 'ThrowStatement', message: 'Fail with a tagged error from errors.ts (CLAUDE.md).' },
     { selector: "CallExpression[callee.property.name='transaction']", message: 'D1 has no interactive transactions: use db.batch([...]).' },
     { selector: "MemberExpression[object.name='process'][property.name='env']", message: 'Config via the AppConfig service (CLAUDE.md).' },
+    { selector: "ImportSpecifier[imported.name=/^(toDate|toSeconds)$/]", message: 'Use fromUnixSeconds / toUnixSeconds from time.ts (A-F10).' },
   ],
   'client-dynamic-import': [
     { selector: 'ImportExpression[source.value=/^(effect|drizzle-orm|better-auth|aws4fetch)(\\/|$)|^@effect\\//]', message: 'Server-only packages never reach the browser or a route chunk; import #/server/http/entry.* instead.' },
@@ -75,7 +76,12 @@ const clientImports = {
 }
 const serverImports = {
   patterns: [
-    { regex: '^(#/|(\\.\\./)+|\\./)(app|admin|auth|components|viewer)/', message: 'Server code must not import UI modules (app, admin, auth, components, viewer).' },
+    { regex: '^(#/|(\\.\\./)+)(app|admin|auth|components|viewer)/', message: 'Server code must not import UI modules (app, admin, auth, components, viewer).' },
+  ],
+}
+const serverEntryImports = {
+  patterns: [
+    { regex: '^(#/|\\./)(app|admin|auth|components|viewer)/', message: 'Server code must not import UI modules (app, admin, auth, components, viewer).' },
   ],
 }
 
@@ -140,13 +146,13 @@ export default tseslint.config(
     ignores: [...TESTS, ...EFFECT_FREE],
     rules: {
       ...syntax('server-effect', 'error'),
-      ...syntax('effect-gen-arrow', 'warn'),
-      ...syntax('effect-catch-all', 'warn'),
-      ...syntax('server-json-parse', 'warn'),
-      ...syntax('server-date-now', 'warn'),
+      ...syntax('effect-gen-arrow', 'error'),
+      ...syntax('effect-catch-all', 'error'),
+      ...syntax('server-json-parse', 'error'),
+      ...syntax('server-date-now', 'error'),
     },
   },
-  { files: CORE, ignores: TESTS, rules: syntax('core-layering', 'warn') },
+  { files: CORE, ignores: TESTS, rules: syntax('core-layering', 'error') },
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: SERVER,
@@ -167,11 +173,31 @@ export default tseslint.config(
   // Hot typed-array index loops under noUncheckedIndexedAccess (review-2 F16).
   { files: ['src/viewer/worker/formats/**/*.ts'], rules: { '@typescript-eslint/no-non-null-assertion': 'off' } },
   {
-    files: SERVER,
+    files: ['src/server/**'],
     ignores: TESTS,
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', serverImports],
       ...syntax('includes-cast', 'warn'),
+    },
+  },
+  {
+    files: ['src/server.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', serverEntryImports],
+      ...syntax('includes-cast', 'warn'),
+    },
+  },
+  {
+    files: [...SERVER, 'scripts/**/*.ts'],
+    ignores: TESTS,
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
+  {
+    files: [...SERVER, 'scripts/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
     },
   },
   {

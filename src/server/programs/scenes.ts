@@ -15,7 +15,10 @@ import { type Database, Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { authorizeDelivery, workspaceOfFile } from './delivery'
 import { can, currentVersionOf, openFile } from './fileContext'
-import { guard, newUlid, runBatch, stillRole, toDate, toSeconds, type Caller } from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import { guard, runBatch } from './batch'
+import { newUlid, type Caller } from './ids'
+import { stillRole } from './tenancy/membership'
 
 /** `scene.updated` goes into the activity at most this often per file (§3.1: not every colour change). */
 export const SCENE_ACTIVITY_SECONDS = 10 * 60
@@ -33,7 +36,7 @@ export const sceneModelKey = (row: KeyColumns): string | null => {
   return readyDerivative(row)?.key ?? null
 }
 
-export const bodyOf = (text: string): SceneBody => Option.getOrElse(Schema.decodeUnknownOption(StoredScene)(text), () => EMPTY_SCENE as SceneBody)
+export const bodyOf = (text: string): SceneBody => Option.getOrElse(Schema.decodeUnknownOption(StoredScene)(text), () => EMPTY_SCENE)
 
 /** The file and the caller's `preview` on it; `edit` decided too. */
 const openForScene = Effect.fnUntraced(function* (caller: Caller, fileId: string) {
@@ -62,7 +65,7 @@ export const getScene = Effect.fn('getScene')(function* (caller: Caller, input: 
   )
   const row = rows[0]
   // A guest sees the record, not who in the workspace wrote it.
-  if (row !== undefined) return answer({ scene: { revision: row.revision, body: bodyOf(row.body), updatedAt: toSeconds(row.updatedAt), updatedBy: role === 'guest' ? null : row.name }, previous: null })
+  if (row !== undefined) return answer({ scene: { revision: row.revision, body: bodyOf(row.body), updatedAt: toUnixSeconds(row.updatedAt), updatedBy: role === 'guest' ? null : row.name }, previous: null })
   if (!canEdit) return answer({ scene: null, previous: null })
   const earlier = yield* db.use((d) =>
     d.select({ body: s.body, key: s.modelR2Key }).from(s)
@@ -124,8 +127,8 @@ const writeSceneOnce = Effect.fnUntraced(function* (caller: Caller, input: Scene
   const written = yield* runBatch((d) => [
     guard(d, sql.join([stillRole(workspaceId, caller.userId, [role]), still(false), onModel(file.id, file.r2Key, file.derivativeR2Key), recordCondition], sql` AND `)),
     input.revision === 0
-      ? d.insert(s).values({ id, workspaceId, fileId: file.id, modelR2Key: key, revision: 1, body: text, updatedByUserId: caller.userId, updatedAt: toDate(now) })
-      : d.update(s).set({ revision: next, body: text, updatedByUserId: caller.userId, updatedAt: toDate(now) })
+      ? d.insert(s).values({ id, workspaceId, fileId: file.id, modelR2Key: key, revision: 1, body: text, updatedByUserId: caller.userId, updatedAt: fromUnixSeconds(now) })
+      : d.update(s).set({ revision: next, body: text, updatedByUserId: caller.userId, updatedAt: fromUnixSeconds(now) })
         .where(and(eq(s.fileId, file.id), eq(s.modelR2Key, key), eq(s.revision, input.revision))),
     pruneStale(d, file.id, key),
     d.insert(schema.accessLog).select(sql`SELECT ${activityId}, ${workspaceId}, 'user', ${caller.userId}, NULL, 'file', ${file.id}, 'scene.updated',
@@ -133,11 +136,10 @@ const writeSceneOnce = Effect.fnUntraced(function* (caller: Caller, input: Scene
       WHERE NOT EXISTS (SELECT 1 FROM access_log WHERE workspaceId = ${workspaceId} AND targetKind = 'file' AND targetId = ${file.id}
         AND action = 'scene.updated' AND createdAt > ${now - SCENE_ACTIVITY_SECONDS})`),
   ], [['file_scenes_file_model_uq', () => new SceneConflict()]]).pipe(
-    Effect.catchTag('WriteConflict', () =>
-      // The guard does not say which part failed. Opened again: a trashed or moved file, a lost edit right and a new
-      // model (version, GLB) each answer with their own error; a role that changed but still edits writes once more;
-      // what is left is a stale revision.
-      Effect.gen(function* () {
+    // The guard does not say which part failed. Opened again: a trashed or moved file, a lost edit right and a new
+    // model (version, GLB) each answer with their own error; a role that changed but still edits writes once more;
+    // what is left is a stale revision.
+    Effect.catchTag('WriteConflict', Effect.fnUntraced(function* () {
         const again = yield* openForScene(caller, input.fileId)
         yield* authorizeDelivery(again.base, { kind: 'edit' })
         if (again.file.r2Key !== file.r2Key || again.file.derivativeR2Key !== file.derivativeR2Key) return yield* new VersionChanged()

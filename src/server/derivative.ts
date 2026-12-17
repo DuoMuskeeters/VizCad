@@ -10,8 +10,8 @@ import { fileTypeOfExtension, hasDerivative } from '../shared/fileTypes'
 import { isOneOf } from '#/shared/domain'
 
 /** The viewer refuses models above these (docs/11 §2.3 "Güven"); a derivative claiming more is not plausible. */
-export const MAX_DERIVATIVE_TRIANGLES = 20_000_000
-export const MAX_DERIVATIVE_NODES = 20_000
+const MAX_DERIVATIVE_TRIANGLES = 20_000_000
+const MAX_DERIVATIVE_NODES = 20_000
 
 const Count = (max: number) => Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: max }))
 const Coordinate = Schema.Finite.check(Schema.isBetween({ minimum: -1e12, maximum: 1e12 }))
@@ -56,7 +56,7 @@ export const readyMetaText = (stats: DerivativeStats, bytes: number, etag: strin
 export const failedMetaText = (code: DerivativeFailureCode) => JSON.stringify({ v: 1, code } satisfies typeof FailedMeta.Type)
 
 /** The stored meta, or none when it is missing or unreadable (the row is then treated as having no meta). */
-export const parseMeta = (text: string | null) =>
+const parseMeta = (text: string | null) =>
   text === null ? Option.none() : Schema.decodeUnknownOption(StoredMetaJson)(text)
 
 const isDerivativeState = isOneOf(derivativeStates)

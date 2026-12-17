@@ -20,7 +20,7 @@ export class Turnstile extends Context.Service<
 >()('vizcad/Turnstile') {}
 
 /** Test implementation: accepts every token except "fail". */
-export const test = Layer.succeed(
+export const memory = Layer.succeed(
   Turnstile,
   Turnstile.of({
     verify: ({ token }) => (token === 'fail' ? Effect.fail(new CaptchaFailed({ reason: 'test-rejected' })) : Effect.void),

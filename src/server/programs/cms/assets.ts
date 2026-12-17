@@ -26,14 +26,15 @@ import { AssetInUse, AssetUnavailable, ContentConflict, InvalidAsset, PayloadToo
 import { type Database, Db } from '../../services/Db'
 import { Storage } from '../../services/Storage'
 import { fromUnixSeconds, toUnixSeconds } from '../../time'
-import { guard, newUlid, nowSeconds, runBatch } from '../shared'
+import { guard, runBatch } from '../batch'
+import { newUlid, nowSeconds } from '../ids'
 import type { Actor } from './posts'
 
 const ca = schema.cmsAssets
 type AssetRow = typeof schema.cmsAssets.$inferSelect
 
-export const ASSET_ALT_MAX = 200
-export const ASSET_PAGE_SIZE = 60
+const ASSET_ALT_MAX = 200
+const ASSET_PAGE_SIZE = 60
 /** The one variant there is: an 800 px wide copy (`variants` key, `?variant=800`). */
 export const VARIANT = String(ASSET_UPLOAD.variantWidth)
 const VARIANT_WIDTH = ASSET_UPLOAD.variantWidth
@@ -133,7 +134,7 @@ const usageOf = Effect.fnUntraced(function* (row: AssetRow) {
         .limit(20),
     ]),
   )
-  const flagRow = (flags[0] ?? {}) as Record<string, number>
+  const flagRow = flags[0] ?? {}
   return { places: conditions.map(([place]) => place).filter((place) => Number(flagRow[place] ?? 0) > 0), posts } satisfies AssetUsage
 })
 
@@ -315,7 +316,7 @@ export const deleteAsset = Effect.fn('deleteAsset')(function* (input: { readonly
   )
   const storage = yield* Storage
   yield* storage.delete([...new Set([row.r2Key, ...Object.values(row.variants ?? {}), ...variantKeysOf(row)])]).pipe(
-    Effect.catch(() => Effect.logWarning('cms asset object delete failed').pipe(Effect.annotateLogs({ asset: row.id }))),
+    Effect.catchTag('StorageError', () => Effect.logWarning('cms asset object delete failed').pipe(Effect.annotateLogs({ asset: row.id }))),
   )
   return { deleted: true }
 })

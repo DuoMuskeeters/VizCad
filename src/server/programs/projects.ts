@@ -7,23 +7,13 @@ import type { ProjectList } from '../../shared/fileViews'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { loadScope } from './fileContext'
-import {
-  activity,
-  authorize,
-  type Caller,
-  guard,
-  loadProject,
-  newId,
-  nowSeconds,
-  opt,
-  permissionActor,
-  projectForPermission,
-  requireMembership,
-  runBatch,
-  stillRole,
-  toDate,
-  toSeconds,
-} from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import { activity } from './activity'
+import { authorize, opt, permissionActor, projectForPermission } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newId, nowSeconds } from './ids'
+import { loadProject } from './loaders'
+import { requireMembership, stillRole } from './tenancy/membership'
 
 export type AccessMode = 'team' | 'restricted'
 
@@ -55,7 +45,7 @@ export const createProject = Effect.fn('createProject')(function* (
   }
   const id = yield* newId
   const activityId = yield* newId
-  const at = toDate(now)
+  const at = fromUnixSeconds(now)
   const creatorManages = role === 'member'
   const conditions = [stillRole(workspace.id, caller.userId, [role]), ...(limits.projects === null ? [] : [sql`${liveProjects(workspace.id)} < ${limits.projects}`])]
   yield* runBatch((d) => [
@@ -92,7 +82,7 @@ export const updateProject = Effect.fn('updateProject')(function* (
   const activityId = yield* newId
   yield* runBatch((d) => [
     guard(d, still),
-    d.update(schema.projects).set({ name, description, updatedAt: toDate(now) }).where(eq(schema.projects.id, project.id)),
+    d.update(schema.projects).set({ name, description, updatedAt: fromUnixSeconds(now) }).where(eq(schema.projects.id, project.id)),
     activity(d, { workspaceId: input.workspaceId, caller, targetKind: 'project', targetId: project.id, action: 'project.updated', at: now }, activityId),
   ])
   return { id: project.id, name, description, accessMode: project.accessMode }
@@ -104,7 +94,7 @@ export const archiveProject = Effect.fn('archiveProject')(function* (caller: Cal
   const activityId = yield* newId
   yield* runBatch((d) => [
     guard(d, still),
-    d.update(schema.projects).set({ archivedAt: toDate(now), updatedAt: toDate(now) }).where(and(eq(schema.projects.id, project.id), isNull(schema.projects.archivedAt))),
+    d.update(schema.projects).set({ archivedAt: fromUnixSeconds(now), updatedAt: fromUnixSeconds(now) }).where(and(eq(schema.projects.id, project.id), isNull(schema.projects.archivedAt))),
     activity(d, { workspaceId: input.workspaceId, caller, targetKind: 'project', targetId: project.id, action: 'project.archived', at: now }, activityId),
   ])
   return { id: project.id, archived: true }
@@ -122,7 +112,7 @@ export const setProjectAccessMode = Effect.fn('setProjectAccessMode')(function* 
   const { project, now, still } = yield* manageProject(caller, input.workspaceId, input.projectId)
   yield* featureCheck(input.workspaceId, input.accessMode)
   if (project.accessMode === input.accessMode) return { id: project.id, accessMode: input.accessMode }
-  const at = toDate(now)
+  const at = fromUnixSeconds(now)
   const projectFiles = (d: Parameters<Parameters<typeof runBatch>[0]>[0]) =>
     d.select({ id: schema.files.id }).from(schema.files).where(and(eq(schema.files.workspaceId, input.workspaceId), eq(schema.files.projectId, project.id)))
   const activityId = yield* newId
@@ -176,7 +166,7 @@ export const listProjects = Effect.fn('listProjects')(function* (caller: Caller,
     items.push({
       id: project.id, name: project.name, description: project.description, accessMode: project.accessMode,
       fileCount: countOf.get(project.id) ?? 0, createdBy: creator === null ? null : { displayName: creator },
-      createdAt: toSeconds(project.createdAt), updatedAt: toSeconds(project.updatedAt),
+      createdAt: toUnixSeconds(project.createdAt), updatedAt: toUnixSeconds(project.updatedAt),
       can: { update: allowed('updateProject'), manageAccess: allowed('manageProjectAccess'), upload: allowed('uploadProjectFile') },
     })
   }

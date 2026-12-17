@@ -14,7 +14,7 @@ export const LEGAL_VERSION_MAX = 10_000
  * input is a 404 (decoded here with Schema, never in the client chunk); D1 or config failures are a 500 the route keeps
  * out of the edge cache. Logs carry the tag only.
  */
-export const LegalInput = Schema.Struct({
+const LegalInput = Schema.Struct({
   kind: Schema.Literals(legalKinds),
   locale: Schema.Literals(LOCALES),
   version: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: LEGAL_VERSION_MAX }))),

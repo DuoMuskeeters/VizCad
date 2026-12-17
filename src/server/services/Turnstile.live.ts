@@ -19,8 +19,7 @@ export const make = (fetchFn: typeof fetch) =>
     Effect.gen(function* () {
       const { turnstile } = yield* AppConfig
       return Turnstile.of({
-        verify: ({ token, action, ip }) =>
-          Effect.gen(function* () {
+        verify: Effect.fnUntraced(function* ({ token, action, ip }) {
             // Turnstile tokens are at most 2048 characters; reject anything else without a network call.
             if (token.length === 0 || token.length > 2048) return yield* new CaptchaFailed({ reason: 'invalid-token' })
 

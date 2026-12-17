@@ -4,7 +4,7 @@ import { StorageError } from '../errors'
 import type { R2Presign } from './AppConfig'
 
 /** S3 allows at most 7 days for a presigned URL. */
-export const MAX_EXPIRES_SECONDS = 7 * 24 * 60 * 60
+const MAX_EXPIRES_SECONDS = 7 * 24 * 60 * 60
 
 /**
  * RFC 3986 encoding of one key segment. The old app concatenated raw keys into the URL, so a file name
@@ -14,13 +14,13 @@ const encodeSegment = (segment: string) =>
   encodeURIComponent(segment).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 
 /** Path-style S3 URL for an object key. Keys are used byte-for-byte; never rename R2 keys. */
-export const objectUrl = (config: R2Presign, key: string) => {
+const objectUrl = (config: R2Presign, key: string) => {
   const base = `${config.endpoint.origin}${config.endpoint.pathname.replace(/\/+$/, '')}`
   return new URL(`${base}/${encodeSegment(config.bucketName)}/${key.split('/').map(encodeSegment).join('/')}`)
 }
 
 /** S3/R2 limit for an object key. */
-export const MAX_KEY_BYTES = 1024
+const MAX_KEY_BYTES = 1024
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
 
 /**

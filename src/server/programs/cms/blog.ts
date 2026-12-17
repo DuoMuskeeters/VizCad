@@ -13,7 +13,7 @@ import { and, type AnyColumn, count, desc, eq, gt, inArray, ne, sql, type SQL } 
 import { alias } from 'drizzle-orm/sqlite-core'
 import { Effect } from 'effect'
 import type { Locale } from '#/i18n/locales'
-import type { AuthorDetail, AuthorPage, AuthorRef, ImageRef, PostCard, PostList, PostResult, PostView, TocItem } from '#/shared/blogTypes'
+import type { AuthorPage, AuthorRef, ImageRef, PostCard, PostList, PostResult, PostView } from '#/shared/blogTypes'
 import { blogLocales, paths } from '#/shared/marketingRoutes'
 import * as schema from '../../db/schema'
 import { decodeStoredLocalePairs } from '../../db/stored'
@@ -25,12 +25,12 @@ import { toUnixSeconds } from '../../time'
 export const neutraliseRenderMarkers = (html: string): string => html.replaceAll('$RX(', '&#36;RX(').replaceAll('<!--$!-->', '&#x3C;!--$!-->')
 
 export const POSTS_PER_PAGE = 12
-export const RELATED_POSTS = 3
+const RELATED_POSTS = 3
 /** Newest candidates scored for "related posts" (the legacy algorithm scored all; the list is small). */
 const RELATED_CANDIDATES = 60
 export const RSS_ITEMS = 20
 
-export type { AuthorDetail, AuthorPage, AuthorRef, ImageRef, PostCard, PostList, PostResult, PostView, TocItem }
+export type { PostCard }
 
 const t = schema.postTranslations
 const p = schema.posts
@@ -167,7 +167,7 @@ export const listPublicPosts = Effect.fn('listPublicPosts')(function* (locale: L
 })
 
 /** Legacy related-posts score (legacy/src/lib/blog.server.ts): same category +2, each shared tag +1. */
-export const relatedScore = (post: { readonly category: string; readonly tags: ReadonlyArray<string> }, other: { readonly category: string; readonly tags: ReadonlyArray<string> }) =>
+const relatedScore = (post: { readonly category: string; readonly tags: ReadonlyArray<string> }, other: { readonly category: string; readonly tags: ReadonlyArray<string> }) =>
   (other.category === post.category ? 2 : 0) + other.tags.filter((tag) => post.tags.includes(tag)).length
 
 /**
@@ -329,7 +329,10 @@ export const getPublicAuthor = Effect.fn('getPublicAuthor')(function* (locale: L
 
 /** The newest public posts in `locale` (RSS, llms.txt), newest first. */
 export const latestPosts = Effect.fn('latestPosts')(function* (locale: Locale, limit: number) {
-  if (!requireBlogLocale(locale)) return [] as ReadonlyArray<PostCard>
+  if (!requireBlogLocale(locale)) {
+    const empty: ReadonlyArray<PostCard> = []
+    return empty
+  }
   const db = yield* Db
   const rows = yield* db.use((d) => cardQuery(d).where(visible(locale)).orderBy(desc(t.publishedAt), t.postId).limit(limit))
   return rows.map(toCard)
@@ -346,7 +349,10 @@ export interface SitemapPost {
 /** Every public post translation in `locales`, for sitemaps (one query; alternates come from the same rows). */
 export const sitemapPosts = Effect.fn('sitemapPosts')(function* (locales: ReadonlyArray<Locale>) {
   const open = locales.filter(requireBlogLocale)
-  if (open.length === 0) return [] as ReadonlyArray<SitemapPost>
+  if (open.length === 0) {
+    const empty: ReadonlyArray<SitemapPost> = []
+    return empty
+  }
   const db = yield* Db
   const rows = yield* db.use((d) =>
     d

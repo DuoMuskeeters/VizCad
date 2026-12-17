@@ -8,8 +8,7 @@ const MAX_BODY_BYTES = 16 * 1024
  * content-length over the cap is refused outright, and without one (chunked) the stream is cut as soon as
  * it passes the cap, so an oversized body is never buffered.
  */
-export const readBody = (request: Request, maxBytes: number = MAX_BODY_BYTES) =>
-  Effect.gen(function* () {
+export const readBody = Effect.fnUntraced(function* (request: Request, maxBytes: number = MAX_BODY_BYTES) {
     const declared = Number(request.headers.get('content-length') ?? '0')
     if (Number.isFinite(declared) && declared > maxBytes) return yield* new PayloadTooLarge()
     const stream = request.clone().body
@@ -40,6 +39,7 @@ export const readBody = (request: Request, maxBytes: number = MAX_BODY_BYTES) =>
       catch: () => new ValidationError({ message: 'unreadable body' }),
     })
     if (text === null) return yield* new PayloadTooLarge()
+    // eslint-disable-next-line vizcad/server-json-parse -- HTTP JSON body boundary; callers validate the unknown payload with Schema.
     return yield* Effect.try({ try: (): unknown => JSON.parse(text), catch: () => new ValidationError({ message: 'invalid JSON' }) })
   })
 
@@ -48,8 +48,7 @@ export const readBody = (request: Request, maxBytes: number = MAX_BODY_BYTES) =>
  * Reads a binary body (a thumbnail) with a hard size cap, like `readBody`: a declared length over the cap is refused
  * outright, and a chunked stream is cut as soon as it passes the cap.
  */
-export const readBinaryBody = (request: Request, maxBytes: number) =>
-  Effect.gen(function* () {
+export const readBinaryBody = Effect.fnUntraced(function* (request: Request, maxBytes: number) {
     const declared = Number(request.headers.get('content-length') ?? '0')
     if (Number.isFinite(declared) && declared > maxBytes) return yield* new PayloadTooLarge()
     const stream = request.clone().body

@@ -6,7 +6,7 @@ import * as schema from '../db/schema'
 import { ACCESS_LEVELS, type AccessLevel } from '../permissions'
 import { Db } from '../services/Db'
 import { programLayer, seedFile, seedMember, seedProject, seedUser, seedWorkspace, T0 } from '../testing/fixtures'
-import { mergeGuestGrant } from './shared'
+import { mergeGuestGrant } from './tenancy/membership'
 
 /**
  * Review 2026-12-07 S-F7: the guest grant merge never lowers a live grant and never mixes two grants. For every level

@@ -6,8 +6,8 @@ import { createAccessControl } from 'better-auth/plugins/access'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
 import { Redacted } from 'effect'
-import * as schema from '../db/schema'
-import type { AuthSettings } from './AppConfig'
+import * as schema from '../../db/schema'
+import type { AuthSettings } from '../AppConfig'
 import { isBanned } from './accountStatus'
 import type { GoogleUserInfo } from './googleProfile'
 import { loginPasswordOptions } from './loginPassword'
@@ -62,8 +62,6 @@ export interface AuthOptionsInput {
    */
   readonly onUserCreated?: (userId: string, headers: Headers | undefined) => Promise<void>
 }
-
-export { isBanned }
 
 /** better-auth options. Pure (no I/O besides what the adapter does lazily), so tests can inspect them. */
 export const authOptions = (input: AuthOptionsInput) => {
@@ -141,7 +139,8 @@ export const authOptions = (input: AuthOptionsInput) => {
               .from(schema.user)
               .where(eq(schema.user.id, session.userId))
               .limit(1)
-            return isBanned(row) ? false : { data: session }
+            // eslint-disable-next-line vizcad/server-date-now -- better-auth databaseHook runs outside Effect against wall-clock banExpires.
+            return isBanned(row, Date.now()) ? false : { data: session }
           },
         },
       },

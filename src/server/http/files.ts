@@ -53,7 +53,7 @@ const decodeId = (value: string) =>
 
 /** Bytes (or a 416 with no body) exactly as the program decided; the status and headers are not touched here. */
 export const deliveryResponse = (delivery: Delivery) =>
-  new Response(delivery.body as BodyInit | null, { status: delivery.status, headers: delivery.headers as HeadersInit })
+  new Response(delivery.body as BodyInit | null, { status: delivery.status, headers: { ...delivery.headers } })
 
 const sealed = (data: unknown) =>
   Response.json({ ok: true, data }, { status: 200, headers: { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } })
@@ -65,8 +65,7 @@ const sealed = (data: unknown) =>
  * derivative/start|complete|failed: the CSRF check for a JSON mutation, the body schema, then the program (docs/11 §2.3).
  * Unknown paths are 404; an unknown `v` is the program's 404.
  */
-export const filesProgram = (request: Request) =>
-  Effect.gen(function* () {
+const filesProgram = Effect.fnUntraced(function* (request: Request) {
     const url = new URL(request.url)
     const match = PATH.exec(url.pathname)
     if (match === null) return yield* new ResourceUnavailable()

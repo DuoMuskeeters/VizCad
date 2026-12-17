@@ -50,7 +50,7 @@ describe('Email.live', () => {
       assert.deepStrictEqual(calls, [
         { from: { name: 'VizCad', email: 'noreply@vizcad.test' }, to: 'ada@example.com', subject: 'Hi', text: 'Hello' },
       ])
-    }).pipe(Effect.provide(EmailLive.layer(fakeBinding(calls)).pipe(Layer.provide(AppConfig.test()))))
+    }).pipe(Effect.provide(EmailLive.layer(fakeBinding(calls)).pipe(Layer.provide(AppConfig.memory()))))
   })
 
   it.effect('maps binding errors to EmailError and never calls it with injected headers', () => {
@@ -60,7 +60,7 @@ describe('Email.live', () => {
       assert.strictEqual((yield* email.send(welcome).pipe(Effect.flip))._tag, 'EmailError')
       yield* email.send({ ...welcome, to: 'a@example.com\nBcc: b@example.com' }).pipe(Effect.flip)
       assert.strictEqual(calls.length, 1)
-    }).pipe(Effect.provide(EmailLive.layer(fakeBinding(calls, true)).pipe(Layer.provide(AppConfig.test()))))
+    }).pipe(Effect.provide(EmailLive.layer(fakeBinding(calls, true)).pipe(Layer.provide(AppConfig.memory()))))
   })
 })
 
@@ -91,7 +91,7 @@ describe('Email staging allowlist', () => {
       assert.strictEqual(lines.length, 1)
       assert.notInclude(lines.join(), 'stranger')
     }).pipe(
-      Effect.provide(EmailLive.layer(fakeBinding(calls)).pipe(Layer.provide(AppConfig.test({ email: { ...AppConfig.testConfig.email, allowlist: allow } })))),
+      Effect.provide(EmailLive.layer(fakeBinding(calls)).pipe(Layer.provide(AppConfig.memory({ email: { ...AppConfig.testConfig.email, allowlist: allow } })))),
       Effect.provide(Logger.layer([logger])),
     )
   })
@@ -104,7 +104,7 @@ describe('Email staging allowlist', () => {
       const everyone = yield* Email.use((e) => e.send({ ...welcome, to: 'stranger@example.org' }))
       assert.strictEqual(everyone.messageId, 'cf-1')
       assert.strictEqual(calls.length, 1)
-    }).pipe(Effect.provide(EmailLive.layer(fakeBinding(calls)).pipe(Layer.provide(AppConfig.test()))))
+    }).pipe(Effect.provide(EmailLive.layer(fakeBinding(calls)).pipe(Layer.provide(AppConfig.memory()))))
   })
 
   it.effect('the allowlist does not bypass header-injection checks', () => {
@@ -113,6 +113,6 @@ describe('Email staging allowlist', () => {
       const error = yield* Email.use((e) => e.send({ ...welcome, to: 'x\r\nBcc: y@evil.test\r\n@team.test' })).pipe(Effect.flip)
       assert.strictEqual(error._tag, 'EmailError')
       assert.strictEqual(calls.length, 0)
-    }).pipe(Effect.provide(EmailLive.layer(fakeBinding(calls)).pipe(Layer.provide(AppConfig.test({ email: { ...AppConfig.testConfig.email, allowlist: allow } })))))
+    }).pipe(Effect.provide(EmailLive.layer(fakeBinding(calls)).pipe(Layer.provide(AppConfig.memory({ email: { ...AppConfig.testConfig.email, allowlist: allow } })))))
   })
 })

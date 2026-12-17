@@ -15,7 +15,7 @@ const ORIGIN = 'https://vizcad.test'
 
 const setup = () => {
   const d1: MemoryD1 = openMemoryD1()
-  const layer = AuthLive.layer(d1.binding).pipe(Layer.provideMerge(emailMemory), Layer.provide(AppConfig.test()))
+  const layer = AuthLive.layer(d1.binding).pipe(Layer.provideMerge(emailMemory), Layer.provide(AppConfig.memory()))
   return { d1, layer }
 }
 

@@ -15,7 +15,7 @@ import {
   ValidationError,
   WorkspaceUnavailable,
 } from '../errors'
-import { Turnstile, test as TurnstileTest } from '../services/Turnstile'
+import { Turnstile, memory as TurnstileTest } from '../services/Turnstile'
 import { handle, type RequestMeta } from './respond'
 
 const meta: RequestMeta = { requestId: 'ray-123' }

@@ -88,8 +88,7 @@ const json = (data: unknown, setCookie: string | null = null) => {
  * The POSTs go through the CSRF boundary; the GETs accept same-origin requests only, so another site cannot make a visitor's
  * browser write download records.
  */
-export const shareProgram = (request: Request) =>
-  Effect.gen(function* () {
+export const shareProgram = Effect.fnUntraced(function* (request: Request) {
     const url = new URL(request.url)
     if (url.search !== '') return yield* new ValidationError({ message: 'no query string' })
     const { trustedOrigins } = yield* AppConfig

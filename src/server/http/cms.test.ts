@@ -33,13 +33,13 @@ const session = (userId: string, overrides: Partial<Auth.SessionSummary> = {}): 
 })
 
 const layer = (cache: MemoryOptions, config: Partial<AppConfig.AppConfig['Service']>) =>
-  Layer.mergeAll(DbMemory.memory, Auth.memory, RateLimit.memory, memoryWith(cache), Storage.memory).pipe(Layer.provideMerge(AppConfig.test(config)))
+  Layer.mergeAll(DbMemory.memory, Auth.memory, RateLimit.memory, memoryWith(cache), Storage.memory).pipe(Layer.provideMerge(AppConfig.memory(config)))
 
 const call = (request: Request) =>
   Effect.gen(function* () {
     const context = yield* Effect.context<CmsServices>()
     const response = yield* cmsResponse(request, Layer.succeedContext(context), meta)
-    const body = yield* Effect.promise(() => response.json() as Promise<{ ok: boolean; data?: unknown; error?: string; reason?: string; fields?: Array<string>; field?: string; max?: number }>)
+    const body = yield* Effect.promise(() => response.json<{ ok: boolean; data?: unknown; error?: string; reason?: string; fields?: Array<string>; field?: string; max?: number }>())
     return { status: response.status, body, headers: response.headers }
   })
 

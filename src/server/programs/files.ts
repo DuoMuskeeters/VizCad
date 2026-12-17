@@ -10,9 +10,14 @@ import { Entitlements } from '../services/Entitlements'
 import {
   fileGrantsOf, guestView, internalView, loadScope, openFile, scopedInput, summarySelect, type SummaryRow,
 } from './fileContext'
-import { activity, authorize, type Caller, guard, newUlid, opt, projectForPermission, requireMembership, runBatch, stillRole, toDate } from './shared'
+import { fromUnixSeconds } from '../time'
+import { activity } from './activity'
+import { authorize, opt, projectForPermission } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid } from './ids'
+import { requireMembership, stillRole } from './tenancy/membership'
 
-export type FileFilter = 'all' | 'recent' | 'starred' | 'mine'
+type FileFilter = 'all' | 'recent' | 'starred' | 'mine'
 export type FileSort = 'updated' | 'created' | 'name' | 'size'
 
 /** Rows read from the database per round; below D1's 100 bound parameters for the grant look-up. */
@@ -20,7 +25,7 @@ const SCAN_BATCH = 40
 const MAX_ROUNDS = 10
 
 /** `recent` (docs/09 §5.1): the caller's last 50 distinct files by logged activity of their own (opened, downloaded, uploaded). */
-export const RECENT_FILES = 50
+const RECENT_FILES = 50
 const RECENT_ACTIONS = sql`('file.previewed', 'file.downloaded', 'file.uploaded', 'file.version_uploaded')`
 
 const sortColumn = (sort: FileSort) => {
@@ -36,14 +41,14 @@ const sortColumn = (sort: FileSort) => {
 /** Keyset cursor `<id>|<sort value>`; the id never contains `|`, the value may. */
 const encodeCursor = (id: string, value: string | number) => `${id}|${value}`
 
-const decodeCursor = (cursor: string, sort: FileSort) => {
+const decodeCursor = (cursor: string, sort: FileSort): Effect.Effect<{ readonly id: string; readonly value: string | number }, ValidationError> => {
   const bar = cursor.indexOf('|')
   const id = cursor.slice(0, bar)
   const raw = cursor.slice(bar + 1)
   if (bar < 1) return Effect.fail(new ValidationError({ message: 'invalid cursor' }))
-  if (sort === 'name') return Effect.succeed({ id, value: raw as string | number })
+  if (sort === 'name') return Effect.succeed({ id, value: raw })
   const value = Number(raw)
-  return Number.isSafeInteger(value) && raw !== '' ? Effect.succeed({ id, value: value as string | number }) : Effect.fail(new ValidationError({ message: 'invalid cursor' }))
+  return Number.isSafeInteger(value) && raw !== '' ? Effect.succeed({ id, value }) : Effect.fail(new ValidationError({ message: 'invalid cursor' }))
 }
 
 const likePattern = (query: string) => `%${query.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`
@@ -186,7 +191,7 @@ export const renameFile = Effect.fn('renameFile')(function* (caller: Caller, inp
   const name = renamedTo(file, input.name)
   if (name === undefined) return yield* new ValidationError({ message: 'invalid file name' })
   yield* authorize({ ...base, action: { kind: 'edit' } })
-  const at = toDate(base.now)
+  const at = fromUnixSeconds(base.now)
   const activityId = yield* newUlid
   yield* runBatch((d) => [
     guard(d, sql`${stillRole(input.workspaceId, caller.userId, [role])} AND ${still(false)}`),

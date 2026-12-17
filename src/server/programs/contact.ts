@@ -10,17 +10,18 @@ import { Db } from '../services/Db'
 import { Email } from '../services/Email'
 import { RateLimit } from '../services/RateLimit'
 import { Turnstile } from '../services/Turnstile'
-import { toUnixSeconds } from '../time'
-import { isolated, newUlid, nowSeconds, toDate } from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import { isolated } from './batch'
+import { newUlid, nowSeconds } from './ids'
 
 /** Delivery attempts per message: the submit itself plus cron retries. Past this the message stays unsent (docs/12 §3.1). */
 export const MAX_EMAIL_ATTEMPTS = 5
 /** Messages the hourly cron retries per run. */
-export const RETRY_BATCH = 5
+const RETRY_BATCH = 5
 /** The cron leaves fresh rows alone, so it never races the submit request's own send. */
 export const RETRY_MIN_AGE_SECONDS = 5 * 60
 /** Messages are deleted after this many days (docs/12 §1.3, the daily cron). */
-export const CONTACT_RETENTION_DAYS = 365
+const CONTACT_RETENTION_DAYS = 365
 /** Site setting key of the recipient (docs/12 §1.3 `site_settings`). */
 export const CONTACT_RECIPIENT_KEY = 'contact.recipient'
 
@@ -33,7 +34,7 @@ const Line = (max: number) => Schema.Trim.check(Schema.isMinLength(1), Schema.is
  * `POST /api/contact` body (JSON, or the plain form's fields). Name and email can never carry CR/LF: email becomes the
  * `Reply-To` header and name sits in the subject. An empty company is absent. Unknown fields are refused.
  */
-export const ContactSubmission = Schema.Struct({
+const ContactSubmission = Schema.Struct({
   name: Line(CONTACT_LIMITS.name),
   email: EmailAddress,
   company: Schema.optional(Schema.Trim.check(Schema.isMaxLength(CONTACT_LIMITS.company), Schema.isPattern(SINGLE_LINE))),
@@ -42,7 +43,7 @@ export const ContactSubmission = Schema.Struct({
   /** Absent when the visitor's browser ran no script (the widget writes it): that is a failed check, not a bad body. */
   turnstileToken: Schema.optional(Schema.String.check(Schema.isMaxLength(2048))),
 })
-export type ContactSubmission = typeof ContactSubmission.Type
+type ContactSubmission = typeof ContactSubmission.Type
 
 export interface ContactVisitor {
   /** `cf-connecting-ip`: the per-IP rate limit and Turnstile's `remoteip`. Never stored. */
@@ -70,8 +71,7 @@ export const contactRecipient = Effect.gen(function* () {
  * stays unsent for the cron (`emailAttempts` + 1). A failed bookkeeping write after a successful send is logged too: the
  * visitor's message is already stored and delivered, so the request must not fail (the cron may then send it twice).
  */
-const deliver = (recipient: string, mail: ContactMail) =>
-  Effect.gen(function* () {
+const deliver = Effect.fnUntraced(function* (recipient: string, mail: ContactMail) {
     const db = yield* Db
     const email = yield* Email
     const sent = yield* email.send(contactEmail(recipient, mail)).pipe(
@@ -83,7 +83,7 @@ const deliver = (recipient: string, mail: ContactMail) =>
       .use((d) =>
         d
           .update(schema.contactMessages)
-          .set({ emailAttempts: sql`${schema.contactMessages.emailAttempts} + 1`, ...(sent ? { emailedAt: toDate(now) } : {}) })
+          .set({ emailAttempts: sql`${schema.contactMessages.emailAttempts} + 1`, ...(sent ? { emailedAt: fromUnixSeconds(now) } : {}) })
           .where(eq(schema.contactMessages.id, mail.id)),
       )
       .pipe(Effect.catchTag('DbError', () => Effect.logError('contact attempt not recorded').pipe(Effect.annotateLogs({ error: 'DbError' }))))
@@ -106,7 +106,7 @@ export const submitContactMessage = Effect.fn('submitContactMessage')(function* 
   yield* (yield* Turnstile).verify({ token, action: CONTACT_TURNSTILE_ACTION, ip: visitor.ip })
   const db = yield* Db
   const id = yield* newUlid
-  const createdAt = toDate(yield* nowSeconds)
+  const createdAt = fromUnixSeconds(yield* nowSeconds)
   const company = input.company === undefined || input.company === '' ? null : input.company
   const mail: ContactMail = { id, name: input.name, email: input.email, company, message: input.message, locale: input.locale, createdAt }
   yield* db.use((d) =>
@@ -127,7 +127,7 @@ export const retryContactEmails = Effect.fn('retryContactEmails')(function* () {
   const due = and(
     isNull(schema.contactMessages.emailedAt),
     lt(schema.contactMessages.emailAttempts, MAX_EMAIL_ATTEMPTS),
-    lte(schema.contactMessages.createdAt, toDate(now - RETRY_MIN_AGE_SECONDS)),
+    lte(schema.contactMessages.createdAt, fromUnixSeconds(now - RETRY_MIN_AGE_SECONDS)),
   )
   const rows = yield* db.use((d) => d.select().from(schema.contactMessages).where(due).orderBy(asc(schema.contactMessages.createdAt)).limit(RETRY_BATCH))
   if (rows.length === 0) return { sent: 0, failed: 0 }
@@ -145,13 +145,13 @@ export const pruneContactMessages = Effect.fn('pruneContactMessages')(function* 
   const deleted = yield* db.use((d) =>
     d
       .delete(schema.contactMessages)
-      .where(lt(schema.contactMessages.createdAt, toDate(now - CONTACT_RETENTION_DAYS * DAY)))
+      .where(lt(schema.contactMessages.createdAt, fromUnixSeconds(now - CONTACT_RETENTION_DAYS * DAY)))
       .returning({ id: schema.contactMessages.id }),
   )
   return { deleted: deleted.length }
 })
 
-export const CONTACT_PAGE_SIZE = 50
+const CONTACT_PAGE_SIZE = 50
 
 /**
  * Admin list (`/admin/cms/messages`): newest first, `CONTACT_PAGE_SIZE` per page, with the counts the settings screen

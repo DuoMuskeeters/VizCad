@@ -6,15 +6,16 @@ import { ResourceUnavailable } from '../errors'
 import { decidePermission, type FileGrant, type PermissionAction, type PermissionInput, type ProjectGrant } from '../permissions'
 import type { FileView, GuestFileView, PersonName } from '../../shared/fileViews'
 import { type Database, Db } from '../services/Db'
-import {
-  type Caller, fileForPermission, fileGrantOf, loadProject, nowSeconds, opt, permissionActor, projectForPermission, projectGrantOf,
-  projectStill, requireMembership, toSeconds,
-} from './shared'
+import { toUnixSeconds } from '../time'
+import { fileForPermission, opt, permissionActor, projectForPermission } from './authorize'
+import { type Caller, nowSeconds } from './ids'
+import { fileGrantOf, loadProject, projectGrantOf, projectStill } from './loaders'
+import { requireMembership } from './tenancy/membership'
 
 export type FullFileRow = typeof schema.files.$inferSelect
 
 /** A file of this workspace that finished uploading (trashed or not). Pending or foreign ids are unavailable. */
-export const loadLiveRow = Effect.fnUntraced(function* (workspaceId: string, fileId: string) {
+const loadLiveRow = Effect.fnUntraced(function* (workspaceId: string, fileId: string) {
   const db = yield* Db
   const rows = yield* db.use((d) =>
     d.select().from(schema.files)
@@ -61,7 +62,7 @@ export interface GrantWithName<G> {
 }
 
 /** The caller's project grants in the workspace, keyed by project id. */
-export const projectGrantsOf = Effect.fnUntraced(function* (workspaceId: string, userId: string) {
+const projectGrantsOf = Effect.fnUntraced(function* (workspaceId: string, userId: string) {
   const db = yield* Db
   const rows = yield* db.use((d) =>
     d.select({ g: schema.projectAccess, name: schema.user.name }).from(schema.projectAccess)
@@ -69,7 +70,7 @@ export const projectGrantsOf = Effect.fnUntraced(function* (workspaceId: string,
       .where(and(eq(schema.projectAccess.workspaceId, workspaceId), eq(schema.projectAccess.userId, userId))),
   )
   return new Map(rows.map(({ g, name }): [string, GrantWithName<ProjectGrant>] => [g.projectId, {
-    grant: { workspaceId: g.workspaceId, projectId: g.projectId, userId: g.userId, level: g.level, expiresAt: g.expiresAt === null ? null : toSeconds(g.expiresAt) },
+    grant: { workspaceId: g.workspaceId, projectId: g.projectId, userId: g.userId, level: g.level, expiresAt: g.expiresAt === null ? null : toUnixSeconds(g.expiresAt) },
     grantorName: name,
   }]))
 })
@@ -84,7 +85,7 @@ export const fileGrantsOf = Effect.fnUntraced(function* (workspaceId: string, us
       .where(and(eq(schema.fileAccess.workspaceId, workspaceId), eq(schema.fileAccess.userId, userId), inArray(schema.fileAccess.fileId, [...fileIds]))),
   )
   return new Map(rows.map(({ g, name }): [string, GrantWithName<FileGrant>] => [g.fileId, {
-    grant: { workspaceId: g.workspaceId, fileId: g.fileId, userId: g.userId, level: g.level, source: g.source, expiresAt: g.expiresAt === null ? null : toSeconds(g.expiresAt) },
+    grant: { workspaceId: g.workspaceId, fileId: g.fileId, userId: g.userId, level: g.level, source: g.source, expiresAt: g.expiresAt === null ? null : toUnixSeconds(g.expiresAt) },
     grantorName: name,
   }]))
 })
@@ -165,8 +166,8 @@ export const internalView = (row: SummaryRow, base: Omit<PermissionInput, 'actio
   size: row.size,
   projectId: row.projectId,
   projectName: row.projectName,
-  createdAt: toSeconds(row.createdAt),
-  updatedAt: toSeconds(row.updatedAt),
+  createdAt: toUnixSeconds(row.createdAt),
+  updatedAt: toUnixSeconds(row.updatedAt),
   starred: row.starred === 1,
   thumbnailAvailable: row.hasThumbnail === 1,
   model: modelPreview(row, can(base, { kind: 'download' }), maxConvertBytes),
@@ -188,7 +189,7 @@ export const guestView = (row: SummaryRow, base: Omit<PermissionInput, 'action'>
   name: row.name,
   extension: row.extension,
   size: row.size,
-  updatedAt: toSeconds(row.updatedAt),
+  updatedAt: toUnixSeconds(row.updatedAt),
   currentVersion: { number: row.versionNumber },
   thumbnailAvailable: row.hasThumbnail === 1,
   model: modelPreview(row, can(base, { kind: 'download' }), maxConvertBytes),

@@ -2,10 +2,43 @@ import { and, desc, eq, lt, or } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { ValidationError } from '../errors'
-import { Db } from '../services/Db'
+import { type Database, Db } from '../services/Db'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
 import type { FileActivityPage } from '../../shared/fileViews'
+import { authorize, permissionActor } from './authorize'
 import { openFile } from './fileContext'
-import { authorize, type Caller, maxUnixSeconds, nowSeconds, permissionActor, requireMembership, toDate, toSeconds } from './shared'
+import { type Caller, maxUnixSeconds, nowSeconds } from './ids'
+import { requireMembership } from './tenancy/membership'
+
+export interface ActivityInput {
+  readonly workspaceId: string
+  /** `null` for work the system does on its own (cron): the row is written with `actorKind = 'system'`. */
+  readonly caller: Caller | null
+  readonly targetKind: 'workspace' | 'member' | 'invitation' | 'guest_invitation' | 'project' | 'file'
+  readonly targetId: string
+  readonly action: string
+  readonly at: number
+}
+
+/**
+ * The activity row (docs/08 §2 `access_log`) for a state change; goes into the same batch as the change, so a
+ * failed transition writes no activity. Only ids and fixed action names, never names, emails or tokens.
+ */
+export const activity = (d: Database, input: ActivityInput, id: string) =>
+  d.insert(schema.accessLog).values({
+    id,
+    workspaceId: input.workspaceId,
+    actorKind: input.caller === null ? 'system' : 'user',
+    actorUserId: input.caller?.userId ?? null,
+    linkId: null,
+    targetKind: input.targetKind,
+    targetId: input.targetId,
+    action: input.action,
+    outcome: 'allowed',
+    requestId: input.caller?.requestId ?? 'cron',
+    createdAt: fromUnixSeconds(input.at),
+    reason: null,
+  })
 
 /** Keyset cursor `<createdAt>.<id>`: stable under concurrent inserts, never an offset. */
 export const encodeCursor = (createdAt: number, id: string) => `${createdAt}.${id}`
@@ -40,12 +73,12 @@ export const listActivity = Effect.fn('listActivity')(function* (
       .leftJoin(schema.user, eq(schema.user.id, log.actorUserId))
       .where(and(
         eq(log.workspaceId, workspace.id),
-        after === null ? undefined : or(lt(log.createdAt, toDate(after.createdAt)), and(eq(log.createdAt, toDate(after.createdAt)), lt(log.id, after.id))),
+        after === null ? undefined : or(lt(log.createdAt, fromUnixSeconds(after.createdAt)), and(eq(log.createdAt, fromUnixSeconds(after.createdAt)), lt(log.id, after.id))),
       ))
       .orderBy(desc(log.createdAt), desc(log.id))
       .limit(input.limit + 1),
   )
-  const page = rows.slice(0, input.limit).map((r) => ({ ...r, createdAt: toSeconds(r.createdAt) }))
+  const page = rows.slice(0, input.limit).map((r) => ({ ...r, createdAt: toUnixSeconds(r.createdAt) }))
   const last = page[page.length - 1]
   return { items: page, nextCursor: rows.length > input.limit && last !== undefined ? encodeCursor(last.createdAt, last.id) : null }
 })
@@ -70,7 +103,7 @@ export const listFileActivity = Effect.fn('listFileActivity')(function* (
       .leftJoin(schema.user, eq(schema.user.id, log.actorUserId))
       .where(and(
         eq(log.workspaceId, input.workspaceId), eq(log.targetKind, 'file'), eq(log.targetId, file.id),
-        after === null ? undefined : or(lt(log.createdAt, toDate(after.createdAt)), and(eq(log.createdAt, toDate(after.createdAt)), lt(log.id, after.id))),
+        after === null ? undefined : or(lt(log.createdAt, fromUnixSeconds(after.createdAt)), and(eq(log.createdAt, fromUnixSeconds(after.createdAt)), lt(log.id, after.id))),
       ))
       .orderBy(desc(log.createdAt), desc(log.id))
       .limit(input.limit + 1),
@@ -79,9 +112,9 @@ export const listFileActivity = Effect.fn('listFileActivity')(function* (
   const last = page[page.length - 1]
   return {
     items: page.map((r) => ({
-      id: r.id, action: r.action, outcome: r.outcome, createdAt: toSeconds(r.createdAt),
+      id: r.id, action: r.action, outcome: r.outcome, createdAt: toUnixSeconds(r.createdAt),
       actor: { kind: r.actorKind, displayName: r.actorKind === 'user' ? r.actorName : null },
     })),
-    nextCursor: rows.length > input.limit && last !== undefined ? encodeCursor(toSeconds(last.createdAt), last.id) : null,
+    nextCursor: rows.length > input.limit && last !== undefined ? encodeCursor(toUnixSeconds(last.createdAt), last.id) : null,
   } satisfies FileActivityPage
 })

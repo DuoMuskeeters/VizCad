@@ -18,4 +18,4 @@ export class Background extends Context.Service<
 export const layer = (defer: Defer) =>
   Layer.succeed(Background, Background.of({ run: (effect) => Effect.sync(() => defer(() => Effect.runPromise(effect))) }))
 
-export const inline = Layer.succeed(Background, Background.of({ run: (effect) => effect }))
+export const memory = Layer.succeed(Background, Background.of({ run: (effect) => effect }))

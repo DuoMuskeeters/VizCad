@@ -21,8 +21,8 @@ import { AppConfig } from '../../services/AppConfig'
 import { Db } from '../../services/Db'
 import { fromUnixSeconds } from '../../time'
 import { drainCachePurges, enqueuePurges, PUBLISH_MAX_CALLS } from '../cachePurges'
-import type { Caller } from '../shared'
-import { nowSeconds, runBatch } from '../shared'
+import { runBatch } from '../batch'
+import { type Caller, nowSeconds } from '../ids'
 import { blogImagePath } from './blog'
 import { requireConfigured } from './cache'
 
@@ -31,7 +31,7 @@ const ss = schema.siteSettings
 const defaultOgKey = (locale: Locale) => `defaultOg.${locale}` as const
 
 /** Every key this module owns. */
-export const SETTING_KEYS = [
+const SETTING_KEYS = [
   'organization.legalName',
   'organization.sameAs',
   'organization.logoAssetId',

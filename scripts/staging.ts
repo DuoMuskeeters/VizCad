@@ -69,7 +69,8 @@ const REDIRECT = resolve('.wrangler/deploy/config.json')
 /** The config Wrangler reads from this directory: the build redirect if present, else wrangler.jsonc. */
 const redirectTarget = (): { readonly ok: true; readonly path: string | null } | { readonly ok: false; readonly error: string } => {
   if (!existsSync(REDIRECT)) return { ok: true, path: null }
-  const { configPath } = JSON.parse(readFileSync(REDIRECT, 'utf8')) as { configPath?: string }
+  const raw: unknown = JSON.parse(readFileSync(REDIRECT, 'utf8'))
+  const configPath = typeof raw === 'object' && raw !== null && 'configPath' in raw && typeof raw.configPath === 'string' ? raw.configPath : undefined
   return configPath ? { ok: true, path: resolve(dirname(REDIRECT), configPath) } : { ok: false, error: `${REDIRECT} has no configPath` }
 }
 
@@ -122,9 +123,10 @@ const checkAlchemyTargetOutcome = (): CommandOutcome => {
   if (result.status !== 0) {
     return { ok: false, detail: `could not read D1 ${STAGING.d1Name}; refusing to let Alchemy create it` }
   }
-  const info = JSON.parse(result.stdout) as { uuid?: unknown }
-  if (info.uuid !== STAGING.d1Id) {
-    return { ok: false, detail: `D1 ${STAGING.d1Name} has id ${String(info.uuid)}, expected ${STAGING.d1Id}` }
+  const info: unknown = JSON.parse(result.stdout)
+  const uuid = typeof info === 'object' && info !== null && 'uuid' in info ? info.uuid : undefined
+  if (uuid !== STAGING.d1Id) {
+    return { ok: false, detail: `D1 ${STAGING.d1Name} has id ${String(uuid)}, expected ${STAGING.d1Id}` }
   }
   return { ok: true, detail: `account + D1 ${STAGING.d1Name} verified` }
 }

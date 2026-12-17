@@ -18,10 +18,9 @@ export interface CachePurge {
 export type AppEnv = 'production' | 'staging' | 'development'
 
 /** Operations the shared RateLimit service protects (docs/08 §1). Each has a per-target and a per-IP counter. */
-export const rateLimitActions = ['signIn', 'signUp', 'passwordReset', 'verificationEmail', 'invite', 'inviteAccept', 'inviteLookup', 'createWorkspace', 'upload', 'linkOpen', 'linkScene', 'linkDeliver', 'linkPassword', 'linkPasswordFree', 'linkPasswordLink', 'thumbnailPut', 'comment', 'derivativeStart', 'cmsWrite', 'cmsAsset', 'contact'] as const
+const rateLimitActions = ['signIn', 'signUp', 'passwordReset', 'verificationEmail', 'invite', 'inviteAccept', 'inviteLookup', 'createWorkspace', 'upload', 'linkOpen', 'linkScene', 'linkDeliver', 'linkPassword', 'linkPasswordFree', 'linkPasswordLink', 'thumbnailPut', 'comment', 'derivativeStart', 'cmsWrite', 'cmsAsset', 'contact'] as const
 export type RateLimitAction = (typeof rateLimitActions)[number]
 
-export type { RateLimitRule }
 
 export interface RateLimitRules {
   /** Counter keyed by the normalized target (email address, link id, ...). */
@@ -194,5 +193,5 @@ export const testConfig: AppConfig['Service'] = {
   contactRecipient: Option.some('hello@vizcad.test'),
 }
 
-export const test = (overrides: Partial<AppConfig['Service']> = {}) =>
+export const memory = (overrides: Partial<AppConfig['Service']> = {}) =>
   Layer.succeed(AppConfig, AppConfig.of({ ...testConfig, ...overrides }))

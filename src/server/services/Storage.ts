@@ -66,7 +66,7 @@ export class Storage extends Context.Service<
 >()('vizcad/Storage') {}
 
 /** Copies any accepted body into bytes (the in-memory layer keeps its own copy). */
-export const toBytes = (key: string, body: PutBody) => {
+const toBytes = (key: string, body: PutBody) => {
   if (typeof body === 'string') return Effect.succeed(new TextEncoder().encode(body))
   if (body instanceof Uint8Array) return Effect.succeed(body.slice())
   if (body instanceof ArrayBuffer) return Effect.succeed(new Uint8Array(body.slice(0)))
@@ -142,8 +142,7 @@ export const memory = Layer.effectContext(
   Effect.gen(function* () {
     const state = yield* Ref.make<MemoryState>({ objects: new Map(), calls: [], deletesFail: false })
     const call = (name: string) => Ref.update(state, (s) => ({ ...s, calls: [...s.calls, name] }))
-    const store = (key: string, bytes: Uint8Array, contentType: string | null) =>
-      Effect.gen(function* () {
+    const store = Effect.fnUntraced(function* (key: string, bytes: Uint8Array, contentType: string | null) {
         const info: ObjectInfo = {
           key,
           size: bytes.byteLength,
@@ -225,8 +224,7 @@ export const memory = Layer.effectContext(
     })
 
     const control = MemoryStorageControl.of({
-      simulateBrowserPut: (url, bytes, headers = {}) =>
-        Effect.gen(function* () {
+      simulateBrowserPut: Effect.fnUntraced(function* (url, bytes, headers = {}) {
           const sent = new Map(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]))
           const params = url.searchParams
           const key = decodeURIComponent(url.pathname.slice(1))

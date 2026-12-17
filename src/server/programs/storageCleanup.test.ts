@@ -8,7 +8,7 @@ import { caller, programLayer, rows, seedFile, seedUser, seedWorkspace, T0 } fro
 import { runCron, DAILY, HOURLY } from './cron'
 import { drainStorageDeletions, enqueueDeletion, expireUploadSessions, pruneSecurityLog } from './storageCleanup'
 import { requestUpload } from './uploads'
-import { runBatch } from './shared'
+import { runBatch } from './batch'
 import { AppConfig } from '../services/AppConfig'
 
 const run = <A, E, R>(body: Effect.Effect<A, E, R>) =>

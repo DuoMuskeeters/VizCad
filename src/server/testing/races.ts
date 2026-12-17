@@ -37,7 +37,7 @@ const writesGuard = (statement: unknown) =>
   Predicate.hasProperty(statement, 'toSQL') && Predicate.isFunction(statement.toSQL) && JSON.stringify(statement.toSQL()).includes('batch_guard')
 
 /**
- * Like `beforeFirstBatch`, but waits for the first batch holding a `guard` statement (programs/shared.ts): calls that
+ * Like `beforeFirstBatch`, but waits for the first batch holding a `guard` statement (programs/batch.ts): calls that
  * read with batches of selects first are interfered with just before their guarded write.
  */
 export const beforeGuardedBatch = <E, R>(interfere: Effect.Effect<unknown, E, R>) => beforeBatch(interfere, (statements) => statements.some(writesGuard))

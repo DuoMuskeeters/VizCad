@@ -12,10 +12,13 @@ import {
   extensionOf, fileTypeOfExtension, hasValidSignature, isValidFileName, SIGNATURE_BYTES, signatureNeedsTail,
 } from '../../shared/fileTypes'
 import { drainStorageDeletions, enqueueDeletion } from './storageCleanup'
-import {
-  activity, authorize, type Caller, fileForPermission, fileGrantOf, guard, loadProject, newUlid, nowSeconds, permissionActor,
-  projectForPermission, projectGrantOf, projectStill, requireMembership, runBatch, snapshotCurrentVersion, stillRole, toDate, toSeconds,
-} from './shared'
+import { fromUnixSeconds, toUnixSeconds } from '../time'
+import { activity } from './activity'
+import { authorize, fileForPermission, permissionActor, projectForPermission } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid, nowSeconds } from './ids'
+import { fileGrantOf, loadProject, projectGrantOf, projectStill, snapshotCurrentVersion } from './loaders'
+import { requireMembership, stillRole } from './tenancy/membership'
 
 /** The one content type of every presigned upload; the file's real type comes from its extension and bytes. */
 export const UPLOAD_CONTENT_TYPE = 'application/octet-stream'
@@ -29,7 +32,7 @@ export const uploadTtlSeconds = (size: number) => Math.min(3600, Math.max(600, M
  */
 export const objectKey = (workspaceId: string, fileId: string, objectId: string) => `w/${workspaceId}/f/${fileId}/${objectId}`
 
-export interface UploadTicket {
+interface UploadTicket {
   readonly uploadId: string
   /** Presigned PUT URL. The browser sends exactly `headers` (and the declared number of bytes). */
   readonly url: string
@@ -38,7 +41,7 @@ export interface UploadTicket {
   readonly expiresAt: number
 }
 
-export interface UploadedFile {
+interface UploadedFile {
   readonly fileId: string
   readonly name: string
   readonly extension: string
@@ -177,7 +180,7 @@ export const requestUpload = Effect.fn('requestUpload')(function* (
     d.insert(schema.uploadSessions).values({
       id: uploadId, workspaceId: input.workspaceId, projectId: access.projectId, fileId, targetFileId: access.file?.id ?? null,
       userId: caller.userId, r2Key: key, objectId, name: input.name, extension, declaredSize: input.size, status: 'pending',
-      expiresAt: toDate(now + ttl), createdAt: toDate(now), completedAt: null,
+      expiresAt: fromUnixSeconds(now + ttl), createdAt: fromUnixSeconds(now), completedAt: null,
     }),
   ])
   return {
@@ -216,7 +219,7 @@ const uploadedFile = Effect.fnUntraced(function* (session: SessionRow) {
 })
 
 /** The signed PUT URL may still be used until the session's expiry; the queue row must outlive it (plus clock slack). */
-const urlDeadAt = (session: SessionRow) => toSeconds(session.expiresAt) + 5 * 60
+const urlDeadAt = (session: SessionRow) => toUnixSeconds(session.expiresAt) + 5 * 60
 
 /**
  * Marks the session rejected and queues its object for deletion in one batch (D1 first), then tries the deletion right
@@ -243,7 +246,7 @@ export const completeUpload = Effect.fn('completeUpload')(function* (caller: Cal
   const session = yield* loadSession(caller.userId, input.uploadId)
   if (session.status === 'completed') return yield* uploadedFile(session)
   const now = yield* nowSeconds
-  if (session.status !== 'pending' || toSeconds(session.expiresAt) <= now) return yield* new UploadUnavailable()
+  if (session.status !== 'pending' || toUnixSeconds(session.expiresAt) <= now) return yield* new UploadUnavailable()
 
   const access = yield* authorizeUpload(caller, session.workspaceId, { projectId: session.targetFileId === null ? session.projectId : null, fileId: session.targetFileId }, now)
   // The file may have changed since the request (legacy rows keep their original case): compare again, case-insensitively.
@@ -287,7 +290,7 @@ export const completeUpload = Effect.fn('completeUpload')(function* (caller: Cal
       ...(access.projectId !== null && access.projectMode !== null ? [projectStill(access.projectId, access.projectMode)] : []),
       ...extra,
     ], sql` AND `)
-  const at = toDate(now)
+  const at = fromUnixSeconds(now)
   const activityId = yield* newUlid
   const done = { status: 'completed', completedAt: at } as const
 
@@ -335,8 +338,7 @@ export const completeUpload = Effect.fn('completeUpload')(function* (caller: Cal
   yield* write.pipe(
     // A concurrent call may have completed this very session (same result), taken the space (reject) or moved the file's
     // version (retry); anything else is a plain conflict the client may retry.
-    Effect.catchTag('WriteConflict', (conflict) =>
-      Effect.gen(function* () {
+    Effect.catchTag('WriteConflict', Effect.fnUntraced(function* (conflict) {
         const latest = yield* loadSession(caller.userId, session.id)
         if (latest.status === 'completed') return
         if (latest.status !== 'pending') return yield* new UploadUnavailable()

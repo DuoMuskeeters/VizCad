@@ -11,7 +11,7 @@ import { caller, rows, seedUser, T0 } from '../../testing/fixtures'
 import { getPublicPage } from './pagesPublic'
 import { discardTextDrafts, listSiteTexts, publishTexts, saveTextDrafts, textChanges } from './siteTexts'
 
-const layer = (cache: MemoryOptions) => Layer.mergeAll(DbMemory.memory, memoryWith(cache)).pipe(Layer.provideMerge(AppConfig.test()))
+const layer = (cache: MemoryOptions) => Layer.mergeAll(DbMemory.memory, memoryWith(cache)).pipe(Layer.provideMerge(AppConfig.memory()))
 const run = <A, E, R extends Db | CachePurges | Cache | AppConfig.AppConfig>(body: Effect.Effect<A, E, R>, cache: MemoryOptions = {}) =>
   TestClock.setTime(T0 * 1000).pipe(Effect.andThen(seedUser('ada')), Effect.andThen(body), Effect.provide(layer(cache)))
 

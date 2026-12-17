@@ -2,8 +2,10 @@ import { and, asc, gt, inArray, lt, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { Db } from '../services/Db'
-import { defaultPlan, Entitlements } from '../services/Entitlements'
-import { isolated, nowSeconds, toDate } from './shared'
+import { Entitlements } from '../services/Entitlements'
+import { fromUnixSeconds } from '../time'
+import { isolated } from './batch'
+import { nowSeconds } from './ids'
 
 const DAY = 24 * 60 * 60
 const PRUNE_BATCH = 1000
@@ -22,7 +24,8 @@ export const pruneAccessLog = Effect.fn('pruneAccessLog')(function* () {
   const entitlements = yield* Entitlements
   const now = yield* nowSeconds
   const log = schema.accessLog
-  const minCutoff = toDate(now - defaultPlan.auditRetentionDays * DAY)
+  const minRetentionDays = yield* entitlements.shortestAuditRetentionDays
+  const minCutoff = fromUnixSeconds(now - minRetentionDays * DAY)
   let total = 0
   let failed = 0
   let rounds = 0
@@ -37,7 +40,7 @@ export const pruneAccessLog = Effect.fn('pruneAccessLog')(function* () {
     // Each workspace on its own (S-F3): one that fails is logged and the others are still pruned.
     for (const { workspaceId } of workspaces) {
       const outcome = yield* isolated('accessLog.prune', workspaceId, Effect.gen(function* () {
-        const cutoff = toDate(now - (yield* entitlements.limits(workspaceId)).auditRetentionDays * DAY)
+        const cutoff = fromUnixSeconds(now - (yield* entitlements.limits(workspaceId)).auditRetentionDays * DAY)
         while (rounds < MAX_ROUNDS) {
           rounds++
           const gone = yield* db.use((d) =>

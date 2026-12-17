@@ -16,7 +16,7 @@ export const decodeStored =
   (value: unknown): Effect.Effect<S['Type'], StoredDataInvalid> =>
     Schema.decodeUnknownEffect(schema)(value).pipe(Effect.mapError(() => new StoredDataInvalid(where)))
 
-export const StoredLocale = Schema.Literals(LOCALES)
+const StoredLocale = Schema.Literals(LOCALES)
 
 /** `json_group_array(locale)`: the locales of a post's rows. */
 export const LocaleListJson = Schema.fromJsonString(Schema.Array(StoredLocale))
