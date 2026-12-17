@@ -1,7 +1,8 @@
 import type { I18nKey } from '#/i18n'
+import { INVITABLE_ROLES, type InvitableRole, isOneOf, unreachable } from '#/shared/domain'
 import type { Role, WorkspaceSummary } from './api'
 
-export const roleKey = (role: string): I18nKey => {
+export const roleKey = (role: Role): I18nKey => {
   switch (role) {
     case 'owner':
       return 'app.role.owner'
@@ -11,23 +12,29 @@ export const roleKey = (role: string): I18nKey => {
       return 'app.role.member'
     case 'commenter':
       return 'app.role.commenter'
-    default:
+    case 'guest':
       return 'app.role.guest'
+    default:
+      return unreachable(role, 'app.role.guest')
   }
 }
 
-export const roleHintKey = (role: string): I18nKey => {
+export const roleHintKey = (role: InvitableRole): I18nKey => {
   switch (role) {
     case 'admin':
       return 'app.role.adminHint'
     case 'member':
       return 'app.role.memberHint'
-    default:
+    case 'commenter':
       return 'app.role.commenterHint'
+    default:
+      return unreachable(role, 'app.role.commenterHint')
   }
 }
 
-export type InternalRole = 'admin' | 'member' | 'commenter'
+export type { InvitableRole }
+/** A role picker's value (a plain string from the control) narrowed to the roles it offers. */
+export const isInvitableRole = isOneOf(INVITABLE_ROLES)
 
 /** Client-side mirror of src/server/permissions.ts for "disabled + why" only; the server stays the authority. */
 export type Ability = { readonly allowed: true } | { readonly allowed: false; readonly reason: I18nKey }
@@ -41,7 +48,7 @@ export const canManageMembers = (workspace: Pick<WorkspaceSummary, 'kind' | 'rol
 }
 
 /** Roles the actor may hand out: admins can promote to admin only if they are owners. */
-export const assignableRoles = (actor: Role): readonly InternalRole[] => (actor === 'owner' ? ['admin', 'member', 'commenter'] : ['member', 'commenter'])
+export const assignableRoles = (actor: Role): readonly InvitableRole[] => (actor === 'owner' ? ['admin', 'member', 'commenter'] : ['member', 'commenter'])
 
 /** May `actor` change or remove a person who currently holds `target`? */
 export const canManageTarget = (workspace: Pick<WorkspaceSummary, 'kind' | 'role'>, target: Role, isSelf: boolean): Ability => {
@@ -54,7 +61,7 @@ export const canManageTarget = (workspace: Pick<WorkspaceSummary, 'kind' | 'role
   return yes
 }
 
-const order: Readonly<Record<InternalRole, number>> = { admin: 3, member: 2, commenter: 1 }
+const order: Readonly<Record<InvitableRole, number>> = { admin: 3, member: 2, commenter: 1 }
 
 /** Moving to a lower role (or removing) cannot be undone by the person; the dialog says so. */
-export const isDemotion = (from: Role, to: InternalRole): boolean => from !== 'guest' && from !== 'owner' && order[to] < order[from]
+export const isDemotion = (from: Role, to: InvitableRole): boolean => from !== 'guest' && from !== 'owner' && order[to] < order[from]

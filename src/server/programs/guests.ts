@@ -41,7 +41,7 @@ const guestGrantDecision = Effect.fnUntraced(function* (
   level: GuestLevel,
   accessExpiresAt: number,
 ) {
-  const recipient = { workspaceId, userId: '', role: 'guest' }
+  const recipient = { workspaceId, userId: '', role: 'guest' } as const
   if ('fileId' in target) {
     const { role, base, still } = yield* fileContext(caller, workspaceId, target.fileId)
     yield* authorizeGrant(
@@ -226,7 +226,7 @@ export const revokeGuestInvitation = Effect.fn('revokeGuestInvitation')(function
   )
   const invitation = found[0]
   if (invitation === undefined) return yield* new InvitationUnavailable()
-  const target = { workspaceId: input.workspaceId, role: 'guest', grantedByUserId: invitation.inviterId }
+  const target = { workspaceId: input.workspaceId, role: 'guest', grantedByUserId: invitation.inviterId } as const
   const { role, now } = invitation.fileId !== null
     ? yield* fileContext(caller, input.workspaceId, invitation.fileId).pipe(Effect.tap(({ base }) =>
       authorize({ ...base, action: { kind: 'revokeFileAccess', target: { ...target, resourceId: invitation.fileId ?? '' } } })), Effect.map(({ role, base }) => ({ role, now: base.now })))

@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { TestClock } from 'effect/testing'
 import * as schema from '../db/schema'
-import { ACCESS_LEVELS } from '../permissions'
+import { ACCESS_LEVELS, type AccessLevel } from '../permissions'
 import { Db } from '../services/Db'
 import { programLayer, seedFile, seedMember, seedProject, seedUser, seedWorkspace, T0 } from '../testing/fixtures'
 import { mergeGuestGrant } from './shared'
@@ -15,7 +15,7 @@ import { mergeGuestGrant } from './shared'
  */
 const DAY = 86400
 const at = (seconds: number) => new Date(seconds * 1000)
-const rank = (level: string) => ACCESS_LEVELS.indexOf(level as (typeof ACCESS_LEVELS)[number]) + 1
+const rank = (level: AccessLevel) => ACCESS_LEVELS.indexOf(level) + 1
 const states = [
   { name: 'live, longer', expiresAt: T0 + 30 * DAY, live: true },
   { name: 'live, shorter', expiresAt: T0 + 2 * DAY, live: true },
@@ -33,7 +33,7 @@ const world = Effect.gen(function* () {
   yield* seedProject('p1', 'acme', 'bob')
 })
 
-const mergeInto = (target: 'file' | 'project', existing: { level: string; expiresAt: number } | null, incomingLevel: string) =>
+const mergeInto = (target: 'file' | 'project', existing: { level: AccessLevel; expiresAt: number } | null, incomingLevel: AccessLevel) =>
   Effect.gen(function* () {
     const db = yield* Db
     const incoming = { level: incomingLevel, expiresAt: at(INCOMING_EXPIRY), grantedByUserId: 'ada', at: at(T0) }
@@ -42,18 +42,18 @@ const mergeInto = (target: 'file' | 'project', existing: { level: string; expire
       const t = schema.fileAccess
       yield* db.use((d) => d.delete(t))
       if (existing !== null) {
-        yield* db.use((d) => d.insert(t).values({ ...base, fileId: 'f1', source: 'grant', grantedByUserId: 'bob', level: existing.level as 'view', expiresAt: at(existing.expiresAt) }))
+        yield* db.use((d) => d.insert(t).values({ ...base, fileId: 'f1', source: 'grant', grantedByUserId: 'bob', level: existing.level, expiresAt: at(existing.expiresAt) }))
       }
-      yield* db.use((d) => d.insert(t).values({ ...base, fileId: 'f1', source: 'grant', grantedByUserId: 'ada', level: incomingLevel as 'view', expiresAt: incoming.expiresAt })
+      yield* db.use((d) => d.insert(t).values({ ...base, fileId: 'f1', source: 'grant', grantedByUserId: 'ada', level: incomingLevel, expiresAt: incoming.expiresAt })
         .onConflictDoUpdate({ target: [t.fileId, t.userId], set: mergeGuestGrant(t, incoming, T0), setWhere: eq(t.source, 'grant') }))
       return (yield* db.use((d) => d.select().from(t).where(and(eq(t.fileId, 'f1'), eq(t.userId, 'eve')))))[0]
     }
     const t = schema.projectAccess
     yield* db.use((d) => d.delete(t))
     if (existing !== null) {
-      yield* db.use((d) => d.insert(t).values({ ...base, projectId: 'p1', grantedByUserId: 'bob', level: existing.level as 'view', expiresAt: at(existing.expiresAt) }))
+      yield* db.use((d) => d.insert(t).values({ ...base, projectId: 'p1', grantedByUserId: 'bob', level: existing.level, expiresAt: at(existing.expiresAt) }))
     }
-    yield* db.use((d) => d.insert(t).values({ ...base, projectId: 'p1', grantedByUserId: 'ada', level: incomingLevel as 'view', expiresAt: incoming.expiresAt })
+    yield* db.use((d) => d.insert(t).values({ ...base, projectId: 'p1', grantedByUserId: 'ada', level: incomingLevel, expiresAt: incoming.expiresAt })
       .onConflictDoUpdate({ target: [t.projectId, t.userId], set: mergeGuestGrant(t, incoming, T0) }))
     return (yield* db.use((d) => d.select().from(t).where(and(eq(t.projectId, 'p1'), eq(t.userId, 'eve')))))[0]
   })

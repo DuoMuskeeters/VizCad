@@ -11,7 +11,11 @@ import {
   type PermissionInput,
   type PermissionLink,
   type ProjectGrant,
+  type WorkspaceRole,
 } from './permissions'
+
+/** A stored value outside its union (a row that slipped past D1's CHECK): the decision must still fail closed. */
+const corrupt = <T,>(value: string): T => value as unknown as T
 
 const now = 100
 const workspace = { id: 'a', kind: 'company', archived: false } as const
@@ -21,7 +25,7 @@ const link: PermissionLink = {
   id: 'l', workspaceId: 'a', fileId: 'f', level: 'download', expiresAt: null,
   legacyMaxExpiresAt: null, revokedAt: null, revision: 1, requiresPassword: false, creatorSuspended: false,
 }
-const asMember = (role: string, workspaceId = 'a'): Extract<PermissionActor, { kind: 'member' }> => ({
+const asMember = (role: WorkspaceRole, workspaceId = 'a'): Extract<PermissionActor, { kind: 'member' }> => ({
   kind: 'member', workspaceId, role, userId: 'u', emailVerified: true,
 })
 const asLink = (patch: Partial<PermissionLink> = {}): PermissionActor => ({ kind: 'link', link: { ...link, ...patch } })
@@ -46,7 +50,8 @@ function resource(mode: Mode): Pick<PermissionInput, 'project' | 'file'> {
 
 const none = ['0000', '0000', '0000', '0000', '0000']
 const all = ['1111', '1111', '1111', '1111', '1111']
-const acrossModes = (actor: string, vectors: string[]) => modes.map((mode) => ({ actor, mode, vectors }))
+type CellActor = WorkspaceRole | 'uploader' | 'creator' | 'link' | 'anonymous' | 'removed'
+const acrossModes = (actor: CellActor, vectors: string[]) => modes.map((mode) => ({ actor, mode, vectors }))
 
 // §4, in ascending order from no matching grant to edit.
 const rows = [
@@ -64,11 +69,11 @@ const rows = [
   ...acrossModes('link', ['0000', '1000', '0000', '1010', '0000']),
   ...acrossModes('anonymous', none),
   ...acrossModes('removed', none),
-] satisfies Array<{ actor: string; mode: Mode; vectors: string[] }>
+] satisfies Array<{ actor: CellActor; mode: Mode; vectors: string[] }>
 
-function cellInput(actor: string, mode: Mode, p: Level, f: Level): PermissionInput {
+function cellInput(actor: CellActor, mode: Mode, p: Level, f: Level): PermissionInput {
   const result = { ...defaultInput, ...resource(mode) }
-  if (actor === 'link') return { ...result, actor: { kind: 'link', link: f ? { ...link, level: f } : null } }
+  if (actor === 'link') return { ...result, actor: { kind: 'link', link: f ? { ...link, level: f === 'view' || f === 'download' ? f : corrupt(f) } : null } }
   if (actor === 'anonymous' || actor === 'removed') return { ...result, actor: { kind: actor } }
 
   const input: PermissionInput = {
@@ -157,7 +162,7 @@ describe('§4 management matrix', () => {
 
 describe('scope, role and lifecycle boundaries', () => {
   const guest = asMember('guest')
-  const expiringGrant = { ...fileGrant, level: 'download', expiresAt: now }
+  const expiringGrant = { ...fileGrant, level: 'download', expiresAt: now } as const
   const scoped = cellInput('member', 'restricted', null, 'edit')
 
   it.each([
@@ -226,10 +231,10 @@ describe('scope, role and lifecycle boundaries', () => {
       file: { ...file, workspaceId: 'personal' }, action: { kind: 'edit' },
     }, 'ALLOWED'],
     ['a platform admin without membership has no content access', { actor: { kind: 'anonymous' } }, 'NO_MEMBERSHIP'],
-    ['a comma-separated role never grants access', { actor: asMember('admin,owner'), fileGrant }, 'ROLE_LIMIT'],
-    ['a prototype property is not a role', { actor: asMember('constructor'), fileGrant }, 'ROLE_LIMIT'],
+    ['a comma-separated role never grants access', { actor: asMember(corrupt('admin,owner')), fileGrant }, 'ROLE_LIMIT'],
+    ['a prototype property is not a role', { actor: asMember(corrupt('constructor')), fileGrant }, 'ROLE_LIMIT'],
     ['an unknown grant level yields no access', {
-      ...scoped, fileGrant: { ...fileGrant, level: 'download,edit' },
+      ...scoped, fileGrant: { ...fileGrant, level: corrupt('download,edit') },
     }, 'INSUFFICIENT_LEVEL'],
     ['a grant for a different user yields no access', {
       ...scoped, fileGrant: { ...fileGrant, userId: 'someone-else' },
@@ -242,7 +247,7 @@ describe('scope, role and lifecycle boundaries', () => {
     }, 'INSUFFICIENT_LEVEL'],
     ['a project grant for an old project does not survive a move', {
       ...scoped, project: { ...project, id: 'new-project', accessMode: 'restricted' },
-      file: { ...file, projectId: 'new-project' }, projectGrant, fileGrant: { ...fileGrant, level: 'invalid' },
+      file: { ...file, projectId: 'new-project' }, projectGrant, fileGrant: { ...fileGrant, level: corrupt('invalid') },
     }, 'INSUFFICIENT_LEVEL'],
     ['a file grant cannot open a project for uploading', {
       ...scoped, action: { kind: 'uploadProjectFile' },
@@ -338,7 +343,7 @@ describe('scope, role and lifecycle boundaries', () => {
 
   it.each([
     ['owner', true], ['admin', true], ['member', true], ['commenter', false], ['guest', false],
-  ])('standalone upload for %s', (role, expected) => {
+  ] as const)('standalone upload for %s', (role, expected) => {
     expect(decidePermission({ actor: asMember(role), workspace, now, action: { kind: 'uploadFile' } }).allowed)
       .toBe(expected)
   })
@@ -403,9 +408,9 @@ describe('link lifecycle and version scope', () => {
 describe('management targets and guest comment visibility', () => {
   const owner = asMember('owner')
   const admin = asMember('admin')
-  const targetOwner = { ...targetMember, userId: 'u', role: 'owner' }
-  const targetAdmin = { ...targetMember, role: 'admin' }
-  const grantTarget = { resourceId: 'f', workspaceId: 'a', role: 'guest', grantedByUserId: 'u' }
+  const targetOwner = { ...targetMember, userId: 'u', role: 'owner' } as const
+  const targetAdmin = { ...targetMember, role: 'admin' } as const
+  const grantTarget = { resourceId: 'f', workspaceId: 'a', role: 'guest', grantedByUserId: 'u' } as const
   const teamEditor = cellInput('member', 'team', null, 'edit')
   const restrictedCreator = cellInput('creator', 'restricted', 'edit', null)
   const personal = { ...workspace, kind: 'personal' } as const
@@ -527,7 +532,7 @@ describe('moveFile source and target permissions', () => {
 })
 
 describe('manageProjectAccess', () => {
-  const decide = (role: string, mode: 'team' | 'restricted', creator: boolean) =>
+  const decide = (role: WorkspaceRole, mode: 'team' | 'restricted', creator: boolean) =>
     decidePermission({
       workspace,
       now,

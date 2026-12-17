@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { AccessExpiryInvalid, AlreadyHasAccess, InvalidAccessLevel, MemberUnavailable } from '../errors'
 import { type AccessLevel, decidePermission, type PermissionInput } from '../permissions'
+import { ACCESS_LEVELS, isOneOf, WORKSPACE_ROLES, type WorkspaceRole } from '#/shared/domain'
 import type { FileAccessEntry, FileAccessList } from '../../shared/fileViews'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
@@ -46,7 +47,7 @@ export const memberRole = Effect.fnUntraced(function* (workspaceId: string, user
  * The expiry rules for a new grant: in the future, and for guests mandatory and within the plan ceiling
  * (`Entitlements.guestAccessMaxSeconds`). The role ceiling itself comes from permissions.ts.
  */
-export const checkExpiry = Effect.fnUntraced(function* (workspaceId: string, role: string, expiresAt: number | null, now: number) {
+export const checkExpiry = Effect.fnUntraced(function* (workspaceId: string, role: WorkspaceRole, expiresAt: number | null, now: number) {
   if (expiresAt !== null && expiresAt <= now) return yield* new AccessExpiryInvalid()
   if (role !== 'guest') return
   if (expiresAt === null) return yield* new AccessExpiryInvalid()
@@ -222,8 +223,8 @@ export const revokeProjectAccess = Effect.fn('revokeProjectAccess')(function* (
 
 type Target = { readonly kind: 'file'; readonly id: string } | { readonly kind: 'project'; readonly id: string }
 
-const isLevel = (level: string): level is FileAccessEntry['level'] => level === 'view' || level === 'comment' || level === 'download' || level === 'edit'
-const isRole = (role: string): role is FileAccessEntry['role'] => role === 'owner' || role === 'admin' || role === 'member' || role === 'commenter' || role === 'guest'
+const isLevel = isOneOf(ACCESS_LEVELS)
+const isRole = isOneOf(WORKSPACE_ROLES)
 
 /**
  * The access list of a file or project (docs/09 §5.1, D20). Who may see the other people is the sharing right itself
@@ -231,7 +232,7 @@ const isRole = (role: string): role is FileAccessEntry['role'] => role === 'owne
  * Expired grants stay in the list (flagged) until somebody removes them; pending guest invitations come with it. Rows are
  * allow-listed field by field; no token or invitation digest leaves here.
  */
-const accessList = (caller: Caller, workspaceId: string, target: Target, base: Omit<PermissionInput, 'action'>, role: string) =>
+const accessList = (caller: Caller, workspaceId: string, target: Target, base: Omit<PermissionInput, 'action'>, role: WorkspaceRole) =>
   Effect.gen(function* () {
     const input = base
     const manage = decidePermission({ ...input, action: { kind: target.kind === 'file' ? 'shareFile' : 'manageProjectAccess' } }).allowed && role !== 'guest'
