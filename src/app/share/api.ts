@@ -1,21 +1,10 @@
 /** Browser client for the share link endpoints (src/server/http/share.ts). No `effect` here: this code ships to the client. */
-import type { ModelPreview } from '#/shared/fileViews'
+import type { SharePostApi } from '#/server/http/share'
+export type { LinkFileView, ResolvedLink } from '#/shared/fileViews'
 
-export interface LinkFileView {
-  readonly name: string
-  readonly extension: string
-  readonly size: number
-  readonly updatedAt: number
-  readonly currentVersion: { readonly number: number }
-  readonly thumbnailAvailable: boolean
-  /** What `/s/{token}/model` serves (D23): every live link previews a GLB derivative or an STL/OBJ/PLY. */
-  readonly model: ModelPreview
-  readonly can: { readonly download: boolean; readonly comment: false }
-  readonly sharer: { readonly displayName: string; readonly workspaceLabel: string | null }
-  readonly expiresAt: number | null
-}
-
-export type ResolvedLink = { readonly kind: 'file'; readonly file: LinkFileView } | { readonly kind: 'password' }
+export type SharePostOperation = keyof SharePostApi
+export type SharePostInput<K extends SharePostOperation> = SharePostApi[K]['input']
+export type SharePostOutput<K extends SharePostOperation> = SharePostApi[K]['output']
 
 export interface ShareFailure {
   readonly ok: false
@@ -39,41 +28,43 @@ const readJson = async (response: Response): Promise<Record<string, unknown>> =>
   }
 }
 
-const post = async <T>(path: string, body: Record<string, unknown>, fetcher: typeof fetch): Promise<ShareResult<T>> => {
-  try {
-    const response = await fetcher(path, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    const json = await readJson(response)
-    if (response.ok && json['ok'] === true) return { ok: true, data: json['data'] as T }
-    return {
-      ok: false,
-      status: response.status,
-      error: typeof json['error'] === 'string' ? json['error'] : 'Unknown',
-      ...(typeof json['sharer'] === 'string' || json['sharer'] === null ? { sharer: json['sharer'] as string | null } : {}),
-      ...(typeof json['captchaRequired'] === 'boolean' ? { captchaRequired: json['captchaRequired'] } : {}),
+export const makeShareCall =
+  (fetcher: typeof fetch = (...args) => fetch(...args)) =>
+  async <K extends SharePostOperation>(operation: K, body: SharePostInput<K>): Promise<ShareResult<SharePostOutput<K>>> => {
+    try {
+      const response = await fetcher(`/api/s/${operation}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const json = await readJson(response)
+      if (response.ok && json['ok'] === true) return { ok: true, data: json['data'] as SharePostOutput<K> }
+      return {
+        ok: false,
+        status: response.status,
+        error: typeof json['error'] === 'string' ? json['error'] : 'Unknown',
+        ...(typeof json['sharer'] === 'string' || json['sharer'] === null ? { sharer: json['sharer'] as string | null } : {}),
+        ...(typeof json['captchaRequired'] === 'boolean' ? { captchaRequired: json['captchaRequired'] } : {}),
+      }
+    } catch {
+      return { ok: false, status: 0, error: 'Network' }
     }
-  } catch {
-    return { ok: false, status: 0, error: 'Network' }
   }
-}
 
 export const resolveLink = (token: string, fetcher: typeof fetch = (...args) => fetch(...args)) =>
-  post<ResolvedLink>('/api/s/resolve', { token }, fetcher)
+  makeShareCall(fetcher)('resolve', { token })
 
 /** The password goes in this POST body only, never in a URL. The proof comes back as an HttpOnly cookie. */
 export const sendPassword = (
   input: { readonly token: string; readonly password: string; readonly turnstileToken?: string | null },
   fetcher: typeof fetch = (...args) => fetch(...args),
 ) =>
-  post<{ verified: true }>(
-    '/api/s/password',
-    { token: input.token, password: input.password, ...(input.turnstileToken ? { turnstileToken: input.turnstileToken } : {}) },
-    fetcher,
-  )
+  makeShareCall(fetcher)('password', {
+    token: input.token,
+    password: input.password,
+    ...(input.turnstileToken ? { turnstileToken: input.turnstileToken } : {}),
+  })
 
 /** 1536 -> "1.5 KB". Binary units, one decimal from KB up. */
 export const formatSize = (bytes: number) => {

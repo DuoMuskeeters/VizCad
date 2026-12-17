@@ -3,6 +3,7 @@
  * The projections are allow-lists built field by field in `src/server/programs/fileContext.ts`; a contract test pins the
  * exact key sets. Neither shape ever carries an R2 key, a user id, an e-mail address or a token.
  */
+import type { AccessLevel, FileAccessSource, GuestLevel, WorkspaceRole } from './domain'
 
 export interface PersonName {
   readonly displayName: string
@@ -199,7 +200,7 @@ export interface SharedWithMeItem {
   readonly size: number
   readonly updatedAt: number
   readonly thumbnailAvailable: boolean
-  readonly level: 'view' | 'comment' | 'download' | 'edit'
+  readonly level: AccessLevel
   /** Unix seconds; null for a grant that does not expire. */
   readonly expiresAt: number | null
   readonly sharedAt: number
@@ -248,10 +249,10 @@ export interface FileAccessEntry {
   readonly userId: string
   readonly name: string
   readonly email: string
-  readonly role: 'owner' | 'admin' | 'member' | 'commenter' | 'guest'
-  readonly level: 'view' | 'comment' | 'download' | 'edit'
+  readonly role: WorkspaceRole
+  readonly level: AccessLevel
   /** `uploader` is ownership of the file, not a grant: it cannot be removed here. */
-  readonly source: 'grant' | 'uploader'
+  readonly source: FileAccessSource
   /** Unix seconds; null when the access does not end. */
   readonly expiresAt: number | null
   readonly expired: boolean
@@ -264,7 +265,7 @@ export interface FileAccessEntry {
 export interface FileAccessInvitation {
   readonly id: string
   readonly email: string
-  readonly level: 'view' | 'comment' | 'download'
+  readonly level: GuestLevel
   readonly accessExpiresAt: number
 }
 

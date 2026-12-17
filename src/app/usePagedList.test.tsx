@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { SessionProvider } from './session'
-import { usePagedList } from './usePagedList'
+import { type PagedListState, usePagedList } from './usePagedList'
 
 type Row = { id: string }
 type Reply = { items: Row[]; nextCursor: string | null }
@@ -28,12 +28,12 @@ const fakeServer = () => {
 }
 
 const rows = (...ids: string[]) => ids.map((id) => ({ id }))
-const ids = (state: ReturnType<typeof usePagedList<Row>>['state']) => (state.status === 'ready' ? state.items.map((row) => row.id) : state.status)
+const ids = (state: PagedListState<{ readonly id: string }>) => (state.status === 'ready' ? state.items.map((row) => row.id) : state.status)
 
 describe('usePagedList (C-M12)', () => {
   it('a reload during load-more drops the old query’s second page', async () => {
     const server = fakeServer()
-    const { result } = renderHook(() => usePagedList<Row>('listTrash', { workspaceId: 'w', limit: 2 }), { wrapper: server.wrapper })
+    const { result } = renderHook(() => usePagedList('listTrash', { workspaceId: 'w', limit: 2 }), { wrapper: server.wrapper })
     ;(await server.next()).answer({ items: rows('a', 'b'), nextCursor: 'c2' })
     await waitFor(() => expect(ids(result.current.state)).toEqual(['a', 'b']))
 
@@ -51,7 +51,7 @@ describe('usePagedList (C-M12)', () => {
 
   it('never shows a row twice when pages overlap', async () => {
     const server = fakeServer()
-    const { result } = renderHook(() => usePagedList<Row>('listSharedWithMe', { workspaceId: 'w', limit: 2 }), { wrapper: server.wrapper })
+    const { result } = renderHook(() => usePagedList('listSharedWithMe', { workspaceId: 'w', limit: 2 }), { wrapper: server.wrapper })
     ;(await server.next()).answer({ items: rows('a', 'b'), nextCursor: 'c2' })
     await waitFor(() => expect(ids(result.current.state)).toEqual(['a', 'b']))
     act(() => void result.current.loadMore())
@@ -61,7 +61,7 @@ describe('usePagedList (C-M12)', () => {
 
   it('a newer query wins over a slower older one', async () => {
     const server = fakeServer()
-    const { result, rerender } = renderHook(({ query }) => usePagedList<Row>('listFiles', { workspaceId: 'w', query }), { wrapper: server.wrapper, initialProps: { query: 'old' } })
+    const { result, rerender } = renderHook(({ query }) => usePagedList('listFiles', { workspaceId: 'w', query }), { wrapper: server.wrapper, initialProps: { query: 'old' } })
     const old = await server.next()
     rerender({ query: 'new' })
     const fresh = await server.next()
@@ -74,7 +74,7 @@ describe('usePagedList (C-M12)', () => {
 
   it('patches and removes rows in place', async () => {
     const server = fakeServer()
-    const { result } = renderHook(() => usePagedList<Row & { n?: number }>('listTrash', { workspaceId: 'w' }), { wrapper: server.wrapper })
+    const { result } = renderHook(() => usePagedList('listTrash', { workspaceId: 'w' }), { wrapper: server.wrapper })
     ;(await server.next()).answer({ items: rows('a', 'b'), nextCursor: null })
     await waitFor(() => expect(result.current.state.status).toBe('ready'))
     act(() => result.current.patch('a', (row) => ({ ...row, n: 1 })))

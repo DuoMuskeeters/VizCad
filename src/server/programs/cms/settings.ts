@@ -13,6 +13,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { Effect, Option, Schema } from 'effect'
 import { type AdminSettings, type LegalController, SETTINGS_LIMITS, type SiteSettings } from '#/shared/cmsTypes'
 import { LOCALES, type Locale } from '#/shared/marketingRoutes'
+import { byLocale } from '#/i18n/locales'
 import { affectedUrls } from '../../cms/affectedUrls'
 import * as schema from '../../db/schema'
 import { AssetUnavailable, TextTooLong, ValidationError } from '../../errors'
@@ -118,7 +119,7 @@ const checkSettings = Effect.fnUntraced(function* (input: SiteSettings) {
     if (filled > 0 && filled < 3) return yield* new ValidationError({ message: 'legal controller needs name, address and email' })
     if (name !== null && address !== null && email !== null) legalController = { name, address, email }
   }
-  const defaultOg = Object.fromEntries(LOCALES.map((locale) => [locale, trimmed(input.defaultOg[locale] ?? null)])) as Record<Locale, string | null>
+  const defaultOg = byLocale((locale) => trimmed(input.defaultOg[locale] ?? null))
   return { legalName, sameAs: links, logoAssetId: trimmed(input.logoAssetId), contactRecipient, defaultOg, legalController } satisfies SiteSettings
 })
 

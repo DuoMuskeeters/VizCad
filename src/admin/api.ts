@@ -1,4 +1,10 @@
 /** Browser client for `POST /api/cms/<operation>` (src/server/http/cms.ts). No `effect` here: this code ships to the client. */
+import type { CmsApi, CmsUploadOutput, CmsVariantOutput } from '#/server/http/cms'
+
+/** Operation names, request bodies and results come from the server's table (`import type`: erased from the bundle). */
+export type CmsOperation = keyof CmsApi
+export type CmsInput<K extends CmsOperation> = CmsApi[K]['input']
+export type CmsOutput<K extends CmsOperation> = CmsApi[K]['output']
 
 export type CmsFailure = {
   readonly ok: false
@@ -17,7 +23,7 @@ export type CmsFailure = {
 
 export type CmsResult<T> = { readonly ok: true; readonly data: T } | CmsFailure
 
-export type CmsCall = <T>(operation: string, body?: Record<string, unknown>) => Promise<CmsResult<T>>
+export type CmsCall = <K extends CmsOperation>(operation: K, body: CmsInput<K>) => Promise<CmsResult<CmsOutput<K>>>
 
 const readJson = async (response: Response): Promise<Record<string, unknown>> => {
   try {
@@ -58,17 +64,23 @@ const send = async <T>(fetcher: typeof fetch, operation: string, init: { readonl
 
 export const makeCmsCall =
   (fetcher: typeof fetch = (...args) => fetch(...args)): CmsCall =>
-  <T>(operation: string, body: Record<string, unknown> = {}) =>
-    send<T>(fetcher, operation, { contentType: 'application/json', body: JSON.stringify(body) })
+  <K extends CmsOperation>(operation: K, body: CmsInput<K>) =>
+    send<CmsOutput<K>>(fetcher, operation, { contentType: 'application/json', body: JSON.stringify(body) })
 
 /**
  * `POST /api/cms/assets` with the image bytes (its type as Content-Type; the server judges the magic bytes). With
  * `variantOf`, the bytes are that image's 800 px copy (`?variant=800&of={id}`).
  */
+export type CmsUpload = {
+  (image: Blob): Promise<CmsResult<CmsUploadOutput>>
+  (image: Blob, variantOf: string): Promise<CmsResult<CmsVariantOutput>>
+  (image: Blob, variantOf?: string): Promise<CmsResult<CmsUploadOutput | CmsVariantOutput>>
+}
+
 export const makeCmsUpload =
-  (fetcher: typeof fetch = (...args) => fetch(...args)) =>
-  <T>(image: Blob, variantOf?: string) =>
-    send<T>(fetcher, variantOf === undefined ? 'assets' : `assets?variant=800&of=${encodeURIComponent(variantOf)}`, {
+  (fetcher: typeof fetch = (...args) => fetch(...args)): CmsUpload =>
+  (image: Blob, variantOf?: string) =>
+    send<CmsUploadOutput & CmsVariantOutput>(fetcher, variantOf === undefined ? 'assets' : `assets?variant=800&of=${encodeURIComponent(variantOf)}`, {
       contentType: image.type || 'application/octet-stream',
       body: image,
     })
@@ -97,14 +109,14 @@ let fixture: Promise<typeof fetch> | null | undefined
 const live = makeCmsCall()
 
 /** Image upload through the same network or fixture as `cmsCall`. */
-export const cmsUpload = async <T>(image: Blob, variantOf?: string): Promise<CmsResult<T>> => {
+export const cmsUpload: CmsUpload = async (image: Blob, variantOf?: string) => {
   if (fixture === undefined) fixture = devFetcher()
-  return makeCmsUpload(fixture === null ? undefined : await fixture)<T>(image, variantOf)
+  return makeCmsUpload(fixture === null ? undefined : await fixture)(image, variantOf)
 }
 
 /** The admin screens' client: the network, or in development the `?fixture=` stand-in. */
-export const cmsCall: CmsCall = async <T>(operation: string, body?: Record<string, unknown>) => {
+export const cmsCall: CmsCall = async (operation, body) => {
   if (fixture === undefined) fixture = devFetcher()
-  if (fixture === null) return live<T>(operation, body)
-  return makeCmsCall(await fixture)<T>(operation, body)
+  if (fixture === null) return live(operation, body)
+  return makeCmsCall(await fixture)(operation, body)
 }

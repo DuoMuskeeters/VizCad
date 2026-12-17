@@ -8,7 +8,7 @@ import { useToast } from '#/components/ui/Toast'
 import { useI18n } from '#/i18n'
 import type { Call, Role } from '../api'
 import { failureKey } from '../errors'
-import { assignableRoles, roleHintKey, roleKey, type InternalRole } from '../roles'
+import { assignableRoles, roleHintKey, roleKey, type InvitableRole, isInvitableRole } from '../roles'
 
 const MAX_PER_BATCH = 10
 
@@ -36,7 +36,7 @@ export const InviteDialog = ({
   const { toast } = useToast()
   const roles = assignableRoles(actorRole)
   const [emails, setEmails] = useState<string[]>([...initialEmails])
-  const [role, setRole] = useState<InternalRole>('member')
+  const [role, setRole] = useState<InvitableRole>('member')
   const [busy, setBusy] = useState(false)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [failures, setFailures] = useState<Outcome[]>([])
@@ -107,7 +107,7 @@ export const InviteDialog = ({
             <span id="invite-role-label" className="text-md font-medium app:text-base">
               {t('app.team.invite.role')}
             </span>
-            <RadioCardGroup aria-labelledby="invite-role-label" value={role} onValueChange={(v) => setRole(v as InternalRole)}>
+            <RadioCardGroup aria-labelledby="invite-role-label" value={role} onValueChange={(v) => isInvitableRole(v) && setRole(v)}>
               {roles.map((r) => (
                 <RadioCard key={r} value={r} title={t(roleKey(r))} description={t(roleHintKey(r))} />
               ))}

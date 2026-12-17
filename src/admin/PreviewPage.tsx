@@ -24,7 +24,7 @@ export const PreviewPage = ({ postId, locale }: { postId: string; locale: Locale
   const [state, setState] = useState<State>({ status: 'loading' })
   useEffect(() => {
     let cancelled = false
-    void cmsCall<PreviewResult>('previewDraft', { postId, locale }).then((result) => {
+    void cmsCall('previewDraft', { postId, locale }).then((result) => {
       if (!cancelled) setState(result.ok ? { status: 'ready', preview: result.data } : { status: 'error', failure: result })
     })
     return () => {

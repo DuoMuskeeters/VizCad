@@ -14,7 +14,7 @@
 import { and, eq, isNotNull, or, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { isMarketingKey, keysOfGroup, type MarketingKey, missingKeys, textDef } from '#/i18n/marketing'
-import { type AdminPage, type AdminPageList, PAGE_SEO_LIMITS, type PageChanged, type PageSeoFields, SEO_PAGES, type SeoPage } from '#/shared/cmsTypes'
+import { type AdminPage, type AdminPageList, PAGE_SEO_LIMITS, type PageChanged, type PageSeoFields, SEO_PAGES } from '#/shared/cmsTypes'
 import { LOCALES, type Locale, pagePaths } from '#/shared/marketingRoutes'
 import { affectedUrls } from '../../cms/affectedUrls'
 import * as schema from '../../db/schema'
@@ -28,11 +28,12 @@ import { nowSeconds, runBatch } from '../shared'
 import { blogImagePath } from './blog'
 import { requireConfigured } from './cache'
 import { groupsWhere } from './pagesPublic'
+import { isOneOf } from '#/shared/domain'
 
 const ps = schema.pageSeo
 const st = schema.siteTexts
 
-export const isSeoPage = (value: string): value is SeoPage => (SEO_PAGES as ReadonlyArray<string>).includes(value)
+export const isSeoPage = isOneOf(SEO_PAGES)
 
 const requirePage = (pageKey: string) => (isSeoPage(pageKey) ? Effect.succeed(pageKey) : Effect.fail(new UnknownPage()))
 

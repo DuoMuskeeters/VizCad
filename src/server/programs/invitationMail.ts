@@ -1,5 +1,5 @@
 import { Effect } from 'effect'
-import type { Locale } from '../emails/auth'
+import type { Locale } from '#/i18n/locales'
 import { invitationEmail } from '../emails/invitations'
 import { AppConfig } from '../services/AppConfig'
 import { Background } from '../services/Background'

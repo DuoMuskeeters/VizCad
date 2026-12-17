@@ -4,14 +4,13 @@
  * the link goes into an attribute and a text node. The user's name is never used: it is attacker-controlled text
  * (sign-up is open) that would reach a victim's inbox from our domain, so the greeting is generic.
  */
-export const locales = ['en', 'tr', 'de', 'es', 'fr'] as const
-export type Locale = (typeof locales)[number]
+import { LOCALES, type Locale } from '#/i18n/locales'
 
 /** First supported language in an Accept-Language header; English otherwise. */
 export const localeFromHeader = (header: string | null | undefined): Locale => {
   for (const part of (header ?? '').split(',')) {
     const tag = (part.split(';')[0] ?? '').trim().toLowerCase().split('-')[0]
-    const match = locales.find((locale) => locale === tag)
+    const match = LOCALES.find((locale) => locale === tag)
     if (match) return match
   }
   return 'en'

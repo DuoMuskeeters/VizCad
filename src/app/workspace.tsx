@@ -40,7 +40,7 @@ export const WorkspaceProvider = ({ children }: { children: ReactNode }) => {
   const [state, setState] = useState<WorkspaceState>({ status: 'loading' })
 
   const load = useCallback(async () => {
-    const [list, current] = await Promise.all([call<WorkspaceSummary[]>('listMyWorkspaces'), call<{ workspaceId: string; needsOnboarding: boolean }>('currentWorkspace')])
+    const [list, current] = await Promise.all([call('listMyWorkspaces', {}), call('currentWorkspace', {})])
     if (!list.ok) return list.error === 'Unauthenticated' ? expire() : setState({ status: 'error', failure: list })
     if (!current.ok) return current.error === 'Unauthenticated' ? expire() : setState({ status: 'error', failure: current })
     const workspaces = list.data
@@ -56,7 +56,7 @@ export const WorkspaceProvider = ({ children }: { children: ReactNode }) => {
 
   const switchTo = useCallback(
     async (id: string) => {
-      const result = await call<{ workspaceId: string }>('switchWorkspace', { workspaceId: id })
+      const result = await call('switchWorkspace', { workspaceId: id })
       if (result.ok) setState((s) => (s.status === 'ready' ? { ...s, activeId: result.data.workspaceId } : s))
       return result
     },
@@ -72,7 +72,7 @@ export const WorkspaceProvider = ({ children }: { children: ReactNode }) => {
   )
 
   const completeOnboarding = useCallback(async () => {
-    const result = await call<{ completed: boolean }>('completeOnboarding')
+    const result = await call('completeOnboarding', {})
     if (result.ok) setState((s) => (s.status === 'ready' ? { ...s, needsOnboarding: false } : s))
     return result
   }, [call])

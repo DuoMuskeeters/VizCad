@@ -8,6 +8,7 @@ export const STATUS: Record<AppError['_tag'], number> = {
   CaptchaFailed: 403,
   ConfigError: 500,
   DbError: 500,
+  StoredDataInvalid: 500,
   StorageError: 500,
   EmailError: 502,
   CacheError: 502,
@@ -97,7 +98,11 @@ const noStore = { 'cache-control': 'no-store' }
  */
 export const logFields = (error: AppError, meta: RequestMeta) => ({
   error: error._tag,
-  ...(error._tag === 'StorageError' || error._tag === 'AuthError' ? { operation: error.operation } : {}),
+  ...(error._tag === 'StorageError' || error._tag === 'AuthError'
+    ? { operation: error.operation }
+    : error._tag === 'StoredDataInvalid'
+      ? { operation: `${error.table}.${error.column}` }
+      : {}),
   requestId: meta.requestId ?? 'none',
 })
 

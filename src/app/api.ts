@@ -1,4 +1,11 @@
 /** Browser client for `POST /api/app/<operation>` (src/server/http/app.ts). No `effect` here: this code ships to the client. */
+import type { AppApi } from '#/server/http/app'
+import type { WorkspaceRole } from '#/server/permissions'
+
+/** Operation names, request bodies and results come from the server's table (`import type`: erased from the bundle). */
+export type AppOperation = keyof AppApi
+export type AppInput<K extends AppOperation> = AppApi[K]['input']
+export type AppOutput<K extends AppOperation> = AppApi[K]['output']
 
 export type AppFailure = {
   readonly ok: false
@@ -12,7 +19,7 @@ export type AppFailure = {
 
 export type AppResult<T> = { readonly ok: true; readonly data: T } | AppFailure
 
-export type Call = <T>(operation: string, body?: Record<string, unknown>) => Promise<AppResult<T>>
+export type Call = <K extends AppOperation>(operation: K, body: AppInput<K>) => Promise<AppResult<AppOutput<K>>>
 
 const readJson = async (response: Response): Promise<Record<string, unknown>> => {
   try {
@@ -25,7 +32,7 @@ const readJson = async (response: Response): Promise<Record<string, unknown>> =>
 
 export const makeCall =
   (fetcher: typeof fetch = (...args) => fetch(...args)): Call =>
-  async <T>(operation: string, body: Record<string, unknown> = {}): Promise<AppResult<T>> => {
+  async <K extends AppOperation>(operation: K, body: AppInput<K>): Promise<AppResult<AppOutput<K>>> => {
     try {
       const response = await fetcher(`/api/app/${operation}`, {
         method: 'POST',
@@ -34,7 +41,7 @@ export const makeCall =
         body: JSON.stringify(body),
       })
       const json = await readJson(response)
-      if (response.ok && json['ok'] === true) return { ok: true, data: json['data'] as T }
+      if (response.ok && json['ok'] === true) return { ok: true, data: json['data'] as AppOutput<K> }
       const error = typeof json['error'] === 'string' ? json['error'] : 'Unknown'
       const reason = typeof json['reason'] === 'string' ? json['reason'] : undefined
       return { ok: false, status: response.status, error, ...(reason ? { reason } : {}) }
@@ -62,53 +69,12 @@ export const readSessionUser = async (fetcher: typeof fetch = (...args) => fetch
   }
 }
 
-export type Role = 'owner' | 'admin' | 'member' | 'commenter' | 'guest'
+export type Role = WorkspaceRole
 
-export type WorkspaceSummary = {
-  readonly id: string
-  readonly name: string
-  readonly kind: 'personal' | 'company'
-  readonly role: Role
-}
-
-export type MemberView = {
-  readonly userId: string
-  readonly name: string
-  readonly email: string
-  readonly role: Role
-  readonly joinedAt: number
-}
-
-export type InvitationView = {
-  readonly id: string
-  readonly email: string
-  readonly role: string
-  /** Unix seconds. */
-  readonly expiresAt: number
-}
-
-export type Usage = { readonly used: number; /** `null`: no limit on this plan. */ readonly limit: number | null }
-
-export type TeamData = {
-  readonly members: readonly MemberView[]
-  readonly invitations: readonly InvitationView[]
-  /** Seats (members + pending invitations) and live guests against the plan; null for guests of the workspace. */
-  readonly usage: { readonly seats: Usage; readonly guests: Usage } | null
-}
-
-/** The card of `getInvitation` (src/server/programs/invitations.ts), or `other_account` with nothing else. */
-export type InvitationDetails =
-  | { readonly state: 'other_account' }
-  | {
-      readonly state: 'pending' | 'expired' | 'canceled' | 'accepted'
-      readonly kind: 'member' | 'guest'
-      readonly workspaceName: string
-      readonly inviterEmail: string | null
-      readonly role: string | null
-      readonly level: string | null
-      readonly target: 'file' | 'project' | null
-      /** Unix seconds. */
-      readonly expiresAt: number
-      readonly accessExpiresAt: number | null
-      readonly emailMatches: boolean
-    }
+export type WorkspaceSummary = AppOutput<'listMyWorkspaces'>[number]
+export type TeamData = AppOutput<'listMembers'>
+export type MemberView = TeamData['members'][number]
+export type InvitationView = TeamData['invitations'][number]
+export type Usage = NonNullable<TeamData['usage']>['seats']
+/** The card of `getInvitation` (src/server/programs/invitations.ts). */
+export type InvitationDetails = AppOutput<'getInvitation'>

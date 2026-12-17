@@ -11,6 +11,7 @@ import {
   WriteConflict,
 } from '../errors'
 import { ACCESS_LEVELS, type DenialReason, decidePermission, type PermissionInput, type WorkspaceRole } from '../permissions'
+import type { AccessLevel, ProjectAccessMode } from '#/shared/domain'
 import { isBanned } from '../services/accountStatus'
 import { type Database, Db } from '../services/Db'
 import { fromUnixSeconds, millisToUnixSeconds, toUnixSeconds } from '../time'
@@ -48,8 +49,6 @@ export const truncateIp = (ip: string | null | undefined) => {
 }
 
 export const traceOf = (caller: Caller): Trace => ({ requestId: caller.requestId, ip: truncateIp(caller.ip), userAgent: truncateUserAgent(caller.userAgent) })
-
-export const internalRoles = ['owner', 'admin', 'member', 'commenter'] as const satisfies ReadonlyArray<WorkspaceRole>
 
 /** UTC Unix seconds from Effect's Clock (TestClock in tests). */
 export const nowSeconds = Clock.currentTimeMillis.pipe(Effect.map(millisToUnixSeconds))
@@ -95,7 +94,7 @@ export const requireMembership = Effect.fnUntraced(function* (workspaceId: strin
   return { workspace, role: row.role }
 })
 
-export const permissionActor = (caller: Caller, workspaceId: string, role: string) =>
+export const permissionActor = (caller: Caller, workspaceId: string, role: WorkspaceRole) =>
   ({ kind: 'member', userId: caller.userId, workspaceId, role, emailVerified: caller.emailVerified }) as const
 
 const hidden: ReadonlySet<DenialReason> = new Set([
@@ -188,13 +187,13 @@ export const snapshotCurrentVersion = (d: Database, input: {
 const list = (values: ReadonlyArray<string>) => sql.join(values.map((v) => sql`${v}`), sql`, `)
 
 /** Write-time recheck: the user still has one of `roles` in a live (unarchived) workspace. */
-export const stillRole = (workspaceId: string, userId: string, roles: ReadonlyArray<string>) =>
+export const stillRole = (workspaceId: string, userId: string, roles: ReadonlyArray<WorkspaceRole>) =>
   sql`EXISTS (SELECT 1 FROM member m JOIN organization o ON o.id = m.organizationId
     WHERE m.organizationId = ${workspaceId} AND m.userId = ${userId} AND o.archivedAt IS NULL
     AND m.role IN (${list(roles)}))`
 
 /** Write-time recheck that a project is live and still in the mode the decision was made for. */
-export const projectStill = (projectId: string, accessMode: string) =>
+export const projectStill = (projectId: string, accessMode: ProjectAccessMode) =>
   sql`EXISTS (SELECT 1 FROM projects WHERE id = ${projectId} AND archivedAt IS NULL AND accessMode = ${accessMode})`
 
 export interface ActivityInput {
@@ -369,7 +368,7 @@ const levelRank = (level: SQL) =>
  */
 export const mergeGuestGrant = (
   table: typeof schema.fileAccess | typeof schema.projectAccess,
-  incoming: { readonly level: string; readonly expiresAt: Date; readonly grantedByUserId: string; readonly at: Date },
+  incoming: { readonly level: AccessLevel; readonly expiresAt: Date; readonly grantedByUserId: string; readonly at: Date },
   now: number,
 ) => {
   const live = sql`(${table.expiresAt} IS NOT NULL AND ${table.expiresAt} > ${now})`

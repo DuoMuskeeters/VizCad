@@ -15,7 +15,7 @@ import { useI18n } from '#/i18n'
 import type { WorkspaceSummary } from '../api'
 import { failureKey } from '../errors'
 import { RequireSession, SessionProvider, useSession, useUser } from '../session'
-import { assignableRoles, roleHintKey, roleKey, type InternalRole } from '../roles'
+import { assignableRoles, roleHintKey, roleKey, type InvitableRole, isInvitableRole } from '../roles'
 import { validateCompanyName } from '../validation'
 import { useWorkspaceState, WorkspaceProvider } from '../workspace'
 
@@ -106,7 +106,7 @@ const Wizard = () => {
   const [nameError, setNameError] = useState<string | null>(null)
   const [created, setCreated] = useState<WorkspaceSummary | null>(null)
   const [emails, setEmails] = useState<string[]>([])
-  const [role, setRole] = useState<InternalRole>('member')
+  const [role, setRole] = useState<InvitableRole>('member')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -139,7 +139,7 @@ const Wizard = () => {
     setBusy(true)
     setError(null)
     // A retry after a failed switch must not create a second workspace.
-    const result = created ? { ok: true as const, data: created } : await call<WorkspaceSummary>('createWorkspace', { name: name.trim() })
+    const result = created ? { ok: true as const, data: created } : await call('createWorkspace', { name: name.trim() })
     if (!result.ok) {
       setBusy(false)
       return setError(t(failureKey(result)))
@@ -236,7 +236,7 @@ const Wizard = () => {
               <span id="ob-role" className="text-md font-medium app:text-base">
                 {t('app.team.invite.role')}
               </span>
-              <RadioCardGroup aria-labelledby="ob-role" value={role} onValueChange={(v) => setRole(v as InternalRole)}>
+              <RadioCardGroup aria-labelledby="ob-role" value={role} onValueChange={(v) => isInvitableRole(v) && setRole(v)}>
                 {assignableRoles('owner').map((r) => (
                   <RadioCard key={r} value={r} title={t(roleKey(r))} description={t(roleHintKey(r))} />
                 ))}

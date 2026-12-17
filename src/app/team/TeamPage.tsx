@@ -16,7 +16,7 @@ import { useI18n } from '#/i18n'
 import type { InvitationView, MemberView, TeamData, WorkspaceSummary } from '../api'
 import { CreateWorkspaceDialog } from '../CreateWorkspaceDialog'
 import { failureKey } from '../errors'
-import { assignableRoles, canManageMembers, canManageTarget, isDemotion, roleKey, type InternalRole } from '../roles'
+import { assignableRoles, canManageMembers, canManageTarget, isDemotion, roleKey, type InvitableRole, isInvitableRole } from '../roles'
 import { useSession, useUser } from '../session'
 import { useWorkspace } from '../workspace'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -29,7 +29,7 @@ const inviteColumns = 'app:grid-cols-[minmax(0,1fr)_120px_190px_auto]'
 
 type Pending =
   | { kind: 'remove'; member: MemberView }
-  | { kind: 'role'; member: MemberView; role: InternalRole }
+  | { kind: 'role'; member: MemberView; role: InvitableRole }
   | { kind: 'promote'; member: MemberView; role: 'member' | 'commenter' }
 
 export const useTeam = (workspaceId: string) => {
@@ -37,7 +37,7 @@ export const useTeam = (workspaceId: string) => {
   const [data, setData] = useState<TeamData | null>(null)
   const [failure, setFailure] = useState<{ error: string; reason?: string } | null>(null)
   const load = useCallback(async () => {
-    const result = await call<TeamData>('listMembers', { workspaceId })
+    const result = await call('listMembers', { workspaceId })
     if (result.ok) {
       setData(result.data)
       setFailure(null)
@@ -80,7 +80,7 @@ const MemberRow = ({
   member: MemberView
   you: boolean
   workspace: WorkspaceSummary
-  onRole: (member: MemberView, role: InternalRole) => void
+  onRole: (member: MemberView, role: InvitableRole) => void
   onPromote: (member: MemberView, role: 'member' | 'commenter') => void
   /** Why promoting is not possible right now (no free seat), or undefined. */
   promoteDisabled: string | undefined
@@ -101,7 +101,7 @@ const MemberRow = ({
             variant="inline"
             aria-label={t('app.team.roleOf', { name: member.name })}
             value={member.role}
-            onValueChange={(value) => onRole(member, value as InternalRole)}
+            onValueChange={(value) => isInvitableRole(value) && onRole(member, value)}
             options={roles.map((r) => ({ value: r, label: t(roleKey(r)) }))}
           />
         ) : (
@@ -120,7 +120,7 @@ const MemberRow = ({
             {editable ? (
               <>
                 <MenuLabel>{t('app.team.changeRole')}</MenuLabel>
-                <MenuRadioGroup value={member.role} onValueChange={(value) => onRole(member, value as InternalRole)}>
+                <MenuRadioGroup value={member.role} onValueChange={(value) => isInvitableRole(value) && onRole(member, value)}>
                   {roles.map((r) => (
                     <MenuRadioItem key={r} value={r}>
                       {t(roleKey(r))}
@@ -235,7 +235,7 @@ export const TeamPage = () => {
 
   const fail = (result: { error: string; reason?: string }) => toast({ title: t(failureKey(result)), tone: 'danger' })
 
-  const applyRole = async (member: MemberView, role: InternalRole) => {
+  const applyRole = async (member: MemberView, role: InvitableRole) => {
     setBusy(true)
     const result = await call('changeRole', { workspaceId: active.id, userId: member.userId, role })
     setBusy(false)
@@ -246,7 +246,7 @@ export const TeamPage = () => {
     await reload()
   }
 
-  const requestRole = (member: MemberView, role: InternalRole) => {
+  const requestRole = (member: MemberView, role: InvitableRole) => {
     if (role === member.role) return
     if (isDemotion(member.role, role)) {
       setDialogError(null)

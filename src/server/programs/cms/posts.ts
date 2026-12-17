@@ -35,6 +35,8 @@ import { affectedUrls, type ContentChange, type RelatedCandidate } from '../../c
 import { blogImageKey, renderMarkdown, type KnownAsset, type Rendered } from '../../cms/markdown'
 import { isValidSlug, slugify } from '../../cms/slug'
 import * as schema from '../../db/schema'
+import { decodeStoredLocales } from '../../db/stored'
+import { byLocale } from '#/i18n/locales'
 import { AssetUnavailable, AuthorUnavailable, ContentConflict, PostUnavailable, PublishBlocked, SlugConflict, TextTooLong, ValidationError } from '../../errors'
 import { AppConfig } from '../../services/AppConfig'
 import { Db } from '../../services/Db'
@@ -211,16 +213,15 @@ export const getPostAdmin = Effect.fn('getPostAdmin')(function* (postId: string)
       d.select({ id: schema.cmsAssets.id, r2Key: schema.cmsAssets.r2Key }).from(schema.cmsAssets).where(inArray(schema.cmsAssets.id, ogIds.length === 0 ? [''] : ogIds)),
     ]),
   )
-  const locales = {} as Record<Locale, LocaleState>
-  for (const locale of LOCALES) {
+  const locales = byLocale((locale): LocaleState => {
     const live = state.translations.get(locale)
     const draft = state.drafts.get(locale)
-    locales[locale] = {
+    return {
       live: live === undefined || !isLive(live) ? null : { ...fieldsOf(live), publishedAt: toUnixSeconds(live.publishedAt), updatedAt: toUnixSeconds(live.updatedAt) },
       draft: draft === undefined ? null : { ...fieldsOf(draft), updatedAt: toUnixSeconds(draft.updatedAt) },
       revision: revisionOf(state, locale),
     }
-  }
+  })
   return {
     id: state.post.id,
     status: state.post.status,
@@ -291,14 +292,19 @@ export const listPostsAdmin = Effect.fn('listPostsAdmin')(function* (input: {
   )
   const page = rows.slice(0, ADMIN_PAGE_SIZE)
   const last = page.at(-1)
+  const decodeLive = decodeStoredLocales({ table: 'post_translations', column: 'locale' })
+  const decodeDrafts = decodeStoredLocales({ table: 'post_drafts', column: 'locale' })
+  const listed = yield* Effect.forEach(page, (r) =>
+    Effect.all([decodeLive(r.live), decodeDrafts(r.drafts)]).pipe(
+      Effect.map(([liveLocales, draftLocales]): AdminPostRow => {
+        const live = new Set(liveLocales)
+        const drafts = new Set(draftLocales)
+        const coverage = byLocale((l): Coverage => (live.has(l) ? (drafts.has(l) ? 'live-draft' : 'live') : drafts.has(l) ? 'draft' : 'none'))
+        return { id: r.id, title: r.title, status: r.status, coverage, authorName: r.authorName, lastPublishedAt: r.lastPublishedAt, views: r.views, updatedAt: toUnixSeconds(r.updatedAt) }
+      }),
+    ))
   return {
-    rows: page.map((r): AdminPostRow => {
-      const live = new Set(JSON.parse(r.live) as Array<Locale>)
-      const drafts = new Set(JSON.parse(r.drafts) as Array<Locale>)
-      const coverage = {} as Record<Locale, Coverage>
-      for (const l of LOCALES) coverage[l] = live.has(l) ? (drafts.has(l) ? 'live-draft' : 'live') : drafts.has(l) ? 'draft' : 'none'
-      return { id: r.id, title: r.title, status: r.status, coverage, authorName: r.authorName, lastPublishedAt: r.lastPublishedAt, views: r.views, updatedAt: toUnixSeconds(r.updatedAt) }
-    }),
+    rows: listed,
     next: rows.length > ADMIN_PAGE_SIZE && last !== undefined ? `${toUnixSeconds(last.updatedAt)}:${last.id}` : null,
   } satisfies AdminPostList
 })
@@ -796,7 +802,10 @@ export const unpublishTranslation = Effect.fn('unpublishTranslation')(function* 
   const live = state.translations.get(locale)
   if (live === undefined || !isLive(live)) return yield* new PublishBlocked({ reason: 'not-live' })
   if (locale === 'en' && !input.confirm) {
-    const others = LOCALES.filter((l) => l !== 'en' && state.translations.has(l) && isLive(state.translations.get(l) as TranslationRow))
+    const others = LOCALES.filter((l) => {
+      const row = state.translations.get(l)
+      return l !== 'en' && row !== undefined && isLive(row)
+    })
     if (others.length > 0) return yield* new PublishBlocked({ reason: 'other-locales-live', fields: others })
   }
   const before = visibleSlugs(state.post.status, state.translations)
@@ -840,7 +849,8 @@ export const unpublishTranslation = Effect.fn('unpublishTranslation')(function* 
 const setArchived = (name: 'archivePost' | 'restorePost', archived: boolean) =>
   Effect.fn(name)(function* (input: { readonly postId: string }, actor: Actor) {
     const state = yield* loadPost(input.postId)
-    const nextStatus = archived ? 'archived' : state.translations.has('en') && isLive(state.translations.get('en') as TranslationRow) ? 'published' : 'draft'
+    const en = state.translations.get('en')
+    const nextStatus = archived ? 'archived' : en !== undefined && isLive(en) ? 'published' : 'draft'
     const before = visibleSlugs(state.post.status, state.translations)
     const after = visibleSlugs(nextStatus, state.translations)
     const slugs = union(before, after)

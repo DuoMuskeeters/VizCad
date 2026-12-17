@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { LOCALES, type Locale } from '#/i18n/locales'
-
-const isLocale = (value: string): value is Locale => (LOCALES as ReadonlyArray<string>).includes(value)
+import { isLocale } from '#/i18n/locales'
 
 /** One sitemap per locale (docs/12 §6.4). Unknown locales are 404 here; locales without a sitemap are 404 in the program. */
 export const Route = createFileRoute('/sitemaps/{$locale}.xml')({

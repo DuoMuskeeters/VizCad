@@ -3,6 +3,7 @@ import { Effect, Option, Schema } from 'effect'
 import * as schema from '../db/schema'
 import { CommentUnavailable, PermissionDenied, ValidationError, VersionChanged } from '../errors'
 import { decidePermission } from '../permissions'
+import { INTERNAL_ROLES } from '#/shared/domain'
 import type { CommentPage, CommentView } from '../../shared/fileViews'
 import { Db } from '../services/Db'
 import { decodeCursor, encodeCursor } from './activity'
@@ -13,8 +14,8 @@ import { activity, authorize, type Caller, guard, newUlid, runBatch, stillRole, 
 /** Longest comment (docs/09 §6). The text is plain; the client renders it as text, never as HTML. */
 export const MAX_COMMENT_LENGTH = 4000
 
-/** Roles whose comments a guest may see (when written as `internal`): every internal role. Must match permissions.ts (`roleCap > 0`, not `guest`). */
-const INTERNAL_ROLES = sql`('owner', 'admin', 'member', 'commenter')`
+/** Roles whose comments a guest may see (when written as `internal`): every internal role (permissions.ts `roleCap > 0`, not `guest`). */
+const INTERNAL_ROLE_LIST = sql`(${sql.join(INTERNAL_ROLES.map((role) => sql`${role}`), sql`, `)})`
 
 /**
  * SQL form of permissions.ts `viewComment` for a guest viewer: the viewer's own comments, and comments written as
@@ -23,7 +24,7 @@ const INTERNAL_ROLES = sql`('owner', 'admin', 'member', 'commenter')`
  */
 export const guestVisible = (c: typeof schema.fileComments, workspaceId: string, me: string) =>
   sql`(${c.userId} = ${me} OR (${c.authorScopeAtWrite} = 'internal' AND EXISTS (
-    SELECT 1 FROM member m WHERE m.organizationId = ${workspaceId} AND m.userId = ${c.userId} AND m.role IN ${INTERNAL_ROLES})))`
+    SELECT 1 FROM member m WHERE m.organizationId = ${workspaceId} AND m.userId = ${c.userId} AND m.role IN ${INTERNAL_ROLE_LIST})))`
 
 interface CommentRow {
   readonly id: string

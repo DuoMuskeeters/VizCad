@@ -16,6 +16,7 @@ import type { Locale } from '#/i18n/locales'
 import type { AuthorDetail, AuthorPage, AuthorRef, ImageRef, PostCard, PostList, PostResult, PostView, TocItem } from '#/shared/blogTypes'
 import { blogLocales, paths } from '#/shared/marketingRoutes'
 import * as schema from '../../db/schema'
+import { decodeStoredLocalePairs } from '../../db/stored'
 import { AuthorUnavailable, PageUnavailable, PostGone, PostUnavailable } from '../../errors'
 import { Db } from '../../services/Db'
 import { toUnixSeconds } from '../../time'
@@ -258,7 +259,8 @@ export const getPublicPost = Effect.fn('getPublicPost')(function* (locale: Local
   const tags = row.tags ?? []
   const related = pickRelated({ category: row.category, tags }, candidates.map((c) => ({ ...c, tags: c.tags ?? [] }))).map(toCard)
   const alternates: Partial<Record<Locale, string>> = {}
-  for (const [l, s] of JSON.parse(row.alternates) as ReadonlyArray<[Locale, string]>) if (blogLocales.includes(l)) alternates[l] = paths.post(l, s)
+  const pairs = yield* decodeStoredLocalePairs({ table: 'post_translations', column: 'locale' })(row.alternates)
+  for (const [l, s] of pairs) if (blogLocales.includes(l)) alternates[l] = paths.post(l, s)
   const ogImage = row.ogKey !== null ? { url: blogImagePath(row.ogKey), width: row.ogWidth, height: row.ogHeight, alt: row.ogAlt ?? card.title } : card.cover
   const author = card.author
   const view: PostView = {

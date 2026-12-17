@@ -8,7 +8,7 @@ import { InlineAlert, Notice } from '#/components/ui/Notice'
 import { RadioCard, RadioCardGroup } from '#/components/ui/RadioCard'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { isValidFileName } from '#/shared/fileTypes'
-import type { ProjectList, ProjectView } from '#/shared/fileViews'
+import type { ProjectView } from '#/shared/fileViews'
 import { useI18n } from '#/i18n'
 import { failureKey } from '../errors'
 import { useSession } from '../session'
@@ -37,7 +37,7 @@ export const RenameDialog = ({
     if (!isValidFileName(`${typed}.${file.extension}`)) return setError(t('files.rename.invalid'))
     setBusy(true)
     setError(null)
-    const result = await call<{ fileId: string; name: string }>('renameFile', { workspaceId, fileId: file.id, name: typed })
+    const result = await call('renameFile', { workspaceId, fileId: file.id, name: typed })
     setBusy(false)
     if (result.ok) onRenamed(result.data.name)
     else setError(t(failureKey(result)))
@@ -115,7 +115,7 @@ export const MoveDialog = ({
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    void call<ProjectList>('listProjects', { workspaceId }).then((result) => {
+    void call('listProjects', { workspaceId }).then((result) => {
       if (!cancelled) setProjects(result.ok ? [...result.data.items] : 'error')
     })
     return () => {
@@ -140,7 +140,7 @@ export const MoveDialog = ({
     if (pending === null) {
       const gathered: Preview[] = []
       for (const file of files) {
-        const preview = await call<Preview>('previewMoveFile', { workspaceId, fileId: file.id, targetProjectId: chosen })
+        const preview = await call('previewMoveFile', { workspaceId, fileId: file.id, targetProjectId: chosen })
         if (!preview.ok) {
           setBusy(false)
           return setError(t(failureKey(preview)))
@@ -194,7 +194,7 @@ export const MoveDialog = ({
           </div>
         ) : null}
         {projects === 'error' ? (
-          <InlineAlert title={t('move.loadError')} action={<Button onClick={() => { setProjects('loading'); void call<ProjectList>('listProjects', { workspaceId }).then((result) => setProjects(result.ok ? [...result.data.items] : 'error')) }}>{t('common.retry')}</Button>}>
+          <InlineAlert title={t('move.loadError')} action={<Button onClick={() => { setProjects('loading'); void call('listProjects', { workspaceId }).then((result) => setProjects(result.ok ? [...result.data.items] : 'error')) }}>{t('common.retry')}</Button>}>
             {t('files.error.lead')}
           </InlineAlert>
         ) : null}

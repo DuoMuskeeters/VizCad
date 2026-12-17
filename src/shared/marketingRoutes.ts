@@ -37,7 +37,7 @@ export type LegalKind = (typeof legalKinds)[number]
 export const prefixLocales = ['tr', 'de', 'es', 'fr'] as const satisfies ReadonlyArray<Locale>
 export type PrefixLocale = (typeof prefixLocales)[number]
 
-const isPrefixLocale = (value: string): value is PrefixLocale => (prefixLocales as ReadonlyArray<string>).includes(value)
+const isPrefixLocale = (value: string): value is PrefixLocale => prefixLocales.some((locale) => locale === value)
 
 /**
  * `params.parse` of the `{-$locale}` route. No segment is `en`; a lowercase prefix locale is that locale. Anything else

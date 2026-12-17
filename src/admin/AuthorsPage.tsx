@@ -12,7 +12,7 @@ import { Select } from '#/components/ui/Select'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
 import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
-import { type AdminAuthor, type AdminAuthorList, AUTHOR_LIMITS, type AuthorSaved, type AuthorTranslation } from '#/shared/cmsTypes'
+import { type AdminAuthor, type AdminAuthorList, AUTHOR_LIMITS, type AuthorTranslation } from '#/shared/cmsTypes'
 import { cmsCall, type CmsFailure } from './api'
 import { ImageField } from './AssetsPage'
 import { failureText } from './failures'
@@ -30,7 +30,7 @@ export const AuthorsPage = () => {
 
   useEffect(() => {
     let cancelled = false
-    void cmsCall<AdminAuthorList>('listAuthors').then((result) => {
+    void cmsCall('listAuthors', {}).then((result) => {
       if (!cancelled) setLoad(result.ok ? { status: 'ready', list: result.data } : { status: 'error', failure: result })
     })
     return () => {
@@ -137,7 +137,7 @@ const AuthorForm = ({ author, candidates, onDone, onCancel }: { author: AdminAut
     setErrors(local)
     if (Object.keys(local).length > 0) return
     setBusy('save')
-    const result = await cmsCall<AuthorSaved>('saveAuthor', {
+    const result = await cmsCall('saveAuthor', {
       ...(author === null ? {} : { authorId: author.id }),
       userId,
       name,
@@ -157,7 +157,7 @@ const AuthorForm = ({ author, candidates, onDone, onCancel }: { author: AdminAut
   const remove = async () => {
     if (author === null) return
     setBusy('delete')
-    const result = await cmsCall<unknown>('deleteAuthor', { authorId: author.id })
+    const result = await cmsCall('deleteAuthor', { authorId: author.id })
     setBusy(null)
     setConfirmDelete(false)
     if (!result.ok) return fail(result)

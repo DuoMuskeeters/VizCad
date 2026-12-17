@@ -33,7 +33,7 @@ export const TrashPage = () => {
   const { active } = useWorkspace()
   const workspaceId = active.id
   const manager = active.role === 'owner' || active.role === 'admin'
-  const list = usePagedList<TrashItem>('listTrash', { workspaceId, limit: 30 })
+  const list = usePagedList('listTrash', { workspaceId, limit: 30 })
   const { state, loadMore } = list
   const load = list.retry
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -47,7 +47,7 @@ export const TrashPage = () => {
 
   const restore = async (item: TrashItem) => {
     setBusyId(item.id)
-    const result = await call<{ fileId: string; name: string }>('restoreFile', { workspaceId, fileId: item.id })
+    const result = await call('restoreFile', { workspaceId, fileId: item.id })
     setBusyId(null)
     if (!result.ok) return toast({ title: t(failureKey(result)), tone: 'danger' })
     drop(item.id)
@@ -73,7 +73,7 @@ export const TrashPage = () => {
     setProgress(0)
     let total = 0
     for (;;) {
-      const result = await call<{ purged: number; more: boolean }>('emptyTrash', { workspaceId })
+      const result = await call('emptyTrash', { workspaceId })
       if (!result.ok) {
         setWorking(false)
         if (total > 0) void load()

@@ -27,7 +27,7 @@ export const CreateWorkspaceDialog = ({ open, onOpenChange, onCreated }: { open:
     if (invalid) return setError(t(invalid))
     setBusy(true)
     setError(null)
-    const result = await call<WorkspaceSummary>('createWorkspace', { name: name.trim() })
+    const result = await call('createWorkspace', { name: name.trim() })
     if (!result.ok) {
       setBusy(false)
       return setError(t(failureKey(result)))

@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, isNull, lte, type SQL, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
-import type { Locale } from '../emails/auth'
+import type { Locale } from '#/i18n/locales'
 import {
   EmailUnverified,
   InvitationConflict,
@@ -11,7 +11,7 @@ import {
   WorkspaceUnavailable,
   WriteConflict,
 } from '../errors'
-import { decidePermission } from '../permissions'
+import { decidePermission, type WorkspaceRole } from '../permissions'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { memberRole } from './access'
@@ -321,7 +321,7 @@ export interface MemberView {
   readonly userId: string
   readonly name: string
   readonly email: string
-  readonly role: string
+  readonly role: WorkspaceRole
   readonly joinedAt: number
 }
 
@@ -367,7 +367,7 @@ export const listMembers = Effect.fn('listMembers')(function* (caller: Caller, i
 
 export interface RemovalPreview {
   /** Their role in this workspace. */
-  readonly role: string
+  readonly role: WorkspaceRole
   /** Files they uploaded here (not in the trash). The files stay in the workspace. */
   readonly uploadedFiles: number
   /** Live access they gave to guests of this workspace (files and projects). It stays until it ends or is revoked. */

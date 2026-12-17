@@ -1,5 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
-import { Effect } from 'effect'
+import { sql } from 'drizzle-orm'
+import { Effect, Logger, References } from 'effect'
 import * as schema from '../../db/schema'
 import { Db } from '../../services/Db'
 import { seedAuthor, seedPost } from '../../testing/blog'
@@ -157,6 +158,34 @@ describe('getPublicPost', () => {
       }),
     ),
   )
+
+  it.effect('an unknown locale in alternates does not fail the valid post and logs only tag + table/column', () => {
+    const lines: Array<string> = []
+    const logger = Logger.make(({ message, logLevel, fiber }) => {
+      lines.push(JSON.stringify({ message, logLevel, annotations: fiber.getRef(References.CurrentLogAnnotations) }))
+    })
+    return run(
+      Effect.gen(function* () {
+        yield* seedAuthor('ada')
+        yield* seedPost({ id: 'p1', slug: 'hello' })
+        const db = yield* Db
+        yield* db.use((d) => d.run(sql`PRAGMA ignore_check_constraints = ON`))
+        yield* db.use((d) => d.run(sql`INSERT INTO post_translations (postId, locale, slug, title, excerpt, contentMd, contentHtml, toc, readTimeMin, publishedAt, updatedAt, updatedByUserId)
+          VALUES ('p1', 'zz-secret', 'secret-alt-slug', 'Other', 'Other', '', '', '[]', 2, 1700000000, 1700000000, 'ada')`))
+        yield* db.use((d) => d.run(sql`PRAGMA ignore_check_constraints = OFF`))
+        const result = yield* getPublicPost('en', 'hello')
+        assert.strictEqual(result.kind, 'post')
+        if (result.kind !== 'post') return
+        assert.strictEqual(result.post.slug, 'hello')
+        assert.deepStrictEqual(result.post.alternates, { en: '/blog/hello' })
+        const parsed = lines.map((l) => JSON.parse(l) as { logLevel: string; annotations: Record<string, unknown> })
+        assert.isTrue(parsed.some((l) => l.logLevel.includes('Warn') && l.annotations['error'] === 'StoredDataInvalid' && l.annotations['table'] === 'post_translations' && l.annotations['column'] === 'locale'))
+        const raw = lines.join('\n')
+        assert.notInclude(raw, 'zz-secret')
+        assert.notInclude(raw, 'secret-alt-slug')
+      }),
+    ).pipe(Effect.provide(Logger.layer([logger])))
+  })
 })
 
 describe('getPublicAuthor', () => {

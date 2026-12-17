@@ -12,7 +12,7 @@ import { PageHeader } from '#/components/ui/PageHeader'
 import { Select } from '#/components/ui/Select'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { LOCALES, type Locale } from '#/i18n/locales'
-import { type AdminPostList, type AdminPostRow, type Coverage, POST_LIMITS, type PostStatus } from '#/shared/cmsTypes'
+import { type AdminPostRow, type Coverage, POST_LIMITS, type PostStatus } from '#/shared/cmsTypes'
 import { AdminLink } from './AdminLink'
 import { cmsCall, type CmsFailure } from './api'
 import { adminPaths } from './routes'
@@ -60,7 +60,7 @@ export const PostsPage = () => {
 
   const load = useCallback(
     (cursor?: string) =>
-      cmsCall<AdminPostList>('listPostsAdmin', {
+      cmsCall('listPostsAdmin', {
         ...(filters.status === 'all' ? {} : { status: filters.status }),
         ...(filters.missing === 'all' ? {} : { missingLocale: filters.missing }),
         ...(filters.q.trim() === '' ? {} : { q: filters.q.trim() }),
@@ -194,7 +194,7 @@ const CreatePostDialog = ({ open, onOpenChange, onCreated }: { open: boolean; on
     event.preventDefault()
     if (title.trim() === '') return setError(text.errors.required)
     setBusy(true)
-    const result = await cmsCall<{ postId: string }>('createPost', { title })
+    const result = await cmsCall('createPost', { title })
     setBusy(false)
     if (result.ok) {
       onOpenChange(false)

@@ -2,7 +2,7 @@ import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { ValidationError } from '../errors'
-import { decidePermission } from '../permissions'
+import { decidePermission, type WorkspaceRole } from '../permissions'
 import type { TrashItem } from '../../shared/fileViews'
 import { AppConfig } from '../services/AppConfig'
 import { Db } from '../services/Db'
@@ -98,7 +98,7 @@ const DRAIN_CHUNK = 40
  * effort; the hourly worker retries.
  */
 export const purgeOne = (
-  caller: Caller | null, workspaceId: string, fileId: string, role: string | null, now: number,
+  caller: Caller | null, workspaceId: string, fileId: string, role: WorkspaceRole | null, now: number,
   /** The system purge (cron) passes the retention it selected the file by; the guard rechecks it, so a restore and re-trash after the selection wins. */
   due?: { readonly floor: number; readonly cutoff: number },
 ) =>

@@ -1,16 +1,26 @@
-export type WorkspaceRole = 'owner' | 'admin' | 'member' | 'commenter' | 'guest'
-export type AccessLevel = 'view' | 'comment' | 'download' | 'edit'
+import {
+  ACCESS_LEVELS,
+  type AccessLevel,
+  type FileAccessSource,
+  type LinkLevel,
+  type ProjectAccessMode,
+  unreachable,
+  type WorkspaceKind,
+  type WorkspaceRole,
+} from '#/shared/domain'
+
+export { ACCESS_LEVELS, type AccessLevel, type WorkspaceRole }
 
 interface Workspace {
   id: string
-  kind: 'personal' | 'company'
+  kind: WorkspaceKind
   archived: boolean
 }
 
 interface Project {
   id: string
   workspaceId: string
-  accessMode: 'team' | 'restricted'
+  accessMode: ProjectAccessMode
   archived: boolean
   createdByUserId: string
   creatorManagerUserId: string | null
@@ -34,7 +44,7 @@ export interface PermissionLink {
   id: string
   workspaceId: string
   fileId: string
-  level: string
+  level: LinkLevel
   expiresAt: number | null
   legacyMaxExpiresAt: number | null
   revokedAt: number | null
@@ -49,7 +59,7 @@ export interface PermissionLink {
 
 export type PermissionActor =
   | { kind: 'anonymous' | 'removed' }
-  | { kind: 'member'; userId: string; workspaceId: string; role: string; emailVerified: boolean }
+  | { kind: 'member'; userId: string; workspaceId: string; role: WorkspaceRole; emailVerified: boolean }
   | {
     kind: 'link'
     /** The current row resolved by token digest, or null for an unknown token. */
@@ -61,7 +71,7 @@ export type PermissionActor =
 interface ScopedGrant {
   workspaceId: string
   userId: string
-  level: string
+  level: AccessLevel
   expiresAt: number | null
 }
 
@@ -71,19 +81,19 @@ export interface ProjectGrant extends ScopedGrant {
 
 export interface FileGrant extends ScopedGrant {
   fileId: string
-  source: 'grant' | 'uploader'
+  source: FileAccessSource
 }
 
 interface MembershipTarget {
   workspaceId: string
   userId: string
-  role: string
+  role: WorkspaceRole
 }
 
 interface GrantTarget {
   workspaceId: string
   resourceId: string
-  role: string
+  role: WorkspaceRole
   grantedByUserId: string | null
 }
 
@@ -96,10 +106,10 @@ export type PermissionAction =
       | 'archiveWorkspace' | 'selectWorkspace' | 'manageProjectAccess' | 'viewTeam'
   }
   | { kind: 'viewComment'; authorUserId: string; authorScopeAtWrite: 'internal' | 'guest' | null; authorRole: WorkspaceRole | null }
-  | { kind: 'grantProjectAccess' | 'grantFileAccess'; recipient: MembershipTarget; level: string; expiresAt: number | null }
+  | { kind: 'grantProjectAccess' | 'grantFileAccess'; recipient: MembershipTarget; level: AccessLevel; expiresAt: number | null }
   | { kind: 'revokeProjectAccess' | 'revokeFileAccess'; target: GrantTarget }
-  | { kind: 'inviteMember'; role: string }
-  | { kind: 'changeRole'; target: MembershipTarget; role: string }
+  | { kind: 'inviteMember'; role: WorkspaceRole }
+  | { kind: 'changeRole'; target: MembershipTarget; role: WorkspaceRole }
   | { kind: 'removeMember'; target: MembershipTarget }
   | { kind: 'transferOwnership'; target: MembershipTarget }
   | { kind: 'billing'; available: boolean }
@@ -151,21 +161,29 @@ const allow: PermissionDecision = Object.freeze({ allowed: true, reason: 'ALLOWE
 const deny = (reason: DenialReason): PermissionDecision => ({ allowed: false, reason })
 const roleAllows = (condition: boolean) => condition ? allow : deny('ROLE_LIMIT')
 
-/** Access levels, weakest first. `rank` and the SQL grant merge (programs/shared.ts `mergeGuestGrant`) both use this order. */
-export const ACCESS_LEVELS: ReadonlyArray<AccessLevel> = ['view', 'comment', 'download', 'edit']
-
-function rank(level: string): number {
-  return (ACCESS_LEVELS as ReadonlyArray<string>).indexOf(level) + 1
+/**
+ * 1 (`view`) to 4 (`edit`), in `ACCESS_LEVELS` order (the SQL grant merge, programs/shared.ts `mergeGuestGrant`, uses
+ * the same order). A value outside the union (a row that slipped past D1's CHECK) ranks 0 and grants nothing.
+ */
+function rank(level: AccessLevel): number {
+  switch (level) {
+    case 'view': return 1
+    case 'comment': return 2
+    case 'download': return 3
+    case 'edit': return 4
+    default: return unreachable(level, 0)
+  }
 }
 
-function roleCap(role: string): number {
+/** The highest level a role can hold; 0 (nothing) for a value outside the union. */
+function roleCap(role: WorkspaceRole): number {
   switch (role) {
     case 'guest': return rank('download')
     case 'commenter': return rank('comment')
     case 'owner':
     case 'admin':
     case 'member': return rank('edit')
-    default: return 0
+    default: return unreachable(role, 0)
   }
 }
 
@@ -211,12 +229,12 @@ function decideLink(input: PermissionInput, actor: Extract<PermissionActor, { ki
 }
 
 /** Roles an owner or admin may hand out. Guests only arise from resource invitations. */
-function assignableRole(role: string, next: string) {
+function assignableRole(role: WorkspaceRole, next: WorkspaceRole) {
   return next === 'member' || next === 'commenter' || (role === 'owner' && next === 'admin')
 }
 
 /** Existing members an owner or admin may change or remove. Guests are manageable by both. */
-function manageableTarget(role: string, target: string) {
+function manageableTarget(role: WorkspaceRole, target: WorkspaceRole) {
   return target === 'guest' || assignableRole(role, target)
 }
 
@@ -422,7 +440,7 @@ export function decidePermission(input: PermissionInput): PermissionDecision {
       // For guests, the caller evaluates each candidate scope until one live grant is found.
       return guest ? requireLevel('view') : allow
     default:
-      return deny('RESOURCE_UNAVAILABLE')
+      return unreachable(action, deny('RESOURCE_UNAVAILABLE'))
   }
 }
 

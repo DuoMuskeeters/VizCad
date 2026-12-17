@@ -11,7 +11,7 @@ import { useI18n, type I18nKey } from '#/i18n'
 import { useUploads } from '../files/UploadProvider'
 import { usePagedList } from '../usePagedList'
 import { useWorkspace } from '../workspace'
-import { ActivityList, type ActivityCategory, type ActivityItem, actorLabel, categoryOf } from './ActivityList'
+import { ActivityList, type ActivityCategory, actorLabel, categoryOf } from './ActivityList'
 
 const TYPES: readonly ActivityCategory[] = ['all', 'views', 'uploads', 'sharing', 'members', 'comments']
 const EVERYONE = '__all__'
@@ -21,7 +21,7 @@ const ActivityLog = () => {
   const { t } = useI18n()
   const { active } = useWorkspace()
   const uploads = useUploads()
-  const first = usePagedList<ActivityItem>('listActivity', { workspaceId: active.id, limit: 50 })
+  const first = usePagedList('listActivity', { workspaceId: active.id, limit: 50 })
   const [type, setType] = useState<ActivityCategory>('all')
   const [person, setPerson] = useState(EVERYONE)
 

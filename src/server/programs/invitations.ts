@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { EmailUnverified } from '../errors'
+import type { GuestLevel, InvitableRole } from '#/shared/domain'
 import { Db } from '../services/Db'
 import { normalizeEmail } from './invitationMail'
 import { tokenDigest } from './guests'
@@ -20,9 +21,9 @@ export interface InvitationDetails {
   /** The inviter's verified address, or null when it is not verified. */
   readonly inviterEmail: string | null
   /** Member invitations: the workspace role handed out. */
-  readonly role: string | null
+  readonly role: InvitableRole | null
   /** Guest invitations: the access level and what it covers. */
-  readonly level: string | null
+  readonly level: GuestLevel | null
   readonly target: 'file' | 'project' | null
   /** Unix seconds: when the invitation can no longer be accepted. */
   readonly expiresAt: number

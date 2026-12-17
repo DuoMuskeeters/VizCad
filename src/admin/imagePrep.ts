@@ -45,7 +45,7 @@ const encode = async (bitmap: ImageBitmap, size: Size) => {
 
 export const prepareImage = async (file: File): Promise<Prepared> => {
   if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) return { ok: false, message: (t) => t.assets.svgRefused }
-  if (!(ASSET_UPLOAD.types as ReadonlyArray<string>).includes(file.type)) return { ok: false, message: (t) => t.assets.typeRefused }
+  if (!ASSET_UPLOAD.types.some((type) => type === file.type)) return { ok: false, message: (t) => t.assets.typeRefused }
   let bitmap: ImageBitmap
   try {
     // The EXIF orientation is applied (the default): sizes here are the displayed ones, as the server stores them.

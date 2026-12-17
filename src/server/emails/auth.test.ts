@@ -1,5 +1,6 @@
 import { assert, describe, it } from 'vitest'
-import { escapeHtml, locales, localeFromHeader, passwordResetEmail, verificationEmail } from './auth'
+import { LOCALES as locales } from '#/i18n/locales'
+import { escapeHtml, localeFromHeader, passwordResetEmail, verificationEmail } from './auth'
 
 describe('identity emails', () => {
   it('every locale renders subject, text and html with the link', () => {

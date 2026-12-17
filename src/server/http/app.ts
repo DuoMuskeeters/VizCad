@@ -1,5 +1,8 @@
 import { Effect, type Layer, Schema } from 'effect'
-import { type Locale, localeFromHeader, locales } from '../emails/auth'
+import { localeFromHeader } from '../emails/auth'
+import { LOCALES, type Locale } from '#/i18n/locales'
+import { ACCESS_LEVELS, GUEST_LEVELS, INVITABLE_ROLES, LINK_LEVELS, PROJECT_ACCESS_MODES } from '#/shared/domain'
+import { isEmailAddress, ONE_LINE } from '#/shared/validation'
 import { type AppError, ResourceUnavailable, ValidationError } from '../errors'
 import { grantFileAccess, grantProjectAccess, listFileAccess, listProjectAccess, revokeFileAccess, revokeProjectAccess } from '../programs/access'
 import { listActivity, listFileActivity } from '../programs/activity'
@@ -35,18 +38,18 @@ export type AppServices = Db | Auth | Email | RateLimit | AppConfig | Entitlemen
 
 // Boundary schemas (docs/08 §1 "İstek sınırı"): every body is validated before a program runs.
 const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128))
-const OneLine = (max: number) => Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\r\n\u2028\u2029]*$/))
+const OneLine = (max: number) => Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(ONE_LINE))
 const Name = OneLine(80).check(Schema.isPattern(/\S/))
 const Description = Schema.NullOr(Schema.String.check(Schema.isMaxLength(2000)))
-const EmailAddress = Schema.String.check(Schema.isMaxLength(254), Schema.isPattern(/^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/))
-const InternalRole = Schema.Literals(['admin', 'member', 'commenter'])
-const Level = Schema.Literals(['view', 'comment', 'download', 'edit'])
-const GuestLevel = Schema.Literals(['view', 'comment', 'download'])
-const LinkLevel = Schema.Literals(['view', 'download'])
+export const EmailAddress = Schema.String.check(Schema.makeFilter(isEmailAddress))
+const InternalRole = Schema.Literals(INVITABLE_ROLES)
+const Level = Schema.Literals(ACCESS_LEVELS)
+const GuestLevel = Schema.Literals(GUEST_LEVELS)
+const LinkLevel = Schema.Literals(LINK_LEVELS)
 const LinkPassword = Schema.String.check(Schema.isMinLength(8), Schema.isMaxLength(128))
-const AccessMode = Schema.Literals(['team', 'restricted'])
+const AccessMode = Schema.Literals(PROJECT_ACCESS_MODES)
 const Seconds = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxUnixSeconds }))
-const LocaleField = Schema.optional(Schema.Literals(locales))
+const LocaleField = Schema.optional(Schema.Literals(LOCALES))
 const FileSize = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }))
 const Count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100000 }))
 const MoveEffects = Schema.Struct({ links: Count, invitations: Count, guestGrants: Count, memberGrants: Count })
@@ -67,15 +70,17 @@ interface Context {
   readonly locale: Locale
 }
 
-interface Result {
-  readonly data: unknown
+interface Result<O> {
+  readonly data: O
   readonly headers?: Headers
 }
 
-interface Operation {
+/** `I` is the JSON body the client sends, `O` the `data` it gets back: both only exist for `AppApi` (type level). */
+interface Operation<I = unknown, O = unknown> {
   /** Throttled per IP and account before the body is read (invitation acceptance, upload requests). */
   readonly limit?: Extract<RateLimitAction, 'inviteAccept' | 'inviteLookup' | 'upload' | 'comment'>
-  readonly run: (body: unknown, ctx: Context) => Effect.Effect<Result, AppError, AppServices>
+  readonly run: (body: unknown, ctx: Context) => Effect.Effect<Result<O>, AppError, AppServices>
+  readonly '~input'?: I
 }
 
 const decode = <S extends Schema.Top & { readonly DecodingServices: never }>(schema: S, body: unknown) =>
@@ -84,36 +89,51 @@ const decode = <S extends Schema.Top & { readonly DecodingServices: never }>(sch
 /** An operation whose body is `fields`; the result is the program's value. */
 type Fields = { readonly [key: string]: Schema.Top & { readonly DecodingServices: never } }
 
-const op = <F extends Fields>(
+const opResult = <F extends Fields, O>(
   fields: F,
-  run: (input: Schema.Struct<F>['Type'], ctx: Context) => Effect.Effect<unknown, AppError, AppServices>,
+  run: (input: Schema.Struct<F>['Type'], ctx: Context) => Effect.Effect<Result<O>, AppError, AppServices>,
   limit?: Operation['limit'],
-): Operation => ({
+): Operation<Schema.Struct<F>['Encoded'], O> => ({
+  ...(limit === undefined ? {} : { limit }),
+  run: (body, ctx) => decode(Schema.Struct(fields), body).pipe(Effect.flatMap((input) => run(input, ctx))),
+})
+
+const op = <F extends Fields, O>(
+  fields: F,
+  run: (input: Schema.Struct<F>['Type'], ctx: Context) => Effect.Effect<O, AppError, AppServices>,
+  limit?: Operation['limit'],
+): Operation<Schema.Struct<F>['Encoded'], O> => opResult(fields, (input, ctx) => run(input, ctx).pipe(Effect.map((data) => ({ data }))), limit)
+
+/**
+ * An operation without input. `Schema.Struct({})` accepts any object (and arrays) even with `onExcessProperty: 'error'`,
+ * so the body must be an object with no keys: a record whose values can never decode.
+ */
+const NoBody = Schema.Record(Schema.String, Schema.Never)
+const noInput = <O>(
+  run: (ctx: Context) => Effect.Effect<O, AppError, AppServices>,
+  limit?: Operation['limit'],
+): Operation<Record<string, never>, O> => ({
   ...(limit === undefined ? {} : { limit }),
   run: (body, ctx) =>
-    decode(Schema.Struct(fields), body).pipe(
-      Effect.flatMap((input) => run(input, ctx)),
+    decode(NoBody, body).pipe(
+      Effect.flatMap(() => run(ctx)),
       Effect.map((data) => ({ data })),
     ),
 })
 
-const operations: Readonly<Record<string, Operation>> = {
+const operations = {
   // Workspaces
   createWorkspace: op({ name: Name }, (input, { caller }) => createWorkspace(caller, { name: input.name.trim() })),
-  listMyWorkspaces: op({}, (_, { caller }) => listMyWorkspaces(caller)),
-  currentWorkspace: op({}, (_, { caller, activeWorkspaceId }) =>
+  listMyWorkspaces: noInput(({ caller }) => listMyWorkspaces(caller)),
+  currentWorkspace: noInput(({ caller, activeWorkspaceId }) =>
     Effect.gen(function* () {
       const workspaceId = yield* selectWorkspace(caller, activeWorkspaceId)
       return { workspaceId, needsOnboarding: yield* needsOnboarding(caller) }
     })),
-  completeOnboarding: op({}, (_, { caller }) => completeOnboarding(caller)),
-  switchWorkspace: {
-    run: (body, { caller, request }) =>
-      decode(Schema.Struct(Workspace), body).pipe(
-        Effect.flatMap((input) => switchWorkspace(caller, request.headers, input.workspaceId)),
-        Effect.map(({ workspaceId, headers }) => ({ data: { workspaceId }, headers })),
-      ),
-  },
+  completeOnboarding: noInput(({ caller }) => completeOnboarding(caller)),
+  switchWorkspace: opResult(Workspace, (input, { caller, request }) =>
+    switchWorkspace(caller, request.headers, input.workspaceId).pipe(Effect.map(({ workspaceId, headers }) => ({ data: { workspaceId }, headers }))),
+  ),
   // Members and invitations
   listMembers: op(Workspace, (input, { caller }) => listMembers(caller, input)),
   inviteMember: op({ ...Workspace, email: EmailAddress, role: InternalRole, locale: LocaleField }, (input, { caller, locale }) =>
@@ -265,9 +285,18 @@ const operations: Readonly<Record<string, Operation>> = {
     listSharedByMe(caller, { workspaceId: input.workspaceId, limit: input.limit ?? 30, cursor: input.cursor ?? null })),
   listActivity: op({ ...Workspace, limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))), cursor: Schema.optional(Schema.NullOr(Schema.String.check(Schema.isMaxLength(200)))) }, (input, { caller }) =>
     listActivity(caller, { workspaceId: input.workspaceId, limit: input.limit ?? 50, cursor: input.cursor ?? null })),
-}
+} satisfies Readonly<Record<string, Operation>>
 
+const table: Readonly<Record<string, Operation>> = operations
 export const operationNames = Object.keys(operations)
+
+/**
+ * The typed contract of `POST /api/app/<operation>`: the client imports it with `import type` (erased, no server code
+ * ships) so a renamed operation, a changed body field or a changed result shape fails `tsc` on both sides.
+ */
+export type AppApi = {
+  readonly [K in keyof typeof operations]: (typeof operations)[K] extends Operation<infer I, infer O> ? { readonly input: I; readonly output: O } : never
+}
 
 const PREFIX = '/api/app/'
 
@@ -288,7 +317,7 @@ export const appProgram = (request: Request) =>
   Effect.gen(function* () {
     const { pathname } = new URL(request.url)
     const name = pathname.startsWith(PREFIX) ? pathname.slice(PREFIX.length) : ''
-    const operation = Object.hasOwn(operations, name) ? operations[name] : undefined
+    const operation = Object.hasOwn(table, name) ? table[name] : undefined
     if (operation === undefined) return yield* new ResourceUnavailable()
     const { trustedOrigins } = yield* AppConfig
     yield* checkMutationRequest(request, trustedOrigins)

@@ -1,4 +1,5 @@
-import { escapeHtml, type Locale, type RenderedEmail } from './auth'
+import type { Locale } from '#/i18n/locales'
+import { escapeHtml, type RenderedEmail } from './auth'
 
 /**
  * Invitation emails in the five product locales. Free text from the inviter (a message, a workspace, project or file

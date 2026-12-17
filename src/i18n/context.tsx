@@ -18,9 +18,8 @@ const getInitialLocale = (): Locale => {
   if (typeof window === 'undefined') return DEFAULT_LOCALE
   try {
     const saved = localStorage.getItem('vizcad_locale')
-    if (saved && (LOCALES as readonly string[]).includes(saved)) {
-      return saved as Locale
-    }
+    const found = LOCALES.find((locale) => locale === saved)
+    if (found) return found
     const nav = navigator.language?.toLowerCase()
     if (nav?.startsWith('tr')) return 'tr'
     if (nav?.startsWith('de')) return 'de'

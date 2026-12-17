@@ -20,7 +20,6 @@ export type AdminRoute =
   | { readonly screen: 'home' }
   | { readonly screen: 'missing' }
 
-const isLocale = (value: string | undefined): value is Locale => value !== undefined && (LOCALES as ReadonlyArray<string>).includes(value)
 
 const decode = (part: string) => {
   try {
@@ -41,7 +40,8 @@ export const parseAdminPath = (splat: string): AdminRoute => {
     return { screen: section }
   if (section === 'pages' && rest.length === 1) {
     const pageKey = rest[0] ?? ''
-    return (SEO_PAGES as ReadonlyArray<string>).includes(pageKey) ? { screen: 'page', pageKey: pageKey as SeoPage } : { screen: 'missing' }
+    const page = SEO_PAGES.find((key) => key === pageKey)
+    return page === undefined ? { screen: 'missing' } : { screen: 'page', pageKey: page }
   }
   if (section === 'legal' && rest.length === 1) {
     const draftId = decode(rest[0] ?? '')
@@ -51,9 +51,10 @@ export const parseAdminPath = (splat: string): AdminRoute => {
     const postId = decode(rest[0] ?? '')
     return postId === null || postId === '' ? { screen: 'missing' } : { screen: 'post', postId }
   }
-  if (section === 'preview' && rest[0] === 'post' && rest.length === 3 && isLocale(rest[2])) {
+  const previewLocale = LOCALES.find((locale) => locale === rest[2])
+  if (section === 'preview' && rest[0] === 'post' && rest.length === 3 && previewLocale) {
     const postId = decode(rest[1] ?? '')
-    return postId === null || postId === '' ? { screen: 'missing' } : { screen: 'preview', postId, locale: rest[2] }
+    return postId === null || postId === '' ? { screen: 'missing' } : { screen: 'preview', postId, locale: previewLocale }
   }
   return { screen: 'missing' }
 }
@@ -84,7 +85,7 @@ export const adminPaths = {
 /** `?locale=` of the editor URL (default `en`). */
 export const localeOfSearch = (search: string): Locale => {
   const value = new URLSearchParams(search).get('locale') ?? undefined
-  return isLocale(value) ? value : 'en'
+  return LOCALES.find((locale) => locale === value) ?? 'en'
 }
 
 /** The site texts screen's URL state (`/admin/cms/texts?page=landing&locale=tr&missing=1`, docs/12 §9). */
@@ -98,7 +99,7 @@ export const textsSearchOf = (search: string): TextsSearch => {
   const params = new URLSearchParams(search)
   const group = params.get('page') ?? ''
   return {
-    group: (textGroups as ReadonlyArray<string>).includes(group) ? (group as TextGroup) : 'shared',
+    group: textGroups.find((known) => known === group) ?? 'shared',
     locale: localeOfSearch(search),
     missingOnly: params.get('missing') === '1',
   }

@@ -11,6 +11,7 @@ import { readBody } from './body'
 import { checkMutationRequest, checkReadRequest } from './csrf'
 import { deliveryResponse } from './files'
 import { handle, type RequestMeta } from './respond'
+import { isOneOf } from '#/shared/domain'
 
 export type ShareServices = Db | AppConfig | Storage | RateLimit | Turnstile | Entitlements
 
@@ -23,7 +24,7 @@ export const LINK_ROUTES = { get: [...DELIVERIES, 'scene'], post: ['resolve', 'p
 const DELIVERY_PATH = new RegExp(`^/s/([^/]+)/(${DELIVERIES.join('|')})$`)
 const SCENE_PATH = /^\/s\/([^/]+)\/scene$/
 const API_PREFIX = '/api/s/'
-const isPostRoute = (name: string): name is (typeof LINK_ROUTES.post)[number] => (LINK_ROUTES.post as ReadonlyArray<string>).includes(name)
+const isPostRoute = isOneOf(LINK_ROUTES.post)
 
 const Token = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))
 const ResolveBody = Schema.Struct({ token: Token })
@@ -35,6 +36,38 @@ const PasswordBody = Schema.Struct({
 
 const decode = <S extends Schema.Top & { readonly DecodingServices: never }>(schema: S, body: unknown) =>
   Schema.decodeUnknownEffect(schema)(body, { onExcessProperty: 'error' }).pipe(Effect.mapError(() => new ValidationError({ message: 'invalid request body' })))
+
+interface PostResult<O> {
+  readonly data: O
+  readonly setCookie?: string | null
+}
+
+interface PostOperation<I = unknown, O = unknown> {
+  readonly run: (body: unknown, visitor: LinkRequest) => Effect.Effect<PostResult<O>, AppError, ShareServices>
+  readonly '~input'?: I
+}
+
+const postOp = <S extends Schema.Top & { readonly DecodingServices: never }, O>(
+  schema: S,
+  run: (input: S['Type'], visitor: LinkRequest) => Effect.Effect<PostResult<O>, AppError, ShareServices>,
+): PostOperation<S['Encoded'], O> => ({
+  run: (body, visitor) => decode(schema, body).pipe(Effect.flatMap((input) => run(input, visitor))),
+})
+
+const postOperations = {
+  resolve: postOp(ResolveBody, (input, visitor) => resolveShareLink(visitor, input.token).pipe(Effect.map((data) => ({ data })))),
+  password: postOp(PasswordBody, (input, visitor) =>
+    verifyLinkPassword(visitor, { token: input.token, password: input.password, turnstileToken: input.turnstileToken }).pipe(
+      Effect.map((proven): PostResult<{ readonly verified: true }> => ({ data: { verified: true }, setCookie: proven.setCookie })),
+    )),
+} satisfies Readonly<Record<(typeof LINK_ROUTES.post)[number], PostOperation>>
+
+/** The typed contract of `POST /api/s/<operation>` (`import type` on the client: erased, no server code ships). */
+export type SharePostApi = {
+  readonly [K in keyof typeof postOperations]: (typeof postOperations)[K] extends PostOperation<infer I, infer O>
+    ? { readonly input: I; readonly output: O }
+    : never
+}
 
 const linkRequest = (request: Request): LinkRequest => ({
   requestId: request.headers.get('cf-ray') ?? 'none',
@@ -86,12 +119,8 @@ export const shareProgram = (request: Request) =>
     if (!isPostRoute(name)) return yield* new ResourceUnavailable()
     yield* checkMutationRequest(request, trustedOrigins)
     const body = yield* readBody(request)
-    if (name === 'resolve') return json(yield* resolveShareLink(visitor, (yield* decode(ResolveBody, body)).token))
-    const input = yield* decode(PasswordBody, body)
-    const proven = yield* verifyLinkPassword(visitor, {
-      token: input.token, password: input.password, turnstileToken: input.turnstileToken,
-    })
-    return json({ verified: true }, proven.setCookie)
+    const result = yield* postOperations[name].run(body, visitor)
+    return json(result.data, result.setCookie ?? null)
   })
 
 /** Everything under /s and /api/s: never cached, no referrer (the token is in the URL), never sniffed. */

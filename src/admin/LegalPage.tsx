@@ -18,7 +18,6 @@ import {
   type AdminLegalList,
   LEGAL_LIMITS,
   type LegalPreview,
-  type LegalPublished,
   legalKinds,
 } from '#/shared/legalTypes'
 import { paths } from '#/shared/marketingRoutes'
@@ -66,7 +65,7 @@ const useLegalList = () => {
   const reload = useCallback(() => setAttempt((n) => n + 1), [])
   useEffect(() => {
     let cancelled = false
-    void cmsCall<AdminLegalList>('listLegal').then((result) => {
+    void cmsCall('listLegal', {}).then((result) => {
       if (!cancelled) setLoad(result.ok ? { status: 'ready', list: result.data } : { status: 'error', failure: result })
     })
     return () => {
@@ -106,7 +105,7 @@ export const LegalPage = () => {
   const start = async (doc: AdminLegalDoc) => {
     if (doc.draft !== null) return void navigate({ href: adminPaths.legalDraft(doc.draft.id) })
     setBusy(`${doc.kind}.${doc.locale}`)
-    const result = await cmsCall<AdminLegalDraft>('createLegalDraft', { kind: doc.kind, locale: doc.locale })
+    const result = await cmsCall('createLegalDraft', { kind: doc.kind, locale: doc.locale })
     setBusy(null)
     if (!result.ok) return toast({ title: legalFailure(text, l, result), tone: 'danger' })
     void navigate({ href: adminPaths.legalDraft(result.data.id) })
@@ -235,7 +234,7 @@ const LegalEditor = ({ doc, draft: initial, controllerSet }: { doc: AdminLegalDo
     }
     setBusy('save')
     setError(null)
-    const result = await cmsCall<AdminLegalDraft>('saveLegalDraft', {
+    const result = await cmsCall('saveLegalDraft', {
       id: draft.id,
       title: form.title,
       contentMd: form.contentMd,
@@ -255,7 +254,7 @@ const LegalEditor = ({ doc, draft: initial, controllerSet }: { doc: AdminLegalDo
   const showPreview = async () => {
     if (dirty && !(await save())) return
     setBusy('preview')
-    const result = await cmsCall<LegalPreview>('previewLegal', { id: draft.id })
+    const result = await cmsCall('previewLegal', { id: draft.id })
     setBusy(null)
     if (!result.ok) return setError(legalFailure(text, l, result))
     setPreview(result.data)
@@ -263,7 +262,7 @@ const LegalEditor = ({ doc, draft: initial, controllerSet }: { doc: AdminLegalDo
 
   const publish = async () => {
     setBusy('publish')
-    const result = await cmsCall<LegalPublished>('publishLegal', { id: draft.id })
+    const result = await cmsCall('publishLegal', { id: draft.id })
     setBusy(null)
     setAsk(null)
     if (!result.ok) return setError(legalFailure(text, l, result))
@@ -274,7 +273,7 @@ const LegalEditor = ({ doc, draft: initial, controllerSet }: { doc: AdminLegalDo
 
   const discard = async () => {
     setBusy('discard')
-    const result = await cmsCall<{ discarded: boolean }>('discardLegalDraft', { id: draft.id })
+    const result = await cmsCall('discardLegalDraft', { id: draft.id })
     setBusy(null)
     setAsk(null)
     if (!result.ok) return setError(legalFailure(text, l, result))

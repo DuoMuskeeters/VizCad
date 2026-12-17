@@ -7,6 +7,7 @@ import { Option, Schema } from 'effect'
 import { derivativeStates } from './db/schema'
 import type { DerivativeState, ModelPreview } from '../shared/fileViews'
 import { fileTypeOfExtension, hasDerivative } from '../shared/fileTypes'
+import { isOneOf } from '#/shared/domain'
 
 /** The viewer refuses models above these (docs/11 §2.3 "Güven"); a derivative claiming more is not plausible. */
 export const MAX_DERIVATIVE_TRIANGLES = 20_000_000
@@ -58,8 +59,8 @@ export const failedMetaText = (code: DerivativeFailureCode) => JSON.stringify({ 
 export const parseMeta = (text: string | null) =>
   text === null ? Option.none() : Schema.decodeUnknownOption(StoredMetaJson)(text)
 
-const stateOf = (value: string | null): DerivativeState | null =>
-  (derivativeStates as ReadonlyArray<string>).includes(value ?? '') ? (value as DerivativeState) : null
+const isDerivativeState = isOneOf(derivativeStates)
+const stateOf = (value: string | null): DerivativeState | null => (isDerivativeState(value) ? value : null)
 
 export interface DerivativeColumns {
   readonly extension: string
