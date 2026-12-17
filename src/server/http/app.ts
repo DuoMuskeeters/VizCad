@@ -2,7 +2,7 @@ import { Effect, type Layer, Schema } from 'effect'
 import { localeFromHeader } from '../emails/auth'
 import { LOCALES, type Locale } from '#/i18n/locales'
 import { ACCESS_LEVELS, GUEST_LEVELS, INVITABLE_ROLES, LINK_LEVELS, PROJECT_ACCESS_MODES } from '#/shared/domain'
-import { EMAIL_MAX, isEmailAddress, ONE_LINE } from '#/shared/validation'
+import { isEmailAddress, ONE_LINE } from '#/shared/validation'
 import { type AppError, ResourceUnavailable, ValidationError } from '../errors'
 import { grantFileAccess, grantProjectAccess, listFileAccess, listProjectAccess, revokeFileAccess, revokeProjectAccess } from '../programs/access'
 import { listActivity, listFileActivity } from '../programs/activity'
@@ -41,7 +41,7 @@ const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128))
 const OneLine = (max: number) => Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(ONE_LINE))
 const Name = OneLine(80).check(Schema.isPattern(/\S/))
 const Description = Schema.NullOr(Schema.String.check(Schema.isMaxLength(2000)))
-export const EmailAddress = Schema.String.check(Schema.isMaxLength(EMAIL_MAX), Schema.makeFilter(isEmailAddress))
+export const EmailAddress = Schema.String.check(Schema.makeFilter(isEmailAddress))
 const InternalRole = Schema.Literals(INVITABLE_ROLES)
 const Level = Schema.Literals(ACCESS_LEVELS)
 const GuestLevel = Schema.Literals(GUEST_LEVELS)

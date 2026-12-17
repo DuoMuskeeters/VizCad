@@ -1,9 +1,12 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { makeCmsCall } from '#/admin/api'
+import type { InvitationDetails as ServerInvitationDetails } from '#/server/programs/invitations'
+import type { GuestLevel } from '#/shared/domain'
 import type { LinkFileView, ResolvedLink } from '#/shared/fileViews'
 import { type AppOutput, makeCall } from './api'
 import { type LinkFileView as ShareLinkFileView, makeShareCall, type ResolvedLink as ShareResolvedLink, sendPassword } from './share/api'
 import type { RemovalPreview } from './team/RemovalPreview'
+import type { PagedOperation, PagedOperationOf } from './usePagedList'
 
 /**
  * The client↔server contract (A-F1): operation names, bodies and results come from the server's operation tables.
@@ -68,5 +71,14 @@ describe('typed API contract', () => {
     expectTypeOf<ShareLinkFileView>().toEqualTypeOf<LinkFileView>()
     expectTypeOf<ShareResolvedLink>().toEqualTypeOf<ResolvedLink>()
     expectTypeOf<Extract<Awaited<ReturnType<typeof sendPassword>>, { ok: true }>['data']>().toEqualTypeOf<{ readonly verified: true }>()
+    expectTypeOf<ServerInvitationDetails['level']>().toEqualTypeOf<GuestLevel | null>()
+    expectTypeOf<Extract<AppOutput<'getInvitation'>, { readonly kind: 'member' | 'guest' }>['level']>().toEqualTypeOf<GuestLevel | null>()
+    type MockPagedApi = {
+      good: { readonly input: { readonly cursor?: string | null | undefined }; readonly output: { readonly items: readonly { readonly id: string }[]; readonly nextCursor: string | null } }
+      numericCursor: { readonly input: { readonly cursor?: number | undefined }; readonly output: { readonly items: readonly { readonly id: string }[]; readonly nextCursor: string | null } }
+      noCursor: { readonly input: { readonly workspaceId: string }; readonly output: { readonly items: readonly { readonly id: string }[]; readonly nextCursor: string | null } }
+    }
+    expectTypeOf<PagedOperationOf<MockPagedApi>>().toEqualTypeOf<'good'>()
+    expectTypeOf<PagedOperation>().toEqualTypeOf<'listFiles' | 'listTrash' | 'listComments' | 'listFileActivity' | 'listSharedWithMe' | 'listSharedByMe' | 'listActivity'>()
   })
 })

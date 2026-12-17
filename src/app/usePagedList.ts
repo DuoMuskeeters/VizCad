@@ -9,8 +9,19 @@ export type PagedListState<T> =
 
 type Page<T> = { readonly items: readonly T[]; readonly nextCursor: string | null }
 
-/** The operations whose result is a page of rows with ids (and a `cursor` in the body). */
-export type PagedOperation = { [K in AppOperation]: AppOutput<K> extends Page<{ readonly id: string }> ? (AppInput<K> extends { readonly cursor?: unknown } ? K : never) : never }[AppOperation]
+/** The operations whose result is a page of rows with ids (and a `string | null` cursor in the body). */
+export type PagedOperationOf<Api extends Record<string, { readonly input: unknown; readonly output: unknown }>> = {
+  [K in keyof Api]: Api[K]['output'] extends Page<{ readonly id: string }>
+    ? 'cursor' extends keyof Api[K]['input']
+      ? string | null extends Api[K]['input']['cursor']
+        ? Api[K]['input'] extends { readonly cursor?: string | null | undefined }
+          ? K
+          : never
+        : never
+      : never
+    : never
+}[keyof Api]
+export type PagedOperation = PagedOperationOf<{ readonly [K in AppOperation]: { readonly input: AppInput<K>; readonly output: AppOutput<K> } }>
 export type PagedItem<K extends PagedOperation> = AppOutput<K> extends Page<infer T extends { readonly id: string }> ? T : never
 
 /**

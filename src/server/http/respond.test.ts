@@ -99,13 +99,15 @@ describe('handle', () => {
         new DbError({ cause: new Error(`Failed query: select * from account where password = ? params: ${secrets[0]}`) }),
         new StorageError({ operation: 'put', key: secrets[1] ?? '', cause: new Error(secrets[2]) }),
         new ConfigError({ message: secrets[3] ?? '' }),
+        new StoredDataInvalid({ table: 'post_translations', column: 'locale' }),
       ]
       for (const error of failures) yield* handle(Effect.fail(error), Layer.empty, meta)
 
-      assert.strictEqual(logs.lines.length, 3)
+      assert.strictEqual(logs.lines.length, 4)
       const all = logs.lines.join('\n')
       for (const secret of secrets) assert.notInclude(all, secret)
       assert.deepInclude(JSON.parse(logs.lines[1] ?? '{}').annotations, { error: 'StorageError', operation: 'put', requestId: 'ray-123' })
+      assert.deepInclude(JSON.parse(logs.lines[3] ?? '{}').annotations, { error: 'StoredDataInvalid', operation: 'post_translations.locale', requestId: 'ray-123' })
     }).pipe(Effect.provide(logs.layer))
   })
 

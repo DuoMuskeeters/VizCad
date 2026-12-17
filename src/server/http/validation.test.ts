@@ -9,6 +9,7 @@ const accepts = (schema: Schema.Codec<string, string>) => (value: string) => Sch
 
 const emails = [
   'a@b.co', 'first.last+tag@sub.example.com', '  padded@example.com  ', 'ü@ä.de',
+  `  ${'a'.repeat(249)}@b.co  `, `  ${'a'.repeat(250)}@b.co  `,
   '', ' ', 'plain', 'a@b', '@b.co', 'a@.co', 'a b@c.co', 'a@b.co\nx', 'a@@b.co', `${'a'.repeat(250)}@b.co`, `${'a'.repeat(245)}@b.co`,
 ]
 const names = [
