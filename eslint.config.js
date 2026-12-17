@@ -20,18 +20,7 @@ const TESTS = [
   'src/test/**',
   'scripts/fixtures/**',
 ]
-const CLIENT = [
-  'src/app/**',
-  'src/admin/**',
-  'src/auth/**',
-  'src/components/**',
-  'src/viewer/**',
-  'src/i18n/**',
-  'src/shared/**',
-  'src/routes/**',
-  'src/router.tsx',
-]
-const SERVER = ['src/server/**/*.ts', 'src/server.ts']
+const SERVER = ['src/server/**', 'src/server.ts']
 // Deliberately Effect-free (CLAUDE.md): the health check, the edge-cache hit path and the RateLimiter Durable Object.
 const EFFECT_FREE = ['src/server/services/EdgeCache.ts', 'src/server/services/D1Health.ts', 'src/server/durable/**', 'src/server.ts']
 // Core knows only workspaceId and a permission result (CLAUDE.md "Domain layering").
@@ -49,7 +38,7 @@ const syntaxRules = {
     { selector: "MemberExpression[object.name='process'][property.name='env']", message: 'Config via the AppConfig service (CLAUDE.md).' },
   ],
   'client-dynamic-import': [
-    { selector: 'ImportExpression[source.value=/^(effect|drizzle-orm|better-auth|aws4fetch)(\\/|$)/]', message: 'Server-only packages never reach the browser or a route chunk; import #/server/http/entry.* instead.' },
+    { selector: 'ImportExpression[source.value=/^(effect|drizzle-orm|better-auth|aws4fetch)(\\/|$)|^@effect\\//]', message: 'Server-only packages never reach the browser or a route chunk; import #/server/http/entry.* instead.' },
   ],
   'no-inline-style': [{ selector: "JSXAttribute[name.name='style']", message: 'No inline styles (CLAUDE.md); vtk/three canvas sizing in src/viewer is exempt.' }],
   // Warnings: burn-down (counts in docs/reviews/2026-12-07/README.md, Dalga B).
@@ -79,9 +68,14 @@ const syntax = (name, severity) => ({ [`vizcad/${name}`]: [severity, ...syntaxRu
 
 const clientImports = {
   patterns: [
-    { regex: '^(effect|drizzle-orm|better-auth|aws4fetch)(/|$)', allowTypeImports: true, message: 'Server-only package: never import it from code that reaches the browser.' },
-    { regex: '^(#/server(/|$)|(\\.\\./)+server(/|$))', allowTypeImports: true, message: 'Load server code with dynamic import() inside a route server handler.' },
+    { regex: '^(effect|drizzle-orm|better-auth|aws4fetch)(/|$)|^@effect/', allowTypeImports: true, message: 'Server-only package: never import it from code that reaches the browser.' },
+    { regex: '^(#/server|(\\.\\./)+server|\\./server)(\\.ts)?(/|$)', allowTypeImports: true, message: 'Load server code with dynamic import() inside a route server handler.' },
     { regex: '^cloudflare:workers$', allowTypeImports: true, message: 'Dynamic import only, inside a server handler.' },
+  ],
+}
+const serverImports = {
+  patterns: [
+    { regex: '^(#/|(\\.\\./)+|\\./)(app|admin|auth|components|viewer)/', message: 'Server code must not import UI modules (app, admin, auth, components, viewer).' },
   ],
 }
 
@@ -123,7 +117,8 @@ export default tseslint.config(
   { files: ['src/**/*.{ts,tsx}'], rules: { 'no-console': 'error' } },
   // Only client code has hooks; on the server `X.use` is an Effect service accessor, not React's `use`.
   {
-    files: CLIENT,
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: SERVER,
     plugins: { 'react-hooks': reactHooks },
     rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
   },
@@ -152,15 +147,22 @@ export default tseslint.config(
   },
   { files: CORE, ignores: TESTS, rules: syntax('core-layering', 'warn') },
   {
-    files: CLIENT,
-    ignores: TESTS,
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [...SERVER, ...TESTS],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', clientImports],
       ...syntax('client-dynamic-import', 'error'),
       ...syntax('includes-cast', 'warn'),
     },
   },
-  { files: SERVER, ignores: TESTS, rules: syntax('includes-cast', 'warn') },
+  {
+    files: SERVER,
+    ignores: TESTS,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', serverImports],
+      ...syntax('includes-cast', 'warn'),
+    },
+  },
   {
     files: TESTS,
     rules: {

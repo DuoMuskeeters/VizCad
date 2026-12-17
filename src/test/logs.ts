@@ -1,4 +1,3 @@
-/* eslint-disable no-console -- this module wraps console to catch error logs */
 /**
  * Unexpected error logs fail the test that wrote them (docs/reviews/2026-12-07 Dalga B): a `console.error` call, or an
  * Effect log line at ERROR/FATAL level (the default logger writes `[time] ERROR (#n): …` with console.log or
