@@ -19,10 +19,12 @@ export interface ShareFailure {
 
 export type ShareResult<T> = { readonly ok: true; readonly data: T } | ShareFailure
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
 const readJson = async (response: Response): Promise<Record<string, unknown>> => {
   try {
     const body: unknown = await response.json()
-    return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
+    return isRecord(body) ? body : {}
   } catch {
     return {}
   }
@@ -44,7 +46,7 @@ export const makeShareCall =
         ok: false,
         status: response.status,
         error: typeof json['error'] === 'string' ? json['error'] : 'Unknown',
-        ...(typeof json['sharer'] === 'string' || json['sharer'] === null ? { sharer: json['sharer'] as string | null } : {}),
+        ...(typeof json['sharer'] === 'string' || json['sharer'] === null ? { sharer: json['sharer'] } : {}),
         ...(typeof json['captchaRequired'] === 'boolean' ? { captchaRequired: json['captchaRequired'] } : {}),
       }
     } catch {

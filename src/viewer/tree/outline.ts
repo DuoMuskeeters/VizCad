@@ -193,7 +193,8 @@ export const nameSteps = (namePath: string): string[] => {
   let step = ''
   let group = false
   for (let i = 0; i < namePath.length; i++) {
-    const c = namePath[i]!
+    const c = namePath[i]
+    if (c === undefined) continue
     if (c === '\\' && i + 1 < namePath.length) step += namePath[++i]
     else if (c === '/' && !group) {
       steps.push(step)

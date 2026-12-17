@@ -37,18 +37,14 @@ const fieldValue = (data: FormData, name: string) => {
   return typeof value === 'string' ? value : ''
 }
 
-/** The Turnstile global (the implicit widget); typed locally because auth/Turnstile.tsx declares a narrower one. */
-type ImplicitTurnstile = { readonly reset?: (target: HTMLElement) => void; readonly remove?: (target: HTMLElement) => void }
-const turnstileApi = () => (window as unknown as { turnstile?: ImplicitTurnstile }).turnstile
-
 /** A Turnstile token is single use: every failed send needs a fresh one. */
 const turnstileReset = (widget: HTMLElement | null) => {
-  if (widget !== null) turnstileApi()?.reset?.(widget)
+  if (widget !== null) window.turnstile?.reset?.(widget)
 }
 
 /** The form goes away after a send: drop the widget with it, or Turnstile keeps refreshing a missing one. */
 const turnstileRemove = (widget: HTMLElement | null) => {
-  if (widget !== null) turnstileApi()?.remove?.(widget)
+  if (widget !== null) window.turnstile?.remove(widget)
 }
 
 const tokenOf = (form: HTMLFormElement) => fieldValue(new FormData(form), 'turnstileToken')

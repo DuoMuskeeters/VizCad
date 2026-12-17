@@ -46,7 +46,7 @@ const ops = (call: Call, workspaceId: string, target: AccessTarget) =>
         revoke: (userId: string) => call('revokeProjectAccess', { workspaceId, projectId: target.projectId, userId }),
       }
 
-const roleKey = (role: FileAccessEntry['role']): I18nKey => `access.role.${role}` as I18nKey
+const roleKey = (role: FileAccessEntry['role']): I18nKey => `access.role.${role}`
 
 const editReasonFor = (role: string | undefined, t: ReturnType<typeof useI18n>['t']): string | null =>
   role === 'guest' ? t('share.level.editGuest') : role === 'commenter' ? t('share.level.editCommenter') : null
@@ -222,8 +222,8 @@ export const AccessPanel = ({ workspaceId, target }: { workspaceId: string; targ
         <Field label={t('share.people.level')} {...(editReason ? { hint: editReason } : {})}>
           <Select
             value={level}
-            onValueChange={(value) => setLevel(value as Level)}
-            options={LEVELS.map((id) => ({ value: id, label: t(`share.level.${id}` as I18nKey), disabled: id === 'edit' && editReason !== null }))}
+            onValueChange={setLevel}
+            options={LEVELS.map((id) => ({ value: id, label: t(`share.level.${id}`), disabled: id === 'edit' && editReason !== null }))}
           />
         </Field>
         {guest ? null : <SwitchRow label={t('share.people.expiry')} description={limited ? undefined : t('share.people.expiryOptional')} checked={limited} onCheckedChange={setLimited} />}
@@ -293,16 +293,16 @@ export const AccessPanel = ({ workspaceId, target }: { workspaceId: string; targ
                           aria-label={t('access.level', { name: entry.name })}
                           value={entry.level}
                           disabled={rowBusy === entry.userId}
-                          onValueChange={(value) => void changeLevel(entry, value as Level)}
+                          onValueChange={(value) => void changeLevel(entry, value)}
                           options={LEVELS.map((id) => ({
                             value: id,
-                            label: t(`share.level.${id}` as I18nKey),
+                            label: t(`share.level.${id}`),
                             disabled: id === 'edit' && reasonEdit !== null,
                             ...(id === 'edit' && reasonEdit !== null ? { description: reasonEdit } : {}),
                           }))}
                         />
                       ) : (
-                        <span className="px-2.5 text-md text-text-2">{t(`share.level.${entry.level}` as I18nKey)}</span>
+                        <span className="px-2.5 text-md text-text-2">{t(`share.level.${entry.level}`)}</span>
                       )}
                       {entry.source === 'grant' && !entry.self ? (
                         <IconButton
@@ -334,7 +334,7 @@ export const AccessPanel = ({ workspaceId, target }: { workspaceId: string; targ
                         <Badge tone="guest">{t('share.people.guest')}</Badge>
                       </p>
                       <p className="truncate text-sm text-text-3">
-                        {t('access.invitationMeta', { level: t(`share.level.${invitation.level}` as I18nKey), date: formatDay(invitation.accessExpiresAt, locale) })}
+                        {t('access.invitationMeta', { level: t(`share.level.${invitation.level}`), date: formatDay(invitation.accessExpiresAt, locale) })}
                       </p>
                     </div>
                     <IconButton label={t('access.cancelInvitation', { email: invitation.email })} size="sm" loading={rowBusy === invitation.id} onClick={() => void cancelInvitation(invitation.id)}>

@@ -36,7 +36,7 @@ const useLinkScene = (token: string, enabled: boolean): SceneBody => {
     if (!enabled) return
     let live = true
     void fetch(`/s/${encodeURIComponent(token)}/scene`, { credentials: 'same-origin' })
-      .then((response) => (response.ok ? (response.json() as Promise<{ data: SceneAnswer }>) : null))
+      .then((response) => (response.ok ? response.json<{ data: SceneAnswer }>() : null))
       .then((answer) => {
         if (live && answer !== null) setBody(answer.data.scene?.body ?? EMPTY_SCENE)
       })

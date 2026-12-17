@@ -11,7 +11,7 @@ import { UploadProvider } from './UploadProvider'
 allowErrorLogsMatching(/THREE\.WebGLRenderer: .*Error creating WebGL context/)
 vi.mock('@tanstack/react-router', async () => (await import('./routerMock')).routerMock)
 // jsdom has no WebGL: answer like a browser without it (quietly, instead of jsdom's "not implemented" log).
-HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext']
+HTMLCanvasElement.prototype.getContext = () => null
 
 const page = () => (
   <UploadProvider>

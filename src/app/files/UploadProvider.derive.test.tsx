@@ -22,6 +22,7 @@ const Probe = ({ file, files }: { file: File; files?: readonly File[] }) => {
     <>
       <button type="button" onClick={() => uploads.start(files ?? [file])}>go</button>
       <p data-testid="preparing">{[...uploads.preparing].join(',')}</p>
+      <p data-testid="finished">{uploads.finished}</p>
     </>
   )
 }
@@ -127,7 +128,9 @@ describe('after an upload', () => {
     vi.stubGlobal('screen', { width: 390, height: 844 })
     const { user } = renderApp(<UploadProvider put={okPut}><Probe file={step()} /></UploadProvider>, 'admin')
     await user.click(await screen.findByRole('button', { name: 'go' }))
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await waitFor(() => expect(screen.getByTestId('finished')).toHaveTextContent('1'))
+    expect(screen.getByTestId('preparing')).toHaveTextContent('')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(worker.derive).not.toHaveBeenCalled()
     expect(posts).toEqual([])
   })

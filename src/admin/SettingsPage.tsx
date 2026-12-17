@@ -6,7 +6,7 @@ import { InlineAlert } from '#/components/ui/Notice'
 import { PageHeader } from '#/components/ui/PageHeader'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { useToast } from '#/components/ui/Toast'
-import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
+import { byLocale, LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
 import { SETTINGS_LIMITS, type SiteSettings } from '#/shared/cmsTypes'
 import { useAdminInfo } from './AdminLayout'
 import { ImageField } from './AssetsPage'
@@ -34,7 +34,7 @@ const formOf = (s: SiteSettings): Form => ({
   sameAs: s.sameAs.join('\n'),
   logoAssetId: s.logoAssetId,
   contactRecipient: s.contactRecipient ?? '',
-  defaultOg: Object.fromEntries(LOCALES.map((l) => [l, s.defaultOg[l] ?? null])) as Record<Locale, string | null>,
+  defaultOg: byLocale((l) => s.defaultOg[l] ?? null),
   controllerName: s.legalController?.name ?? '',
   controllerAddress: s.legalController?.address ?? '',
   controllerEmail: s.legalController?.email ?? '',

@@ -7,7 +7,7 @@ import { InlineAlert } from '#/components/ui/Notice'
 import { PageHeader } from '#/components/ui/PageHeader'
 import { Select } from '#/components/ui/Select'
 import { Skeleton } from '#/components/ui/Skeleton'
-import { useI18n, type I18nKey } from '#/i18n'
+import { useI18n } from '#/i18n'
 import { useUploads } from '../files/UploadProvider'
 import { usePagedList } from '../usePagedList'
 import { useWorkspace } from '../workspace'
@@ -51,8 +51,8 @@ const ActivityLog = () => {
               variant="inline"
               aria-label={t('activity.filter.type')}
               value={type}
-              onValueChange={(value) => setType(value as ActivityCategory)}
-              options={TYPES.map((id) => ({ value: id, label: t(`activity.type.${id}` as I18nKey) }))}
+              onValueChange={setType}
+              options={TYPES.map((id) => ({ value: id, label: t(`activity.type.${id}`) }))}
             />
           </label>
           <label className="flex items-center gap-2 text-base text-text-2">

@@ -48,15 +48,17 @@ const CATEGORY: Readonly<Record<string, ActivityCategory>> = {
 
 export const categoryOf = (action: string): ActivityCategory | null => CATEGORY[action] ?? null
 
-const KNOWN = new Set([
+const KNOWN = [
   'file.uploaded', 'file.version_uploaded', 'file.version_restored', 'file.downloaded', 'file.previewed', 'file.renamed', 'file.moved', 'file.trashed',
   'file.restored', 'file.purged', 'file.access_granted', 'file.access_revoked', 'link.created', 'link.updated', 'link.revoked', 'link.copied', 'link.opened',
   'link.password_failed', 'comment.created', 'comment.deleted', 'guest.joined', 'guest.invite_canceled', 'member.joined', 'member.removed', 'member.role_changed',
   'member.invite_canceled', 'project.created', 'project.updated', 'project.archived', 'project.access_granted', 'project.access_revoked',
   'project.access_mode_team', 'project.access_mode_restricted', 'workspace.created', 'workspace.ownership_transferred', 'scene.updated',
-])
+] as const
 
-const eventKey = (action: string): I18nKey => (KNOWN.has(action) ? (`activity.event.${action}` as I18nKey) : 'activity.event.other')
+const EVENT_KEYS = new Map<string, I18nKey>(KNOWN.map((action) => [action, `activity.event.${action}`]))
+
+const eventKey = (action: string): I18nKey => EVENT_KEYS.get(action) ?? 'activity.event.other'
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
 

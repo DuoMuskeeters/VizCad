@@ -2,48 +2,72 @@
 /** The studio tools chunk did not arrive: it is not kept as "no tools"; the next call loads it again. */
 import { render, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
+import { Group } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import '#/components/ui/test-utils'
 import { UiProvider } from '#/components/ui/UiProvider'
 import { I18nProvider } from '#/i18n'
-import type { ViewerApi } from './Viewer.client'
+import type { SceneHandle } from './scene/createScene'
+import { EMPTY_VIEW } from './scene/studio'
+import type { ToolsApi } from './tools/types'
+import Viewer, { type ViewerApi, type ViewerRuntime } from './Viewer.client'
+import type { ParsedModel, Stats } from './worker/protocol'
 
-const chunk = vi.hoisted(() => ({ fail: true, tools: { dispose: () => {} } }))
+const stats: Stats = { triangles: 1, nodes: 1, parts: 1, bbox: { min: [0, 0, 0], max: [1, 1, 1] }, ms: 1 }
+const parsed: ParsedModel = { meshes: [], tree: { name: 'x', path: '0', mesh: null, matrix: null, children: [] }, up: 'z' }
 
-vi.mock('./pipeline', () => ({
-  download: vi.fn(async () => ({ ok: true, bytes: new ArrayBuffer(8), contentType: 'application/octet-stream' })),
-  parseInWorker: vi.fn(() => ({ result: Promise.resolve({ ok: true, model: { meshes: [], tree: null, up: 'z' }, stats: { triangles: 1, nodes: 1, parts: 1, bbox: { min: [0, 0, 0], max: [1, 1, 1] }, ms: 1 }, thumbnail: null, glb: null }), cancel: vi.fn() })),
-  GLB_CONTENT_TYPE: 'model/gltf-binary',
-}))
-vi.mock('./scene/build', () => ({ buildModel: () => ({}) }))
-vi.mock('./scene/createScene', () => ({
-  WebGlUnavailable: class extends Error {},
-  createScene: () => ({
-    setModel: vi.fn(), dispose: vi.fn(), fit: vi.fn(), view: vi.fn(), setWireframe: vi.fn(), setEdges: vi.fn(), outline: () => null, setView: vi.fn(), focus: vi.fn(),
-    screenshot: vi.fn(async () => null), memory: () => ({ geometries: 0, textures: 0 }), host: () => ({}),
-  }),
-}))
-vi.mock('./tools/tools', () => {
-  if (chunk.fail) throw new TypeError('Failed to fetch dynamically imported module')
-  return { createTools: () => chunk.tools }
+const fakeScene = (): SceneHandle => ({
+  setModel: vi.fn(),
+  dispose: vi.fn(),
+  fit: vi.fn(),
+  view: vi.fn(),
+  setWireframe: vi.fn(),
+  setEdges: vi.fn(),
+  screenshot: vi.fn(async () => null),
+  outline: () => null,
+  setView: vi.fn(),
+  focus: vi.fn(),
+  sizeOf: () => null,
+  objectAt: () => null,
+  colorOf: () => null,
+  thumbnail: vi.fn(async () => null),
+  host: () => ({}) as ReturnType<SceneHandle['host']>,
+  memory: () => ({ geometries: 0, textures: 0 }),
 })
-
-const { default: Viewer } = await import('./Viewer.client')
 
 describe('Viewer tools chunk', () => {
   it('a failed load rejects and is not cached: the next call tries the chunk again', async () => {
-    const api = createRef<ViewerApi | null>() as { current: ViewerApi | null }
+    let fail = true
+    const tools = { dispose: vi.fn() } as unknown as ToolsApi
+    const runtime: Partial<ViewerRuntime> = {
+      download: async () => ({ ok: true, bytes: new ArrayBuffer(8), contentType: 'application/octet-stream' }),
+      parseInWorker: () => ({ result: Promise.resolve({ ok: true, model: parsed, stats, thumbnail: null, glb: null }), cancel: vi.fn() }),
+      buildModel: () => new Group(),
+      createScene: () => fakeScene(),
+      loadTools: () => (fail ? Promise.reject(new TypeError('Failed to fetch dynamically imported module')) : Promise.resolve({ createTools: () => tools })),
+    }
+    const api = createRef<ViewerApi | null>()
     render(
       <I18nProvider initialLocale="en">
         <UiProvider>
-          <Viewer name="Bracket.stl" extension="stl" size={1000} url="/api/files/f1/model" thumbnailUrl={null} start="auto" source="source" maxConvertBytes={1000} studio={{ view: { hidden: new Set(), isolated: null, selected: null, looks: new Map() } as never, onOutline: vi.fn(), onPick: vi.fn(), api }} />
+          <Viewer
+            name="Bracket.stl"
+            extension="stl"
+            size={1000}
+            url="/api/files/f1/model"
+            thumbnailUrl={null}
+            start="auto"
+            source="source"
+            maxConvertBytes={1000}
+            studio={{ view: EMPTY_VIEW, onOutline: vi.fn(), onPick: vi.fn(), api }}
+            runtime={runtime}
+          />
         </UiProvider>
       </I18nProvider>,
     )
     await waitFor(() => expect(api.current).not.toBeNull())
     await expect(api.current!.tools()).rejects.toThrow()
-    chunk.fail = false
-    vi.resetModules()
-    await expect(api.current!.tools()).resolves.toBe(chunk.tools)
+    fail = false
+    await expect(api.current!.tools()).resolves.toBe(tools)
   })
 })

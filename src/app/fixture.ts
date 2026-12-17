@@ -163,5 +163,5 @@ export const fixtureFetch = (scenario: string): typeof fetch => {
       return await app(url.pathname.slice('/api/app/'.length), body)
     }
     return json(404, { ok: false, error: 'ResourceUnavailable' })
-  }) as typeof fetch
+  })
 }

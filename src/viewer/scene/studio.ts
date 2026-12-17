@@ -5,7 +5,7 @@
  * and a GLB derivative alike). Materials it creates are its own and freed by `dispose`; the model's own ones are put
  * back first, so the model's dispose frees them as before.
  */
-import { Box3, Color, type Intersection, type Material, type Mesh, MeshStandardMaterial, type Object3D, type Plane, type Raycaster } from 'three'
+import { Box3, Color, type Intersection, type Material, Mesh, MeshStandardMaterial, type Object3D, type Plane, type Raycaster } from 'three'
 import { chainOf, isUnder, type OutlineNode } from '../tree/outline'
 
 export type Finish = 'matte' | 'satin' | 'metal'
@@ -39,7 +39,10 @@ export const pathOf = (object: Object3D): string | null => {
   return typeof path === 'string' ? path : null
 }
 
-const isMesh = (object: Object3D): object is Mesh => (object as Mesh).isMesh === true
+const isMesh = (object: Object3D): object is Mesh => object instanceof Mesh
+
+const materialColor = (material: Material | undefined): Color | null =>
+  material !== undefined && 'color' in material && material.color instanceof Color ? material.color : null
 
 const lastIndex = (path: string) => Number(path.slice(path.lastIndexOf('.') + 1))
 
@@ -62,8 +65,13 @@ const nameOf = (object: Object3D): string => {
 /** The outline of the subtree at `top` (the `0` node). A node draws when it is a mesh or holds a mesh's primitives. */
 export const outlineOf = (top: Object3D): OutlineNode => {
   const build = (object: Object3D, path: string): OutlineNode => {
-    const kids = object.children.filter((child) => pathOf(child) !== null).sort((a, b) => lastIndex(pathOf(a)!) - lastIndex(pathOf(b)!))
-    const children = kids.map((child) => build(child, pathOf(child)!))
+    const kids: { child: Object3D; path: string }[] = []
+    for (const child of object.children) {
+      const childPath = pathOf(child)
+      if (childPath !== null) kids.push({ child, path: childPath })
+    }
+    kids.sort((a, b) => lastIndex(a.path) - lastIndex(b.path))
+    const children = kids.map(({ child, path: childPath }) => build(child, childPath))
     const drawn = isMesh(object) || object.children.some((child) => isMesh(child) && pathOf(child) === null)
     return { path, name: nameOf(object), drawn, parts: (drawn ? 1 : 0) + children.reduce((n, c) => n + c.parts, 0), children }
   }
@@ -78,7 +86,9 @@ const lookAt = (path: string, looks: ReadonlyMap<string, NodeLook>): Look => {
   let finish: Finish | null = null
   const chain = chainOf(path)
   for (let i = chain.length - 1; i >= 0 && (color === null || finish === null); i--) {
-    const look = looks.get(chain[i]!)
+    const step = chain[i]
+    if (step === undefined) continue
+    const look = looks.get(step)
     if (look === undefined) continue
     if (color === null && look.color !== undefined) color = look.color
     if (finish === null && look.finish !== undefined) finish = look.finish
@@ -121,8 +131,12 @@ export const createStudio = (model: Object3D): Studio => {
   model.traverse((object) => {
     if (!isMesh(object)) return
     let at: Object3D | null = object
-    while (at !== null && pathOf(at) === null) at = at.parent
-    if (at !== null) meshes.set(object, pathOf(at)!)
+    let atPath: string | null = pathOf(at)
+    while (at !== null && atPath === null) {
+      at = at.parent
+      atPath = at === null ? null : pathOf(at)
+    }
+    if (atPath !== null) meshes.set(object, atPath)
   })
   const base = new Map<Mesh, Material | Material[]>()
   for (const mesh of meshes.keys()) base.set(mesh, mesh.material)
@@ -131,14 +145,15 @@ export const createStudio = (model: Object3D): Studio => {
   const lit = new Map<Material, Material>()
 
   const styledFor = (look: Look, from: Material): MeshStandardMaterial => {
-    const standard = from as Partial<MeshStandardMaterial>
-    const color = look.color ?? `#${(standard.color ?? new Color(0xb8c4d0)).getHexString()}`
-    const flat = standard.flatShading === true
-    const vertexColors = look.color === null && standard.vertexColors === true
+    const standard = from instanceof MeshStandardMaterial ? from : null
+    const baseColor = materialColor(from)
+    const color = look.color ?? `#${(baseColor ?? new Color(0xb8c4d0)).getHexString()}`
+    const flat = standard?.flatShading === true
+    const vertexColors = look.color === null && from.vertexColors === true
     const key = `${color}|${look.finish ?? '-'}|${flat}|${vertexColors}`
     let material = styled.get(key)
     if (material === undefined) {
-      const finish = look.finish === null ? { metalness: standard.metalness ?? 0.1, roughness: standard.roughness ?? 0.6 } : FINISHES[look.finish]
+      const finish = look.finish === null ? { metalness: standard?.metalness ?? 0.1, roughness: standard?.roughness ?? 0.6 } : FINISHES[look.finish]
       material = new MeshStandardMaterial({ color: new Color(color), ...finish, side: from.side, flatShading: flat, vertexColors })
       styled.set(key, material)
     }
@@ -148,10 +163,9 @@ export const createStudio = (model: Object3D): Studio => {
     let out = lit.get(material)
     if (out === undefined) {
       out = material.clone()
-      const emissive = out as Partial<MeshStandardMaterial>
-      if (emissive.emissive instanceof Color) {
-        emissive.emissive.setHex(HIGHLIGHT)
-        emissive.emissiveIntensity = 0.45
+      if ('emissive' in out && out.emissive instanceof Color) {
+        out.emissive.setHex(HIGHLIGHT)
+        if ('emissiveIntensity' in out) out.emissiveIntensity = 0.45
       }
       lit.set(material, out)
     }
@@ -167,7 +181,10 @@ export const createStudio = (model: Object3D): Studio => {
       for (let at: Object3D | null = mesh; at !== null && visible; at = at.parent) visible = at.visible
       if (visible) shown.push(mesh)
     }
-    return raycaster.intersectObjects<Mesh>(shown, false).map((hit) => ({ path: meshes.get(hit.object)!, hit }))
+    return raycaster.intersectObjects<Mesh>(shown, false).flatMap((hit) => {
+      const path = meshes.get(hit.object)
+      return path === undefined ? [] : [{ path, hit }]
+    })
   }
   const hitOf = (raycaster: Raycaster) => hitsOf(raycaster).find(({ hit }) => clip.every((plane) => plane.distanceToPoint(hit.point) >= 0)) ?? null
 
@@ -180,7 +197,8 @@ export const createStudio = (model: Object3D): Studio => {
     apply: (view) => {
       for (const [path, object] of index) object.visible = visibleIn(path, view)
       for (const [mesh, path] of meshes) {
-        const original = base.get(mesh)!
+        const original = base.get(mesh)
+        if (original === undefined) continue
         const look = view.looks.size === 0 ? null : lookAt(path, view.looks)
         const first = Array.isArray(original) ? original[0] : original
         let material: Material | Material[] = look !== null && (look.color !== null || look.finish !== null) && first !== undefined ? styledFor(look, first) : original
@@ -202,8 +220,9 @@ export const createStudio = (model: Object3D): Studio => {
       for (const [mesh, at] of meshes) {
         if (!isUnder(at, path)) continue
         const original = base.get(mesh)
-        const first = (Array.isArray(original) ? original[0] : original) as Partial<MeshStandardMaterial> | undefined
-        if (first?.color instanceof Color) return `#${first.color.getHexString()}`
+        const first = Array.isArray(original) ? original[0] : original
+        const color = materialColor(first)
+        if (color !== null) return `#${color.getHexString()}`
       }
       return null
     },

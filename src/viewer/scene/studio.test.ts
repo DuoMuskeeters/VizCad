@@ -66,13 +66,13 @@ describe('studio', () => {
     const { root, frame, body, blade, material } = model()
     const studio = createStudio(root)
     studio.apply(view({ looks: new Map([['0.1', { color: '#b23a2e', finish: 'metal' }], ['0.1.1', { color: '#2f5f99' }]]), selected: '0.0' }))
-    const bodyMaterial = body.material as MeshStandardMaterial
+    const bodyMaterial = body.material
     expect(bodyMaterial.color.getHexString()).toBe('b23a2e')
     expect(bodyMaterial.metalness).toBeCloseTo(0.8)
-    const bladeMaterial = blade.material as MeshStandardMaterial
+    const bladeMaterial = blade.material
     expect(bladeMaterial.color.getHexString()).toBe('2f5f99')
     expect(bladeMaterial.metalness).toBeCloseTo(0.8)
-    const frameMaterial = frame.material as MeshStandardMaterial
+    const frameMaterial = frame.material
     expect(frameMaterial).not.toBe(material)
     expect(frameMaterial.emissive.getHex()).not.toBe(0)
     studio.apply(EMPTY_VIEW)

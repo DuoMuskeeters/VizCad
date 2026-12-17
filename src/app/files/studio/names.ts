@@ -53,4 +53,4 @@ export type CountedKey = { [K in I18nKey]: `${K}One` extends I18nKey ? K : never
 
 /** `t(key)` with `{count}` in the locale's digits, the `One` text for exactly one. */
 export const counted = (t: Translate, locale: string, key: CountedKey, count: number, params: Record<string, string | number> = {}) =>
-  t(count === 1 ? (`${key}One` as I18nKey) : key, { ...params, count: count.toLocaleString(locale) })
+  t(count === 1 ? `${key}One` : key, { ...params, count: count.toLocaleString(locale) })

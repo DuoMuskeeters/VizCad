@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 
 type TurnstileApi = {
   render: (el: HTMLElement, options: Record<string, unknown>) => string
-  remove: (id: string) => void
+  remove: (id: string | HTMLElement) => void
+  reset?: (target: string | HTMLElement) => void
 }
 
 declare global {

@@ -27,13 +27,13 @@ const postJson = (fetcher: Fetch, url: string, body: unknown) =>
 const errorOf = async (response: Response): Promise<string> => {
   try {
     const body: unknown = await response.json()
-    return typeof body === 'object' && body !== null && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error : 'Unknown'
+    return typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string' ? body.error : 'Unknown'
   } catch {
     return 'Unknown'
   }
 }
 
-const dataOf = async <T>(response: Response): Promise<T> => ((await response.json()) as { data: T }).data
+const dataOf = async <T>(response: Response): Promise<T> => (await response.json<{ data: T }>()).data
 
 /** What the server keeps of the Worker's stats (the `DerivativeStats` schema): finite numbers, the reader's name. */
 export const statsBody = (stats: Stats, converter: string) => ({

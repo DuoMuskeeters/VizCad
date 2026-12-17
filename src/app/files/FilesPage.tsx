@@ -218,13 +218,13 @@ export const FilesPage = ({ project }: { project?: { readonly id: string } }) =>
           {FILTERS.map((id) => (
             <TabNavLink key={id} asChild current={filter === id}>
               <button type="button" onClick={() => setFilter(id)}>
-                {t(`files.filter.${id}` as I18nKey)}
+                {t(`files.filter.${id}`)}
               </button>
             </TabNavLink>
           ))}
         </TabNav>
         <div className="hidden shrink-0 items-center gap-1 app:flex">
-          <Select variant="inline" aria-label={t('files.sort.label')} value={sort} onValueChange={(value) => setSort(value as FileSort)} options={SORTS.map((id) => ({ value: id, label: t(`files.sort.${id}` as I18nKey) }))} className="text-text-2" />
+          <Select variant="inline" aria-label={t('files.sort.label')} value={sort} onValueChange={setSort} options={SORTS.map((id) => ({ value: id, label: t(`files.sort.${id}`) }))} className="text-text-2" />
           <SegmentedControl
             size="sm"
             aria-label={t('files.view.label')}

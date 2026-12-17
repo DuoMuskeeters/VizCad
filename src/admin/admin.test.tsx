@@ -9,6 +9,8 @@ import { I18nProvider } from '#/i18n'
 import { AdminLayout } from './AdminLayout'
 import { type AdminScenario, fixtureCmsFetch } from './fixture'
 import type { AdminPost } from '#/shared/cmsTypes'
+import type { MarkdownEditorProps } from './MarkdownEditor.client'
+import { MarkdownEditorProvider } from './MarkdownEditorSlot'
 import { PostEditor } from './PostEditor'
 import { PostsPage } from './PostsPage'
 
@@ -19,13 +21,10 @@ vi.mock('@tanstack/react-router', () => ({
   useBlocker: () => undefined,
   useParams: () => ({ _splat: 'cms/posts' }),
 }))
-vi.mock('@tanstack/react-start', () => ({ createClientOnlyFn: <F,>(fn: F) => fn }))
-// CodeMirror needs layout APIs jsdom lacks; the editor's contract (value in, onChange out) is what the screen relies on.
-vi.mock('./MarkdownEditor.client', () => ({
-  default: ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) => (
-    <textarea aria-label={label} value={value} onChange={(e: Parameters<NonNullable<ComponentProps<'textarea'>['onChange']>>[0]) => onChange(e.target.value)} />
-  ),
-}))
+// CodeMirror needs layout APIs jsdom lacks; inject the editor contract (value in, onChange out) via context.
+const PlainMarkdownEditor = ({ value, onChange, label }: MarkdownEditorProps) => (
+  <textarea aria-label={label} value={value} onChange={(e: Parameters<NonNullable<ComponentProps<'textarea'>['onChange']>>[0]) => onChange(e.target.value)} />
+)
 
 type Call = { operation: string; body: Record<string, unknown> }
 
@@ -40,7 +39,9 @@ const mount = (ui: React.ReactNode, scenario: AdminScenario = 'admin') => {
   render(
     <I18nProvider initialLocale="en">
       <UiProvider>
-        <AdminLayout>{ui}</AdminLayout>
+        <MarkdownEditorProvider component={PlainMarkdownEditor}>
+          <AdminLayout>{ui}</AdminLayout>
+        </MarkdownEditorProvider>
       </UiProvider>
     </I18nProvider>,
   )
@@ -167,7 +168,7 @@ describe('post editor', () => {
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await fetcher(input, init)
       if (!String(input).endsWith('/getPostAdmin')) return response
-      const body = (await response.json()) as { data: AdminPost }
+      const body = await response.json<{ data: AdminPost }>()
       const tr = body.data.locales.tr
       return Response.json({ ok: true, data: { ...body.data, locales: { ...body.data.locales, tr: { ...tr, draft: tr.draft && { ...tr.draft, title: 'Their title' }, revision: 5 } } } })
     })
@@ -197,7 +198,7 @@ describe('post editor', () => {
     await user.type(title, ' typed')
     await user.click(screen.getByRole('button', { name: 'Unpublish' }))
     await waitFor(() => expect(calls.filter((c) => c.operation === 'getPostAdmin')).toHaveLength(2))
-    expect((screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value.endsWith(' typed')).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value.endsWith(' typed')).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Save' }))
     // Unpublish moved the revision by one; the text it started from is unchanged, so the new revision is the right one.
     await waitFor(() => expect(calls.find((c) => c.operation === 'saveDraft')?.body).toMatchObject({ revision: 1_795_514_400 - 2 * 86_400 + 1 }))

@@ -65,7 +65,7 @@ const OrDivider = ({ children }: { children: ReactNode }) => (
 const startGoogle = async (next: string | undefined, fetcher: typeof fetch | undefined): Promise<AuthFailure | null> => {
   const result = await postAuth('/sign-in/social', { provider: 'google', callbackURL: next ?? '/app', disableRedirect: true }, { fetcher })
   if (!result.ok) return result.failure
-  const url = (result.data as { url?: unknown } | undefined)?.url
+  const url = typeof result.data === 'object' && result.data !== null && 'url' in result.data ? result.data.url : undefined
   if (typeof url !== 'string') return 'generic'
   window.location.assign(url)
   return null
@@ -87,9 +87,11 @@ export const SignInForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    const emailError = validateEmail(email)
+    const passwordError = validateCurrentPassword(password)
     const next = {
-      ...(validateEmail(email) ? { email: validateEmail(email)! } : {}),
-      ...(validateCurrentPassword(password) ? { password: validateCurrentPassword(password)! } : {}),
+      ...(emailError ? { email: emailError } : {}),
+      ...(passwordError ? { password: passwordError } : {}),
     }
     setErrors(next)
     setFormError(null)
@@ -191,10 +193,13 @@ export const SignUpForm = ({ onSuccess, fetcher, next, google = googleEnabled() 
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    const nameError = validateName(name)
+    const emailError = validateEmail(email)
+    const passwordError = validateNewPassword(password)
     const next = {
-      ...(validateName(name) ? { name: validateName(name)! } : {}),
-      ...(validateEmail(email) ? { email: validateEmail(email)! } : {}),
-      ...(validateNewPassword(password) ? { password: validateNewPassword(password)! } : {}),
+      ...(nameError ? { name: nameError } : {}),
+      ...(emailError ? { email: emailError } : {}),
+      ...(passwordError ? { password: passwordError } : {}),
     }
     setErrors(next)
     setFormError(null)

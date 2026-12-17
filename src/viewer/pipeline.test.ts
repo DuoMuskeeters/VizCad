@@ -132,7 +132,7 @@ describe('download', () => {
   it('reports progress against Content-Length and joins the chunks', async () => {
     const ratios: Array<number | null> = []
     const fetcher = vi.fn(async () => new Response(streamOf(3, 5), { headers: { 'content-length': '8' } }))
-    const result = await download('/api/files/f/content?v=current', new AbortController().signal, (r) => ratios.push(r), fetcher as unknown as typeof fetch)
+    const result = await download('/api/files/f/content?v=current', new AbortController().signal, (r) => ratios.push(r), fetcher)
     expect(result.ok && result.bytes.byteLength).toBe(8)
     expect(ratios).toEqual([0, 3 / 8, 1])
     expect(fetcher).toHaveBeenCalledWith('/api/files/f/content?v=current', expect.objectContaining({ credentials: 'same-origin' }))
@@ -171,21 +171,21 @@ describe('download', () => {
           controller.close()
         },
       })
-    const more = await download('/x', new AbortController().signal, () => {}, (async () => new Response(counting(3, 5), { headers: { 'content-length': '4' } })) as unknown as typeof fetch)
+    const more = await download('/x', new AbortController().signal, () => {}, async () => new Response(counting(3, 5), { headers: { 'content-length': '4' } }))
     expect(more.ok && [...new Uint8Array(more.bytes)]).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     next = 1
-    const fewer = await download('/x', new AbortController().signal, () => {}, (async () => new Response(counting(2, 1), { headers: { 'content-length': '6' } })) as unknown as typeof fetch)
+    const fewer = await download('/x', new AbortController().signal, () => {}, async () => new Response(counting(2, 1), { headers: { 'content-length': '6' } }))
     expect(fewer.ok && [...new Uint8Array(fewer.bytes)]).toEqual([1, 2, 3])
   })
 
   it('has no ratio without a length, and fails on an error status or a network error', async () => {
     const ratios: Array<number | null> = []
-    const ok = await download('/x', new AbortController().signal, (r) => ratios.push(r), (async () => new Response(streamOf(2))) as unknown as typeof fetch)
+    const ok = await download('/x', new AbortController().signal, (r) => ratios.push(r), async () => new Response(streamOf(2)))
     expect(ok.ok).toBe(true)
     expect(ratios.every((r) => r === null)).toBe(true)
-    expect(await download('/x', new AbortController().signal, () => {}, (async () => new Response('no', { status: 404 })) as unknown as typeof fetch)).toEqual({ ok: false, canceled: false })
+    expect(await download('/x', new AbortController().signal, () => {}, async () => new Response('no', { status: 404 }))).toEqual({ ok: false, canceled: false })
     const controller = new AbortController()
     controller.abort()
-    expect(await download('/x', controller.signal, () => {}, (async () => Promise.reject(new DOMException('aborted', 'AbortError'))) as unknown as typeof fetch)).toEqual({ ok: false, canceled: true })
+    expect(await download('/x', controller.signal, () => {}, async () => Promise.reject(new DOMException('aborted', 'AbortError')))).toEqual({ ok: false, canceled: true })
   })
 })

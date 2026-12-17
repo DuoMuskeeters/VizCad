@@ -2,18 +2,19 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewerProps } from '#/viewer/Viewer.client'
+import type { ToolsApi } from '#/viewer/tools/types'
 import type { OutlineNode } from '#/viewer/tree/outline'
 import { FileDetailPage } from './FileDetailPage'
 import { renderApp } from './testApp'
 import { UploadProvider } from './UploadProvider'
 
-const router = vi.hoisted(() => ({ search: {} as Record<string, unknown>, navigate: vi.fn() }))
+const router = vi.hoisted((): { search: Record<string, unknown>; navigate: ReturnType<typeof vi.fn> } => ({ search: {}, navigate: vi.fn() }))
 vi.mock('@tanstack/react-router', async () => {
   const { routerMock } = await import('./routerMock')
   return { ...routerMock, useSearch: () => router.search, useNavigate: () => router.navigate }
 })
 
-const seen = vi.hoisted(() => ({ props: [] as ViewerProps[], stl: [] as unknown[][], thumbs: [] as string[], tools: null as unknown }))
+const seen = vi.hoisted((): { props: ViewerProps[]; stl: unknown[][]; thumbs: string[]; tools: unknown } => ({ props: [], stl: [], thumbs: [], tools: null }))
 vi.mock('#/viewer/Viewer.client', () => ({
   default: (props: ViewerProps) => {
     seen.props.push(props)
@@ -31,7 +32,7 @@ vi.mock('#/viewer/Viewer.client', () => ({
           seen.stl.push(args)
           return new Blob(['solid'])
         },
-        tools: async () => seen.tools as never,
+        tools: async () => seen.tools as ToolsApi | null,
         view: () => {},
       }
     }
@@ -75,7 +76,7 @@ const open = async (data: Omit<typeof file, 'model'> & { model: unknown } = file
 }
 
 type Answer = { scene: unknown; previous: unknown; canEdit: boolean; maxViews: number }
-const server = vi.hoisted(() => ({ answer: null as unknown, writes: [] as unknown[], writeStatus: 200, reads: 0 }))
+const server = vi.hoisted((): { answer: Answer | null; writes: unknown[]; writeStatus: number; reads: number } => ({ answer: null, writes: [], writeStatus: 200, reads: 0 }))
 const stubScene = (answer: Answer) => {
   server.answer = answer
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {

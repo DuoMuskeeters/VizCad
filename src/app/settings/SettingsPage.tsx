@@ -62,7 +62,7 @@ export const SettingsPage = () => {
           <Field label={t('settings.prefs.language')} hint={chosen === locale ? t('settings.prefs.languageHint') : t('settings.prefs.languageFallback', { language: LOCALE_NAMES[chosen] })}>
             <Select
               value={chosen}
-              onValueChange={(value) => setLocale(value as (typeof LOCALES)[number])}
+              onValueChange={setLocale}
               options={LOCALES.map((id) => ({ value: id, label: LOCALE_NAMES[id] }))}
             />
           </Field>

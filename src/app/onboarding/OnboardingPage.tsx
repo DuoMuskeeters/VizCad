@@ -188,7 +188,7 @@ const Wizard = () => {
               <h1 className="text-2xl font-heading tracking-heading">{t('app.onboarding.kind.title')}</h1>
               <p className="mt-1.5 text-text-2">{t('app.onboarding.kind.lead', { name: user.name.split(' ')[0] ?? user.name })}</p>
             </div>
-            <RadioCardGroup aria-label={t('app.onboarding.kind.title')} value={kind} onValueChange={(v) => setKind(v as Kind)}>
+            <RadioCardGroup aria-label={t('app.onboarding.kind.title')} value={kind} onValueChange={(v) => { if (v === 'personal' || v === 'company') setKind(v) }}>
               <RadioCard value="personal" title={t('app.onboarding.kind.personal')} icon={<User aria-hidden />} description={t('app.onboarding.kind.personalLead')} />
               <RadioCard value="company" title={t('app.onboarding.kind.company')} icon={<Building2 aria-hidden />} description={t('app.onboarding.kind.companyLead')} />
             </RadioCardGroup>

@@ -1,6 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { createClientOnlyFn } from '@tanstack/react-start'
 import { Scale } from 'lucide-react'
 import { Badge } from '#/components/ui/Badge'
 import { Button } from '#/components/ui/Button'
@@ -29,8 +28,7 @@ import { type LegalText, legalText } from './legalText'
 import { adminPaths } from './routes'
 import { type AdminText, useAdminText } from './text'
 
-const loadEditor = createClientOnlyFn(() => import('./MarkdownEditor.client'))
-const MarkdownEditor = lazy(loadEditor)
+import { MarkdownEditor } from './MarkdownEditorSlot'
 
 type Load = { readonly status: 'loading' } | { readonly status: 'error'; readonly failure: CmsFailure } | { readonly status: 'ready'; readonly list: AdminLegalList }
 

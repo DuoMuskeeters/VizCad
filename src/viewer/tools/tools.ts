@@ -107,9 +107,10 @@ const isEdge = (mesh: Mesh, face: number, a: number, b: number) => {
   for (let triangle = 0; triangle < count; triangle++) {
     if (triangle === face) continue
     let shared = 0
-    for (let i = 0; i < 3; i++) {
-      corners[i]!.fromBufferAttribute(position, vertex(triangle, i))
-      if (corners[i]!.distanceToSquared(pa) <= tolerance || corners[i]!.distanceToSquared(pb) <= tolerance) shared++
+    for (const i of [0, 1, 2] as const) {
+      const corner = corners[i]
+      corner.fromBufferAttribute(position, vertex(triangle, i))
+      if (corner.distanceToSquared(pa) <= tolerance || corner.distanceToSquared(pb) <= tolerance) shared++
     }
     if (shared < 2) continue
     edge = normalOf(other, triangle).dot(own) < EDGE_COS
@@ -138,7 +139,7 @@ export const createTools = (host: ToolHost): ToolsApi => {
   /** CSS px of a world point on the canvas, or null behind the camera. */
   const projected = new Vector3()
   const toScreen = (p: Vec3 | Vector3, width = canvas.clientWidth, height = canvas.clientHeight): Screen | null => {
-    const v = Array.isArray(p) ? projected.set(p[0], p[1], p[2]) : projected.copy(p as Vector3)
+    const v = p instanceof Vector3 ? projected.copy(p) : projected.set(p[0], p[1], p[2])
     v.project(camera)
     if (v.z > 1 || v.z < -1) return null
     return [((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height]
@@ -204,8 +205,8 @@ export const createTools = (host: ToolHost): ToolsApi => {
     const model = host.model()
     if (model === null) return
     model.traverse((object) => {
-      if (!(object as Mesh).isMesh) return
-      const source = object as Mesh
+      if (!(object instanceof Mesh)) return
+      const source = object
       const make = (material: MeshBasicMaterial) => {
         const mesh = new Mesh(source.geometry, material)
         mesh.matrixAutoUpdate = false
@@ -264,7 +265,9 @@ export const createTools = (host: ToolHost): ToolsApi => {
   }
   const applySection = () => {
     const studio = host.studio()
-    if (section === null || box === null) {
+    const range = section === null ? null : rangeOf(section.axis)
+    const center = planeCenter()
+    if (section === null || box === null || range === null || center === null) {
       renderer.clippingPlanes = []
       studio?.setClip([])
       cap.visible = false
@@ -273,7 +276,6 @@ export const createTools = (host: ToolHost): ToolsApi => {
       host.redraw()
       return
     }
-    const range = rangeOf(section.axis)!
     const { normal, constant } = sectionPlane(section, range)
     plane.normal.set(normal[0], normal[1], normal[2])
     plane.constant = constant
@@ -281,7 +283,6 @@ export const createTools = (host: ToolHost): ToolsApi => {
     studio?.setClip([plane])
     // The cap: a square on the plane, a hair to the kept side so the plane does not clip it, big enough for any view.
     const size = box.getSize(new Vector3()).length() * 2 || 1
-    const center = planeCenter()!
     cap.position.copy(center).addScaledVector(plane.normal, size * 1e-5)
     cap.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), plane.normal)
     cap.scale.set(size, size, 1)
@@ -354,27 +355,31 @@ export const createTools = (host: ToolHost): ToolsApi => {
     const position = hit?.object.geometry.getAttribute('position')
     if (!hit || !face || position === undefined) return surface
     const ids = [face.a, face.b, face.c] as const
-    const corners = ids.map((i) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(hit.object.matrixWorld))
+    const cornerAt = (i: number) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(hit.object.matrixWorld)
+    const corners: readonly [Vector3, Vector3, Vector3] = [cornerAt(face.a), cornerAt(face.b), cornerAt(face.c)]
     const rect = canvas.getBoundingClientRect()
-    const onScreen = corners.map((c) => toScreen(c, rect.width, rect.height))
-    if (onScreen.some((s) => s === null)) return surface
+    const s0 = toScreen(corners[0], rect.width, rect.height)
+    const s1 = toScreen(corners[1], rect.width, rect.height)
+    const s2 = toScreen(corners[2], rect.width, rect.height)
+    if (s0 === null || s1 === null || s2 === null) return surface
+    const onScreen: readonly [Screen, Screen, Screen] = [s0, s1, s2]
     const pointer: Screen = [clientX - rect.left, clientY - rect.top]
     const scale = finger ? 1.6 : 1
     // On an edge, the point of the edge nearest the ray (in 3D: a screen-space share is not one along a slanted edge).
     const onEdge = (from: 0 | 1 | 2, to: 0 | 1 | 2) => {
       const out = new Vector3()
-      ray.ray.distanceSqToSegment(corners[from]!, corners[to]!, undefined, out)
+      ray.ray.distanceSqToSegment(corners[from], corners[to], undefined, out)
       return out
     }
     const snap = snapOnTriangle(
       pointer,
-      onScreen as [Screen, Screen, Screen],
+      onScreen,
       VERTEX_SNAP_PX * scale,
       EDGE_SNAP_PX * scale,
-      (corner) => kept(corners[corner]!),
+      (corner) => kept(corners[corner]),
       (from, to) => kept(onEdge(from, to)) && isEdge(hit.object, hit.faceIndex ?? -1, ids[from], ids[to]),
     )
-    if (snap.snap === 'vertex') return { point: vec(corners[snap.corner]!), path, snap: 'vertex' }
+    if (snap.snap === 'vertex') return { point: vec(corners[snap.corner]), path, snap: 'vertex' }
     if (snap.snap === 'edge') return { point: vec(onEdge(snap.from, snap.to)), path, snap: 'edge' }
     return surface
   }
@@ -544,8 +549,8 @@ export const createTools = (host: ToolHost): ToolsApi => {
     const touch = event.pointerType === 'touch'
     const reach = PIN_RADIUS + (touch ? 10 : 3)
     for (let i = pins.length - 1; i >= 0; i--) {
-      const pin = pins[i]!
-      if (pin.id === '' || pinAt(pin) === null) continue
+      const pin = pins[i]
+      if (!pin || pin.id === '' || pinAt(pin) === null) continue
       const s = toScreen(pinWorld, rect.width, rect.height)
       if (s === null || Math.hypot(s[0] - x, s[1] - y) > reach) continue
       return { id: pin.id, pointer: event.pointerId, x: event.clientX, y: event.clientY, slop: touch ? 10 : 5 }
@@ -570,7 +575,7 @@ export const createTools = (host: ToolHost): ToolsApi => {
   const pinClick = (ray: Raycaster) => {
     const studio = host.studio()
     const found = studio?.hit(ray) ?? null
-    const object = found === null ? null : studio!.objectAt(found.path)
+    const object = studio === null || found === null ? null : studio.objectAt(found.path)
     if (found === null || !object) return
     const local = object.worldToLocal(found.hit.point.clone())
     placing?.({ path: found.path, point: vec(local) })

@@ -3,7 +3,7 @@ import { FolderKanban, Globe, Link as LinkIcon, Activity } from 'lucide-react'
 import { Logo } from '#/components/ui/Logo'
 import { Avatar } from '#/components/ui/Avatar'
 import { Badge } from '#/components/ui/Badge'
-import { LOCALES, LOCALE_NAMES, useI18n, type Locale } from '#/i18n'
+import { isLocale, LOCALES, LOCALE_NAMES, useI18n } from '#/i18n'
 import { paths } from '#/shared/marketingRoutes'
 
 const LanguageSelect = () => {
@@ -14,7 +14,9 @@ const LanguageSelect = () => {
       <span className="sr-only">{t('common.language')}</span>
       <select
         value={chosen}
-        onChange={(event) => setLocale(event.target.value as Locale)}
+        onChange={(event) => {
+          if (isLocale(event.target.value)) setLocale(event.target.value)
+        }}
         className="h-11 cursor-pointer appearance-none bg-transparent pr-1 text-md font-medium text-inherit focus-visible:outline-offset-2"
       >
         {LOCALES.map((code) => (

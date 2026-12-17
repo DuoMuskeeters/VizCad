@@ -25,17 +25,19 @@ export type CmsResult<T> = { readonly ok: true; readonly data: T } | CmsFailure
 
 export type CmsCall = <K extends CmsOperation>(operation: K, body: CmsInput<K>) => Promise<CmsResult<CmsOutput<K>>>
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
 const readJson = async (response: Response): Promise<Record<string, unknown>> => {
   try {
     const body: unknown = await response.json()
-    return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
+    return isRecord(body) ? body : {}
   } catch {
     return {}
   }
 }
 
 const strings = (value: unknown): ReadonlyArray<string> | undefined =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string') ? (value as ReadonlyArray<string>) : undefined
+  Array.isArray(value) && value.every((item) => typeof item === 'string') ? (value) : undefined
 
 const send = async <T>(fetcher: typeof fetch, operation: string, init: { readonly contentType: string; readonly body: BodyInit }): Promise<CmsResult<T>> => {
     try {
@@ -102,7 +104,7 @@ const devFetcher = (): Promise<typeof fetch> | null => {
     scenario = fromUrl
   }
   if (scenario === null) return null
-  return import('./fixture').then((m) => m.fixtureCmsFetch(scenario as Parameters<typeof m.fixtureCmsFetch>[0]))
+  return import('./fixture').then((m) => m.fixtureCmsFetch(m.isAdminScenario(scenario) ? scenario : 'admin'))
 }
 
 let fixture: Promise<typeof fetch> | null | undefined

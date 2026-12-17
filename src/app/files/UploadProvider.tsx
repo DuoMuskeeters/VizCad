@@ -21,7 +21,7 @@ import { createThumbnailQueue } from './thumbnailQueue'
 import { runUpload, xhrPut, type Put, type UploadFailureReason } from './upload'
 import { progressOf, withPhase, type UploadItem, type UploadPhase, type UploadTarget } from './uploadItem'
 
-type Uploads = {
+export type Uploads = {
   readonly items: readonly UploadItem[]
   /** The role may upload; the picker, the drop zone and the buttons follow it. */
   readonly allowed: boolean
@@ -49,6 +49,7 @@ type AfterUpload = {
 }
 
 const Ctx = createContext<Uploads | null>(null)
+export const UploadsContext = Ctx
 
 /** Makes uploads started while the calling page is open land in this project. */
 export const useUploadProject = (projectId: string | undefined) => {

@@ -115,15 +115,15 @@ export const PostsPage = () => {
         <Select
           aria-label={text.list.status}
           value={filters.status}
-          onValueChange={(value) => setFilters((f) => ({ ...f, status: value as Filters['status'] }))}
-          options={[{ value: 'all', label: text.list.anyStatus }, ...(['draft', 'published', 'archived'] as const).map((s) => ({ value: s, label: text.status[s] }))]}
+          onValueChange={(status) => setFilters((f) => ({ ...f, status }))}
+          options={[{ value: 'all' as const, label: text.list.anyStatus }, ...(['draft', 'published', 'archived'] as const).map((s) => ({ value: s, label: text.status[s] }))]}
           className="sm:w-44"
         />
         <Select
           aria-label={text.list.missing}
           value={filters.missing}
-          onValueChange={(value) => setFilters((f) => ({ ...f, missing: value as Filters['missing'] }))}
-          options={[{ value: 'all', label: `${text.list.missing}: ${text.list.anyLocale}` }, ...LOCALES.map((l) => ({ value: l, label: `${text.list.missing}: ${l.toUpperCase()}` }))]}
+          onValueChange={(missing) => setFilters((f) => ({ ...f, missing }))}
+          options={[{ value: 'all' as const, label: `${text.list.missing}: ${text.list.anyLocale}` }, ...LOCALES.map((l) => ({ value: l, label: `${text.list.missing}: ${l.toUpperCase()}` }))]}
           className="sm:w-56"
         />
       </div>

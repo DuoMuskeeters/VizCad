@@ -1,6 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBlocker, useNavigate } from '@tanstack/react-router'
-import { createClientOnlyFn } from '@tanstack/react-start'
 import { ArrowLeft, Eye } from 'lucide-react'
 import { Button } from '#/components/ui/Button'
 import { Dialog, DialogContent, DialogFooter } from '#/components/ui/Dialog'
@@ -12,7 +11,7 @@ import { Skeleton } from '#/components/ui/Skeleton'
 import { SwitchRow } from '#/components/ui/Switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/Tabs'
 import { useToast } from '#/components/ui/Toast'
-import { LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
+import { byLocale, LOCALE_NAMES, LOCALES, type Locale } from '#/i18n/locales'
 import { type AdminPost, POST_LIMITS, type PublishResult, type RenderWarnings, SEO_HINTS, type TranslationFields } from '#/shared/cmsTypes'
 import { paths } from '#/shared/marketingRoutes'
 import { useAdminInfo } from './AdminLayout'
@@ -25,9 +24,7 @@ import { failureText } from './failures'
 import { StatusBadge } from './PostsPage'
 import { type AdminText, useAdminText } from './text'
 
-// Client only (CodeMirror needs the DOM); the admin is client rendered anyway, and this keeps it out of the server build.
-const loadEditor = createClientOnlyFn(() => import('./MarkdownEditor.client'))
-const MarkdownEditor = lazy(loadEditor)
+import { MarkdownEditor } from './MarkdownEditorSlot'
 
 /** `disabledReason` only when there is one (`exactOptionalPropertyTypes`). */
 const why = (reason: string | undefined) => (reason === undefined ? {} : { disabledReason: reason })
@@ -135,7 +132,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
   const [post, setPost] = useState(initial)
   // Working copies of every locale opened in this session, so switching tabs keeps unsaved text.
   const [forms, setForms] = useState<Partial<Record<Locale, TranslationFields>>>({})
-  const [revisions, setRevisions] = useState<Record<Locale, number>>(() => Object.fromEntries(LOCALES.map((l) => [l, initial.locales[l].revision])) as Record<Locale, number>)
+  const [revisions, setRevisions] = useState<Record<Locale, number>>(() => byLocale((l) => initial.locales[l].revision))
   const [baseline, setBaseline] = useState<Partial<Record<Locale, TranslationFields>>>({})
   const [errors, setErrors] = useState<FieldErrors>({})
   const [hints, setHints] = useState<{ slugTaken: boolean; slugInvalid: boolean }>({ slugTaken: false, slugInvalid: false })
@@ -149,7 +146,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
 
   const base = baseline[locale] ?? sourceFields(post, locale)
   const form = forms[locale] ?? base
-  const dirtyLocales = LOCALES.filter((l) => forms[l] !== undefined && !sameFields(forms[l] as TranslationFields, baseline[l] ?? sourceFields(post, l)))
+  const dirtyLocales = LOCALES.filter((l) => forms[l] !== undefined && !sameFields(forms[l], baseline[l] ?? sourceFields(post, l)))
   const dirty = dirtyLocales.length > 0
   const state = post.locales[locale]
   const publishable = post.publishable.includes(locale)
@@ -233,7 +230,7 @@ const Editor = ({ post: initial, locale, onReload, onLocale }: { post: AdminPost
       return [{ l, working, was, revision: unchanged ? result.data.locales[l].revision : l === saved?.locale ? saved.revision : now.revisions[l] }]
     })
     setPost(result.data)
-    setRevisions(Object.fromEntries(LOCALES.map((l) => [l, kept.find((k) => k.l === l)?.revision ?? result.data.locales[l].revision])) as Record<Locale, number>)
+    setRevisions(byLocale((l) => kept.find((k) => k.l === l)?.revision ?? result.data.locales[l].revision))
     setBaseline(Object.fromEntries(kept.map((k) => [k.l, k.was])))
     setForms(Object.fromEntries(kept.map((k) => [k.l, k.working])))
   }

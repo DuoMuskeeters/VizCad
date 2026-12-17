@@ -412,11 +412,10 @@ export type MarketingKey = keyof typeof marketingTexts
 export type MarketingTexts = Readonly<Partial<Record<MarketingKey, string>>>
 
 const registry: Readonly<Record<string, TextDef>> = marketingTexts
-export const marketingKeys = Object.keys(marketingTexts) as ReadonlyArray<MarketingKey>
-
 export const isMarketingKey = (key: string): key is MarketingKey => Object.hasOwn(registry, key)
+export const marketingKeys: ReadonlyArray<MarketingKey> = Object.keys(marketingTexts).filter(isMarketingKey)
 
-export const textDef = (key: MarketingKey): TextDef => registry[key] as TextDef
+export const textDef = (key: MarketingKey): TextDef => marketingTexts[key]
 
 export const keysOfGroup = (group: TextGroup): ReadonlyArray<MarketingKey> => marketingKeys.filter((key) => textDef(key).group === group)
 

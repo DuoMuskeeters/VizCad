@@ -50,10 +50,11 @@ export const buildModel = (model: ParsedModel): Group => {
     if (data === undefined) return null
     let geometry = geometries.get(index)
     if (geometry === undefined) {
-      geometry = geometryOf(data)
+      const built = geometryOf(data)
       // Groups are in index (or vertex) units: three per triangle in both cases.
-      data.groups.forEach((group, i) => geometry!.addGroup(group.first * 3, group.count * 3, i))
-      geometries.set(index, geometry)
+      data.groups.forEach((group, i) => built.addGroup(group.first * 3, group.count * 3, i))
+      geometries.set(index, built)
+      geometry = built
     }
     const flat = data.normal === null
     const vertexColors = data.vertexColor !== null

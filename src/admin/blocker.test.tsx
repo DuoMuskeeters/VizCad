@@ -10,13 +10,12 @@ import { UiProvider } from '#/components/ui/UiProvider'
 import { I18nProvider } from '#/i18n'
 import { AdminApp } from './AdminApp'
 import { fixtureCmsFetch } from './fixture'
+import type { MarkdownEditorProps } from './MarkdownEditor.client'
+import { MarkdownEditorProvider } from './MarkdownEditorSlot'
 
-vi.mock('@tanstack/react-start', () => ({ createClientOnlyFn: <F,>(fn: F) => fn }))
-vi.mock('./MarkdownEditor.client', () => ({
-  default: ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) => (
-    <textarea aria-label={label} value={value} onChange={(e: Parameters<NonNullable<ComponentProps<'textarea'>['onChange']>>[0]) => onChange(e.target.value)} />
-  ),
-}))
+const PlainMarkdownEditor = ({ value, onChange, label }: MarkdownEditorProps) => (
+  <textarea aria-label={label} value={value} onChange={(e: Parameters<NonNullable<ComponentProps<'textarea'>['onChange']>>[0]) => onChange(e.target.value)} />
+)
 
 const mount = (path: string) => {
   vi.stubGlobal('fetch', fixtureCmsFetch('admin'))
@@ -26,7 +25,9 @@ const mount = (path: string) => {
     component: () => (
       <I18nProvider initialLocale="en">
         <UiProvider>
-          <Outlet />
+          <MarkdownEditorProvider component={PlainMarkdownEditor}>
+            <Outlet />
+          </MarkdownEditorProvider>
         </UiProvider>
       </I18nProvider>
     ),

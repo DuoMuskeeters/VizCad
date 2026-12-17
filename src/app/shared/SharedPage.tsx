@@ -9,7 +9,7 @@ import { InlineAlert } from '#/components/ui/Notice'
 import { PageHeader } from '#/components/ui/PageHeader'
 import { Skeleton } from '#/components/ui/Skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/Tabs'
-import { useI18n, type I18nKey } from '#/i18n'
+import { useI18n } from '#/i18n'
 import { formatBytes, formatDay, formatWhen, tileText } from '../files/format'
 import { ShareDialog, type ShareTarget } from '../files/ShareDialog'
 import { usePagedList } from '../usePagedList'
@@ -77,7 +77,7 @@ const WithMe = ({ workspaceId }: { workspaceId: string }) => {
             <DataListRow key={item.id}>
               <DataListPrimary
                 leading={<FileTile ext={tileText(item.extension)} />}
-                meta={[item.sharedBy ? t('shared.sharer', { name: item.sharedBy.displayName }) : null, t(`share.level.${item.level}` as I18nKey), formatBytes(item.size, locale)].filter(Boolean).join(' · ')}
+                meta={[item.sharedBy ? t('shared.sharer', { name: item.sharedBy.displayName }) : null, t(`share.level.${item.level}`), formatBytes(item.size, locale)].filter(Boolean).join(' · ')}
               >
                 <Link to="/app/files/$id" params={{ id: item.id }} className="rounded-sm font-medium text-text hover:underline">
                   {item.name}
@@ -87,7 +87,7 @@ const WithMe = ({ workspaceId }: { workspaceId: string }) => {
                 {item.sharedBy?.displayName ?? '–'}
               </DataListCell>
               <DataListCell desktopOnly>
-                <Badge>{t(`share.level.${item.level}` as I18nKey)}</Badge>
+                <Badge>{t(`share.level.${item.level}`)}</Badge>
               </DataListCell>
               <DataListCell desktopOnly>{item.expiresAt === null ? t('shared.noEnd') : formatDay(item.expiresAt, locale)}</DataListCell>
               <DataListCell className="flex justify-end">

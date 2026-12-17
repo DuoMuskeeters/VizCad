@@ -19,7 +19,7 @@ type ErrorBody = { code?: unknown; error?: unknown }
 const readBody = async (response: Response): Promise<ErrorBody> => {
   try {
     const body: unknown = await response.json()
-    return typeof body === 'object' && body !== null ? (body as ErrorBody) : {}
+    return typeof body === 'object' && body !== null ? (body) : {}
   } catch {
     return {}
   }

@@ -155,13 +155,23 @@ export default tseslint.config(
   { files: CORE, ignores: TESTS, rules: syntax('core-layering', 'error') },
   {
     files: ['src/**/*.{ts,tsx}'],
+    ignores: SERVER,
+    rules: {
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
     ignores: [...SERVER, ...TESTS],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', clientImports],
+      '@typescript-eslint/no-non-null-assertion': 'error',
       ...syntax('client-dynamic-import', 'error'),
-      ...syntax('includes-cast', 'warn'),
+      ...syntax('includes-cast', 'error'),
     },
   },
+  // Hot typed-array index loops under noUncheckedIndexedAccess (review-2 F16).
+  { files: ['src/viewer/worker/formats/**/*.ts'], rules: { '@typescript-eslint/no-non-null-assertion': 'off' } },
   {
     files: ['src/server/**'],
     ignores: TESTS,
@@ -198,5 +208,10 @@ export default tseslint.config(
       'max-lines': 'off',
       ...syntax('vi-mock-internal', 'warn'),
     },
+  },
+  {
+    files: TESTS,
+    ignores: SERVER,
+    rules: syntax('vi-mock-internal', 'error'),
   },
 )
