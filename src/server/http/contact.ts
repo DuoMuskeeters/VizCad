@@ -1,5 +1,5 @@
 import { Effect, type Layer, Result } from 'effect'
-import { LOCALES, type Locale } from '#/i18n/locales'
+import { isLocale, type Locale } from '#/i18n/locales'
 import { contactFailureOf } from '#/shared/contact'
 import { contactFailedPath, contactSentPath } from '#/shared/contactPaths'
 import type { AppError } from '../errors'
@@ -30,7 +30,7 @@ const readFormBody = (request: Request) =>
       )),
   )
 
-const localeOf = (value: unknown): Locale => (LOCALES as ReadonlyArray<unknown>).includes(value) ? (value as Locale) : 'en'
+const localeOf = (value: unknown): Locale => (isLocale(value) ? value : 'en')
 
 const redirect = (location: string) => new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store' } })
 

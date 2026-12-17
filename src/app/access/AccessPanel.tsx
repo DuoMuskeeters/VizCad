@@ -12,6 +12,7 @@ import { Skeleton } from '#/components/ui/Skeleton'
 import { SwitchRow } from '#/components/ui/Switch'
 import { useToast } from '#/components/ui/Toast'
 import { useI18n, type I18nKey } from '#/i18n'
+import { ACCESS_LEVELS } from '#/shared/domain'
 import type { FileAccessEntry, FileAccessList } from '#/shared/fileViews'
 import type { Call, MemberView } from '../api'
 import { failureKey } from '../errors'
@@ -23,7 +24,7 @@ const nowSeconds = () => Math.floor(Date.now() / 1000)
 const DEFAULT_DAYS = 30
 
 type Level = FileAccessEntry['level']
-const LEVELS: readonly Level[] = ['view', 'comment', 'download', 'edit']
+const LEVELS: readonly Level[] = ACCESS_LEVELS
 
 export type AccessTarget = { readonly kind: 'file'; readonly fileId: string } | { readonly kind: 'project'; readonly projectId: string }
 

@@ -11,7 +11,7 @@ import { isBanned } from './accountStatus'
 import type { AuthMailer } from './authOptions'
 import { Email } from './Email'
 import { googleUserInfo } from './googleProfile'
-import { LOCALES, type Locale } from '#/i18n/locales'
+import { isLocale, type Locale } from '#/i18n/locales'
 import { SIGNUP_LOCALE_HEADER } from '#/shared/legalTypes'
 import { recordSignupAcceptances } from '../programs/legalAcceptances'
 import * as DbLive from './Db.live'
@@ -81,7 +81,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
        */
       const onUserCreated = (userId: string, headers: Headers | undefined) => {
         const sent = headers?.get(SIGNUP_LOCALE_HEADER) ?? ''
-        const locale: Locale = (LOCALES as ReadonlyArray<string>).includes(sent) ? (sent as Locale) : localeFromHeader(headers?.get('accept-language'))
+        const locale: Locale = isLocale(sent) ? sent : localeFromHeader(headers?.get('accept-language'))
         return recordSignupAcceptances({ userId, locale }).pipe(
           Effect.provide(dbLayer),
           Effect.catch((error) => Effect.logError('legal acceptance failed').pipe(Effect.annotateLogs({ error: error._tag, operation: 'recordSignupAcceptances' }))),

@@ -8,22 +8,23 @@ import { type IdentityAction, matchIdentityRoute } from './authAllowlist'
 import { readBody } from './body'
 import { checkMutationRequest } from './csrf'
 import { handle, type RequestMeta } from './respond'
+import { DISPLAY_NAME_MAX, EMAIL_MAX, LINK_LIKE, ONE_LINE } from '#/shared/validation'
 
 /** `x-turnstile-token` carries the sign-up widget's token (it is not a field of the SDK's body). */
 export const TURNSTILE_HEADER = 'x-turnstile-token'
 
-const Target = Schema.Struct({ email: Schema.String.check(Schema.isMaxLength(254)) })
+const Target = Schema.Struct({ email: Schema.String.check(Schema.isMaxLength(EMAIL_MAX)) })
 
 /**
  * Sign-up display name: at most 64 characters, one line, no link-like text. The name is stored and shown
  * back in the UI; it is never put into outgoing mail.
  */
-const DisplayName = Schema.String.check(
-  Schema.isMaxLength(64),
-  Schema.isPattern(/^[^\r\n\u2028\u2029]*$/),
-  Schema.makeFilter((name) => !/:\/\/|www\./i.test(name)),
+export const DisplayName = Schema.String.check(
+  Schema.isMaxLength(DISPLAY_NAME_MAX),
+  Schema.isPattern(ONE_LINE),
+  Schema.makeFilter((name) => !LINK_LIKE.test(name)),
 )
-const SignUpBody = Schema.Struct({ email: Schema.String.check(Schema.isMaxLength(254)), name: DisplayName })
+const SignUpBody = Schema.Struct({ email: Schema.String.check(Schema.isMaxLength(EMAIL_MAX)), name: DisplayName })
 
 /** Same-site relative path only: `/x`, never `//host`, `/\host` or an absolute URL. */
 const RelativePath = Schema.String.check(Schema.isPattern(/^\/(?![/\\])[^\r\n]*$/), Schema.isMaxLength(2048))

@@ -1,15 +1,28 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  ACCESS_LEVELS,
+  FILE_ACCESS_SOURCES,
+  GUEST_LEVELS,
+  INVITABLE_ROLES,
+  LEGAL_KINDS,
+  LINK_LEVELS,
+  PROJECT_ACCESS_MODES,
+  WORKSPACE_KINDS,
+  WORKSPACE_ROLES,
+} from "../../shared/domain";
+import { LOCALES } from "../../i18n/locales";
 
-const workspaceKinds = ["personal", "company"] as const;
-const memberRoles = ["owner", "admin", "member", "commenter", "guest"] as const;
-const invitationRoles = ["admin", "member", "commenter"] as const;
+// The domain lists come from one module (A-F5); the CHECK constraints below are generated from them.
+const workspaceKinds = WORKSPACE_KINDS;
+const memberRoles = WORKSPACE_ROLES;
+const invitationRoles = INVITABLE_ROLES;
 const invitationStatuses = ["pending", "accepted", "rejected", "canceled"] as const;
-const projectModes = ["team", "restricted"] as const;
-const guestLevels = ["view", "comment", "download"] as const;
-const accessLevels = [...guestLevels, "edit"] as const;
-const linkLevels = ["view", "download"] as const;
-const fileAccessSources = ["uploader", "grant"] as const;
+const projectModes = PROJECT_ACCESS_MODES;
+const guestLevels = GUEST_LEVELS;
+const accessLevels = ACCESS_LEVELS;
+const linkLevels = LINK_LEVELS;
+const fileAccessSources = FILE_ACCESS_SOURCES;
 const actorKinds = ["user", "link", "system"] as const;
 const accessOutcomes = ["allowed", "denied"] as const;
 const migrationSources = ["file_shares", "file_invitations"] as const;
@@ -17,9 +30,9 @@ const migrationOutcomes = ["mapped", "ineligible", "quarantined"] as const;
 const uploadStatuses = ["pending", "completed", "expired", "rejected"] as const;
 export const derivativeStates = ["ready", "failed", "too_large"] as const;
 export const storageDeletionReasons = ["upload_rejected", "upload_expired", "upload_canceled", "purged", "trash_retention"] as const;
-export const cmsLocales = ["en", "tr", "de", "es", "fr"] as const;
+export const cmsLocales = LOCALES;
 export const cmsAssetMimes = ["image/webp", "image/png", "image/jpeg", "image/gif", "image/avif"] as const;
-export const legalKinds = ["privacy", "terms", "cookies", "subprocessors", "kvkk"] as const;
+export const legalKinds = LEGAL_KINDS;
 export const cachePurgeKinds = ["url", "host"] as const;
 export const securityEvents = ["sign_in_succeeded", "sign_in_failed", "password_reset_requested", "link_opened", "link_password_failed", "file_downloaded"] as const;
 

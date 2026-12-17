@@ -1,5 +1,8 @@
 import { Effect, type Layer, Schema } from 'effect'
-import { type Locale, localeFromHeader, locales } from '../emails/auth'
+import { localeFromHeader } from '../emails/auth'
+import { LOCALES, type Locale } from '#/i18n/locales'
+import { ACCESS_LEVELS, GUEST_LEVELS, INVITABLE_ROLES, LINK_LEVELS, PROJECT_ACCESS_MODES } from '#/shared/domain'
+import { EMAIL_MAX, isEmailAddress, ONE_LINE } from '#/shared/validation'
 import { type AppError, ResourceUnavailable, ValidationError } from '../errors'
 import { grantFileAccess, grantProjectAccess, listFileAccess, listProjectAccess, revokeFileAccess, revokeProjectAccess } from '../programs/access'
 import { listActivity, listFileActivity } from '../programs/activity'
@@ -35,18 +38,18 @@ export type AppServices = Db | Auth | Email | RateLimit | AppConfig | Entitlemen
 
 // Boundary schemas (docs/08 §1 "İstek sınırı"): every body is validated before a program runs.
 const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128))
-const OneLine = (max: number) => Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\r\n\u2028\u2029]*$/))
+const OneLine = (max: number) => Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(ONE_LINE))
 const Name = OneLine(80).check(Schema.isPattern(/\S/))
 const Description = Schema.NullOr(Schema.String.check(Schema.isMaxLength(2000)))
-const EmailAddress = Schema.String.check(Schema.isMaxLength(254), Schema.isPattern(/^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/))
-const InternalRole = Schema.Literals(['admin', 'member', 'commenter'])
-const Level = Schema.Literals(['view', 'comment', 'download', 'edit'])
-const GuestLevel = Schema.Literals(['view', 'comment', 'download'])
-const LinkLevel = Schema.Literals(['view', 'download'])
+export const EmailAddress = Schema.String.check(Schema.isMaxLength(EMAIL_MAX), Schema.makeFilter(isEmailAddress))
+const InternalRole = Schema.Literals(INVITABLE_ROLES)
+const Level = Schema.Literals(ACCESS_LEVELS)
+const GuestLevel = Schema.Literals(GUEST_LEVELS)
+const LinkLevel = Schema.Literals(LINK_LEVELS)
 const LinkPassword = Schema.String.check(Schema.isMinLength(8), Schema.isMaxLength(128))
-const AccessMode = Schema.Literals(['team', 'restricted'])
+const AccessMode = Schema.Literals(PROJECT_ACCESS_MODES)
 const Seconds = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxUnixSeconds }))
-const LocaleField = Schema.optional(Schema.Literals(locales))
+const LocaleField = Schema.optional(Schema.Literals(LOCALES))
 const FileSize = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }))
 const Count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100000 }))
 const MoveEffects = Schema.Struct({ links: Count, invitations: Count, guestGrants: Count, memberGrants: Count })

@@ -50,8 +50,6 @@ export const truncateIp = (ip: string | null | undefined) => {
 
 export const traceOf = (caller: Caller): Trace => ({ requestId: caller.requestId, ip: truncateIp(caller.ip), userAgent: truncateUserAgent(caller.userAgent) })
 
-export const internalRoles = ['owner', 'admin', 'member', 'commenter'] as const satisfies ReadonlyArray<WorkspaceRole>
-
 /** UTC Unix seconds from Effect's Clock (TestClock in tests). */
 export const nowSeconds = Clock.currentTimeMillis.pipe(Effect.map(millisToUnixSeconds))
 /** 2100-01-01T00:00:00Z: the largest timestamp any input may carry (a Date holds far more; stored values stay sane). */

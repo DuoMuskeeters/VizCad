@@ -1,6 +1,7 @@
-import { LOCALES, type Locale } from '#/i18n/locales'
+import { isLocale, type Locale } from '#/i18n/locales'
 import { textGroups, type TextGroup } from '#/i18n/marketing'
 import { SEO_PAGES, type SeoPage } from '#/shared/cmsTypes'
+import { isOneOf } from '#/shared/domain'
 
 /** Screens inside the `/admin/$` splat route. */
 export type AdminRoute =
@@ -20,7 +21,6 @@ export type AdminRoute =
   | { readonly screen: 'home' }
   | { readonly screen: 'missing' }
 
-const isLocale = (value: string | undefined): value is Locale => value !== undefined && (LOCALES as ReadonlyArray<string>).includes(value)
 
 const decode = (part: string) => {
   try {
@@ -41,7 +41,7 @@ export const parseAdminPath = (splat: string): AdminRoute => {
     return { screen: section }
   if (section === 'pages' && rest.length === 1) {
     const pageKey = rest[0] ?? ''
-    return (SEO_PAGES as ReadonlyArray<string>).includes(pageKey) ? { screen: 'page', pageKey: pageKey as SeoPage } : { screen: 'missing' }
+    return isOneOf(SEO_PAGES)(pageKey) ? { screen: 'page', pageKey } : { screen: 'missing' }
   }
   if (section === 'legal' && rest.length === 1) {
     const draftId = decode(rest[0] ?? '')
@@ -98,7 +98,7 @@ export const textsSearchOf = (search: string): TextsSearch => {
   const params = new URLSearchParams(search)
   const group = params.get('page') ?? ''
   return {
-    group: (textGroups as ReadonlyArray<string>).includes(group) ? (group as TextGroup) : 'shared',
+    group: isOneOf(textGroups)(group) ? group : 'shared',
     locale: localeOfSearch(search),
     missingOnly: params.get('missing') === '1',
   }

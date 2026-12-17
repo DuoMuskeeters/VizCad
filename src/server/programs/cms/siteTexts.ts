@@ -41,6 +41,7 @@ import type { Caller } from '../shared'
 import { nowSeconds, runBatch } from '../shared'
 import { requireConfigured } from './cache'
 import { groupsWhere } from './pagesPublic'
+import { isOneOf } from '#/shared/domain'
 
 const st = schema.siteTexts
 
@@ -155,7 +156,7 @@ export const publishTexts = Effect.fn('publishTexts')(function* (input: { readon
   const drafts = yield* db.use((d) =>
     d.select({ key: st.key }).from(st).where(and(eq(st.locale, input.locale), isNotNull(st.draftValue), groupsWhere([input.group]))),
   )
-  const known = drafts.map((row) => row.key).filter((key) => (keys as ReadonlyArray<string>).includes(key))
+  const known = drafts.map((row) => row.key).filter(isOneOf(keys))
   if (known.length === 0) return { published: 0, purgeTargets: 0, host: false, purge: null } satisfies TextsPublished
   // An empty draft deletes the row; in a live locale a required key without a code translation would then show English
   // on an indexable page (§6.2). Refuse it like setPageLive refuses an incomplete page.

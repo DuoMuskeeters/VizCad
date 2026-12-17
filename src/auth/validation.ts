@@ -1,23 +1,20 @@
 import type { I18nKey } from '#/i18n'
+import { DISPLAY_NAME_MAX, isEmailAddress, LINK_LIKE, ONE_LINE } from '#/shared/validation'
 
 export const MIN_PASSWORD = 8
 export const MAX_PASSWORD = 128
-export const MAX_NAME = 64
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const MAX_NAME = DISPLAY_NAME_MAX
 
-/** Same rules as the server's DisplayName: at most 64 chars, one line, no link-like text. */
+/** The server's DisplayName rules (src/shared/validation.ts; validation.test.ts pins the two together), plus required. */
 export const validateName = (value: string): I18nKey | null => {
   const name = value.trim()
   if (name === '') return 'auth.signUp.nameRequired'
   if (name.length > MAX_NAME) return 'auth.signUp.nameTooLong'
-  if (/[\r\n\u2028\u2029]/.test(value) || /:\/\/|www\./i.test(name)) return 'auth.signUp.nameInvalid'
+  if (!ONE_LINE.test(value) || LINK_LIKE.test(name)) return 'auth.signUp.nameInvalid'
   return null
 }
 
-export const validateEmail = (value: string): I18nKey | null => {
-  const email = value.trim()
-  return email.length > 0 && email.length <= 254 && EMAIL.test(email) ? null : 'auth.signUp.emailInvalid'
-}
+export const validateEmail = (value: string): I18nKey | null => (isEmailAddress(value) ? null : 'auth.signUp.emailInvalid')
 
 export const validateNewPassword = (value: string): I18nKey | null => {
   if (value.length < MIN_PASSWORD) return 'auth.signUp.passwordTooShort'

@@ -11,6 +11,7 @@ import { readBody } from './body'
 import { checkMutationRequest, checkReadRequest } from './csrf'
 import { deliveryResponse } from './files'
 import { handle, type RequestMeta } from './respond'
+import { isOneOf } from '#/shared/domain'
 
 export type ShareServices = Db | AppConfig | Storage | RateLimit | Turnstile | Entitlements
 
@@ -23,7 +24,7 @@ export const LINK_ROUTES = { get: [...DELIVERIES, 'scene'], post: ['resolve', 'p
 const DELIVERY_PATH = new RegExp(`^/s/([^/]+)/(${DELIVERIES.join('|')})$`)
 const SCENE_PATH = /^\/s\/([^/]+)\/scene$/
 const API_PREFIX = '/api/s/'
-const isPostRoute = (name: string): name is (typeof LINK_ROUTES.post)[number] => (LINK_ROUTES.post as ReadonlyArray<string>).includes(name)
+const isPostRoute = isOneOf(LINK_ROUTES.post)
 
 const Token = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))
 const ResolveBody = Schema.Struct({ token: Token })

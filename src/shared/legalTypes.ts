@@ -5,13 +5,14 @@
  */
 import { LOCALES, type Locale } from '#/i18n/locales'
 import { type LegalKind, legalKinds } from './marketingRoutes'
+import { isOneOf } from '#/shared/domain'
 
 export { type LegalKind, legalKinds }
 
 /** Locales a document exists in: `kvkk` (Turkish law 6698, art. 10) only in `tr`, the rest in every locale. */
 export const legalLocalesOf = (kind: LegalKind): ReadonlyArray<Locale> => (kind === 'kvkk' ? ['tr'] : LOCALES)
 
-export const isLegalKind = (value: string): value is LegalKind => (legalKinds as ReadonlyArray<string>).includes(value)
+export const isLegalKind = isOneOf(legalKinds)
 
 /**
  * Documents whose text names the data controller: they cannot be published while `legal.controller` is unset (K10,

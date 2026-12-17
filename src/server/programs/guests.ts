@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
-import type { Locale } from '../emails/auth'
+import type { Locale } from '#/i18n/locales'
 import {
   EmailUnverified,
   GuestLimitReached,

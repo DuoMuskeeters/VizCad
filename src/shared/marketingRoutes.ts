@@ -4,6 +4,7 @@
  * cached is also purged. Plain TypeScript: no Effect, no React, safe in the Worker entry chunk.
  */
 import { LOCALES, type Locale } from '#/i18n/locales'
+import { isOneOf, LEGAL_KINDS } from '#/shared/domain'
 
 export { LOCALES, type Locale }
 
@@ -30,14 +31,14 @@ export const pagePaths = {
   contact: '/contact',
 } as const satisfies Partial<Record<PageKey, string>>
 
-export const legalKinds = ['privacy', 'terms', 'cookies', 'subprocessors', 'kvkk'] as const
+export const legalKinds = LEGAL_KINDS
 export type LegalKind = (typeof legalKinds)[number]
 
 /** Locales that take a URL prefix (K1): every locale but `en`. */
 export const prefixLocales = ['tr', 'de', 'es', 'fr'] as const satisfies ReadonlyArray<Locale>
 export type PrefixLocale = (typeof prefixLocales)[number]
 
-const isPrefixLocale = (value: string): value is PrefixLocale => (prefixLocales as ReadonlyArray<string>).includes(value)
+const isPrefixLocale = isOneOf(prefixLocales)
 
 /**
  * `params.parse` of the `{-$locale}` route. No segment is `en`; a lowercase prefix locale is that locale. Anything else

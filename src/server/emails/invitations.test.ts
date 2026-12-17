@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { locales } from './auth'
+import { LOCALES as locales } from '#/i18n/locales'
 import { invitationEmail } from './invitations'
 
 describe('invitationEmail', () => {
