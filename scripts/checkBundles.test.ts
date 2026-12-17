@@ -58,8 +58,9 @@ describe('measureBundles', () => {
   it('measures each graph from a build', async () => {
     mkdirSync(join(dist, 'client/assets'), { recursive: true })
     mkdirSync(join(dist, 'server/assets'), { recursive: true })
-    writeFileSync(join(dist, 'client/assets/Viewer.client-a.js'), 'export const v=1')
+    writeFileSync(join(dist, 'client/assets/Viewer.client-a.js'), 'import"./three.core-b.js";import"./dep-d.js";export const lazy=()=>import("./tools-h.js")')
     writeFileSync(join(dist, 'client/assets/three.core-b.js'), 'export const t=1')
+    writeFileSync(join(dist, 'client/assets/tools-h.js'), 'export const tool=1')
     writeFileSync(join(dist, 'client/assets/index-c.js'), 'import"./dep-d.js"')
     writeFileSync(join(dist, 'client/assets/dep-d.js'), '')
     writeFileSync(join(dist, 'server/index.js'), 'export{default}from"./assets/worker-entry-e.js"')
@@ -72,7 +73,7 @@ describe('measureBundles', () => {
     const result = await measureBundles(dist)
     if ('error' in result) throw new Error(result.error)
     expect(result.map((check) => [check.label.split(' (')[0], check.files.map((file) => file.slice(dist.length + 1))])).toEqual([
-      ['viewer chunk', ['client/assets/Viewer.client-a.js', 'client/assets/three.core-b.js']],
+      ['viewer graph', ['client/assets/Viewer.client-a.js', 'client/assets/three.core-b.js']],
       ['Worker bundle', ['server/assets/_tanstack-start-manifest_v-g.js', 'server/assets/lazy-f.js', 'server/assets/worker-entry-e.js', 'server/index.js']],
       ['server entry graph', ['server/index.js', 'server/assets/worker-entry-e.js']],
       ['client entry graph', ['client/assets/index-c.js', 'client/assets/dep-d.js']],

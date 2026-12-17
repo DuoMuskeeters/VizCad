@@ -3,8 +3,9 @@
  * V-F4, V-F5). Usage: `pnpm size:bundles` (node scripts/checkBundles.ts [--verbose] [--dist=dist]). Exit code 1 when a
  * budget is broken, or when a measurement finds nothing (the build format changed: a false pass).
  *
- * - Viewer chunk (brotli, the bytes on the wire): `Viewer.client` + `three.core`, which the viewer loads at once.
- *   docs/11 §6 set 160 KB gzip; brotli since 2026-12-17 to match the marketing check.
+ * - Viewer graph (brotli, the bytes on the wire): static import closure of `Viewer.client-*`, minus chunks already in
+ *   the root client entry graph (automatically covers `three.core` and shared viewer deps even if Rollup renames them).
+ *   docs/11 §6 set 160 KB gzip for the core chunks; brotli since 2026-12-17 to match the marketing check.
  * - Worker bundle (gzip): every `.js`/`.wasm` under `dist/server`, the code Wrangler uploads. The Free plan refuses an
  *   upload over 3 MB gzip, so the ceiling keeps a warning margin well below it.
  * - Server entry graph (gzip): what `dist/server/index.js` evaluates on every isolate start through static imports,
@@ -21,13 +22,13 @@ import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { routeAssets } from './checkMarketingJs.ts'
 
 export const BUDGETS_KB = {
-  viewerBrotli: 134,
+  viewerBrotli: 215,
   workerGzip: 1700,
   serverEntryGzip: 225,
   clientEntryBrotli: 115,
 } as const
 /** Anything smaller means the script measured the wrong files. */
-const FLOORS_KB = { viewer: 50, worker: 500, serverEntry: 20, clientEntry: 40 } as const
+const FLOORS_KB = { viewer: 100, worker: 500, serverEntry: 20, clientEntry: 40 } as const
 
 const brotli = (bytes: Buffer) => brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length
 const gzip = (bytes: Buffer) => gzipSync(bytes, { level: 9 }).length
@@ -86,7 +87,6 @@ export const measureBundles = async (dist: string): Promise<ReadonlyArray<Check>
   const sum = (files: ReadonlyArray<string>, size: (bytes: Buffer) => number) => files.reduce((total, file) => total + size(readFileSync(file)), 0)
   const read = (path: string) => readFileSync(path, 'utf8')
 
-  const viewer = filesUnder(client, /^(Viewer\.client|three\.core)-.*\.js$/)
   const worker = filesUnder(server, /\.(js|mjs|wasm)$/)
   const serverEntry = staticClosure([entry], read)
 
@@ -97,9 +97,12 @@ export const measureBundles = async (dist: string): Promise<ReadonlyArray<Check>
     routeAssets(module.tsrStartManifest(), ['__root__']).map((name) => join(client, name)),
     read,
   )
+  const clientEntrySet = new Set(clientEntry)
+  const viewerEntry = filesUnder(client, /^Viewer\.client-.*\.js$/)
+  const viewer = staticClosure(viewerEntry, read).filter((file) => !clientEntrySet.has(file))
 
   return [
-    { label: 'viewer chunk (Viewer.client + three.core)', bytes: sum(viewer, brotli), unit: 'brotli', budgetKb: BUDGETS_KB.viewerBrotli, floorKb: FLOORS_KB.viewer, files: viewer },
+    { label: 'viewer graph (Viewer.client minus root)', bytes: sum(viewer, brotli), unit: 'brotli', budgetKb: BUDGETS_KB.viewerBrotli, floorKb: FLOORS_KB.viewer, files: viewer },
     { label: 'Worker bundle (dist/server .js/.wasm)', bytes: sum(worker, gzip), unit: 'gzip', budgetKb: BUDGETS_KB.workerGzip, floorKb: FLOORS_KB.worker, files: worker },
     { label: 'server entry graph (static imports of index.js)', bytes: sum(serverEntry, gzip), unit: 'gzip', budgetKb: BUDGETS_KB.serverEntryGzip, floorKb: FLOORS_KB.serverEntry, files: serverEntry },
     { label: 'client entry graph (root route, static imports)', bytes: sum(clientEntry, brotli), unit: 'brotli', budgetKb: BUDGETS_KB.clientEntryBrotli, floorKb: FLOORS_KB.clientEntry, files: clientEntry },
