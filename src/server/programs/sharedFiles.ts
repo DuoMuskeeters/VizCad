@@ -8,7 +8,7 @@ import { Db } from '../services/Db'
 import { decodeCursor, encodeCursor } from './activity'
 import { fileGrantsOf, loadScope, scopedInput } from './fileContext'
 import { toUnixSeconds } from '../time'
-import { type Caller } from './shared'
+import type { Caller } from './ids'
 
 const isLevel = isOneOf(ACCESS_LEVELS)
 

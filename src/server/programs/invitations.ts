@@ -7,7 +7,7 @@ import { Db } from '../services/Db'
 import { normalizeEmail } from './invitationMail'
 import { tokenDigest } from './guests'
 import { toUnixSeconds } from '../time'
-import { type Caller, nowSeconds } from './shared'
+import { type Caller, nowSeconds } from './ids'
 
 /** `member`: by invitation id (the `/invite/<id>` link). `guest`: by link token (`/guest-invite/<token>`). */
 export type InvitationRef = { readonly kind: 'member'; readonly invitationId: string } | { readonly kind: 'guest'; readonly token: string }

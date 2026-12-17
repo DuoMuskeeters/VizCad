@@ -8,9 +8,12 @@ import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { loadScope } from './fileContext'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import {
-  activity, authorize, type Caller, guard, loadProject, newId, nowSeconds, opt, permissionActor, projectForPermission, requireMembership, runBatch, stillRole,
-} from './shared'
+import { activity } from './activity'
+import { authorize, opt, permissionActor, projectForPermission } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newId, nowSeconds } from './ids'
+import { loadProject } from './loaders'
+import { requireMembership, stillRole } from './tenancy/membership'
 
 export type AccessMode = 'team' | 'restricted'
 

@@ -27,7 +27,7 @@ import { createLegalDraft, discardLegalDraft, listLegal, previewLegal, publishLe
 import { listPages, publishPageSeo, savePageSeoDraft, setPageLive } from '../programs/cms/pages'
 import { getSettings, saveSettings } from '../programs/cms/settings'
 import { discardTextDrafts, listSiteTexts, publishTexts, saveTextDrafts } from '../programs/cms/siteTexts'
-import type { Caller } from '../programs/shared'
+import type { Caller } from '../programs/ids'
 import { AppConfig } from '../services/AppConfig'
 import type { Auth } from '../services/Auth'
 import type { Cache } from '../services/Cache'

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { Effect, Layer } from 'effect'
 import * as schema from '../db/schema'
-import type { Caller } from '../programs/shared'
+import type { Caller } from '../programs/ids'
 import * as AppConfig from '../services/AppConfig'
 import * as Auth from '../services/Auth'
 import * as Background from '../services/Background'

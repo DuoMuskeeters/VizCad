@@ -13,7 +13,7 @@ import { listSharedByMe, listSharedWithMe } from '../programs/sharedFiles'
 import { drainStorageDeletions, enqueueDeletion } from '../programs/storageCleanup'
 import { purgeExpiredTrash, purgeFile, trashFile } from '../programs/trash'
 import { putThumbnail } from '../programs/delivery'
-import { runBatch } from '../programs/shared'
+import { runBatch } from '../programs/batch'
 import { png } from '../testing/images'
 
 /**

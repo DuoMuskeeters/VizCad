@@ -7,9 +7,10 @@ import { decidePermission, type FileGrant, type PermissionAction, type Permissio
 import type { FileView, GuestFileView, PersonName } from '../../shared/fileViews'
 import { type Database, Db } from '../services/Db'
 import { toUnixSeconds } from '../time'
-import {
-  type Caller, fileForPermission, fileGrantOf, loadProject, nowSeconds, opt, permissionActor, projectForPermission, projectGrantOf, projectStill, requireMembership,
-} from './shared'
+import { fileForPermission, opt, permissionActor, projectForPermission } from './authorize'
+import { type Caller, nowSeconds } from './ids'
+import { fileGrantOf, loadProject, projectGrantOf, projectStill } from './loaders'
+import { requireMembership } from './tenancy/membership'
 
 export type FullFileRow = typeof schema.files.$inferSelect
 

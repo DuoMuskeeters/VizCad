@@ -6,7 +6,12 @@ import type { VersionEntry } from '../../shared/fileViews'
 import { Db } from '../services/Db'
 import { openFile, personOf, summarySelect } from './fileContext'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import { activity, authorize, type Caller, guard, newUlid, runBatch, snapshotCurrentVersion, stillRole } from './shared'
+import { activity } from './activity'
+import { authorize } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid } from './ids'
+import { snapshotCurrentVersion } from './loaders'
+import { stillRole } from './tenancy/membership'
 
 /** The version history, newest first: the current version as `current`, then the snapshots (docs/09 §5.2). Internal roles only. */
 export const listVersions = Effect.fn('listVersions')(function* (caller: Caller, input: { readonly workspaceId: string; readonly fileId: string }) {

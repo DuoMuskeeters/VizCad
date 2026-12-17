@@ -6,11 +6,14 @@ import { decidePermission } from '../permissions'
 import { INTERNAL_ROLES } from '#/shared/domain'
 import type { CommentPage, CommentView } from '../../shared/fileViews'
 import { Db } from '../services/Db'
-import { decodeCursor, encodeCursor } from './activity'
+import { decodeCursor, encodeCursor, activity } from './activity'
 import { currentVersionOf, openFile } from './fileContext'
 import { StoredAnchor, type CommentAnchor } from '../scene'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import { activity, authorize, type Caller, guard, newUlid, runBatch, stillRole } from './shared'
+import { authorize } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid } from './ids'
+import { stillRole } from './tenancy/membership'
 
 /** Longest comment (docs/09 §6). The text is plain; the client renders it as text, never as HTML. */
 export const MAX_COMMENT_LENGTH = 4000

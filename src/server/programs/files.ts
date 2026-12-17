@@ -11,9 +11,11 @@ import {
   fileGrantsOf, guestView, internalView, loadScope, openFile, scopedInput, summarySelect, type SummaryRow,
 } from './fileContext'
 import { fromUnixSeconds } from '../time'
-import {
-  activity, authorize, type Caller, guard, newUlid, opt, projectForPermission, requireMembership, runBatch, stillRole,
-} from './shared'
+import { activity } from './activity'
+import { authorize, opt, projectForPermission } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid } from './ids'
+import { requireMembership, stillRole } from './tenancy/membership'
 
 type FileFilter = 'all' | 'recent' | 'starred' | 'mine'
 export type FileSort = 'updated' | 'created' | 'name' | 'size'

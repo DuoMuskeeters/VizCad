@@ -270,7 +270,7 @@ describe('server code', () => {
  * layering"). Today's violations are listed in ALLOWED; A-F3 (docs/reviews/2026-12-07/review-2-architecture.md F3)
  * moves them out. The list may only shrink: a fixed entry must be removed, or this test fails.
  */
-const CORE = ['files', 'comments', 'links', 'shareLinks', 'shared', 'sharedFiles', 'versions', 'trash', 'uploads', 'move', 'scenes', 'delivery', 'derivatives', 'fileContext', 'activity'].map(
+const CORE = ['files', 'comments', 'links', 'shareLinks', 'sharedFiles', 'versions', 'trash', 'uploads', 'move', 'scenes', 'delivery', 'derivatives', 'fileContext', 'activity', 'ids', 'authorize', 'batch', 'loaders'].map(
   (name) => `src/server/programs/${name}.ts`,
 )
 const ALLOWED: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -281,7 +281,6 @@ const ALLOWED: Readonly<Record<string, ReadonlyArray<string>>> = {
   'src/server/programs/move.ts': ['tenancy tables'],
   'src/server/programs/scenes.ts': ['Entitlements'],
   'src/server/programs/shareLinks.ts': ['Entitlements', 'tenancy tables'],
-  'src/server/programs/shared.ts': ['tenancy tables'],
   'src/server/programs/trash.ts': ['Entitlements', 'defaultPlan'],
   'src/server/programs/uploads.ts': ['Entitlements'],
 }

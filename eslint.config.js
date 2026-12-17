@@ -25,7 +25,7 @@ const SERVER = ['src/server/**', 'src/server.ts']
 const EFFECT_FREE = ['src/server/services/EdgeCache.ts', 'src/server/services/D1Health.ts', 'src/server/durable/**', 'src/server.ts']
 // Core knows only workspaceId and a permission result (CLAUDE.md "Domain layering").
 const CORE = [
-  'src/server/programs/{files,comments,links,shareLinks,shared,sharedFiles,versions,trash,uploads,move,scenes,delivery,derivatives,fileContext,activity}.ts',
+  'src/server/programs/{files,comments,links,shareLinks,sharedFiles,versions,trash,uploads,move,scenes,delivery,derivatives,fileContext,activity,ids,authorize,batch,loaders}.ts',
 ]
 
 /** One `no-restricted-syntax` alias per selector group, so each group has its own severity and count. */

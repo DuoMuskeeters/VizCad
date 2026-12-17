@@ -11,7 +11,7 @@ import { Db } from '../../services/Db'
 import * as DbMemory from '../../services/Db.memory'
 import { rows, T0 } from '../../testing/fixtures'
 import { drainCachePurges, enqueuePurges, LATE_PURGE_SECONDS, MAX_ATTEMPTS } from '../cachePurges'
-import { runBatch } from '../shared'
+import { runBatch } from '../batch'
 import { clearPurges, listPurges, PURGE_HISTORY_SIZE, purgeUrls, retryPurges } from './cache'
 
 const site = new URL('https://vizcad.test')

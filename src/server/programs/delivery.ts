@@ -14,7 +14,10 @@ import { recordDenied, recordDelivery } from './audit'
 import { can, currentVersionOf, openFile } from './fileContext'
 import { drainStorageDeletions, reserveKey } from './storageCleanup'
 import { fromUnixSeconds } from '../time'
-import { authorize, type Caller, guard, newUlid, opt, runBatch, stillRole, traceOf, type Trace } from './shared'
+import { authorize, opt } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid, traceOf, type Trace } from './ids'
+import { stillRole } from './tenancy/membership'
 
 /** What the HTTP layer sends: a status, headers, and the bytes (a stream for content, bytes for a thumbnail). */
 export interface Delivery {

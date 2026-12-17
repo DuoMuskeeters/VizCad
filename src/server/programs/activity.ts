@@ -2,11 +2,43 @@ import { and, desc, eq, lt, or } from 'drizzle-orm'
 import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { ValidationError } from '../errors'
-import { Db } from '../services/Db'
-import type { FileActivityPage } from '../../shared/fileViews'
-import { openFile } from './fileContext'
+import { type Database, Db } from '../services/Db'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import { authorize, type Caller, maxUnixSeconds, nowSeconds, permissionActor, requireMembership } from './shared'
+import type { FileActivityPage } from '../../shared/fileViews'
+import { authorize, permissionActor } from './authorize'
+import { openFile } from './fileContext'
+import { type Caller, maxUnixSeconds, nowSeconds } from './ids'
+import { requireMembership } from './tenancy/membership'
+
+export interface ActivityInput {
+  readonly workspaceId: string
+  /** `null` for work the system does on its own (cron): the row is written with `actorKind = 'system'`. */
+  readonly caller: Caller | null
+  readonly targetKind: 'workspace' | 'member' | 'invitation' | 'guest_invitation' | 'project' | 'file'
+  readonly targetId: string
+  readonly action: string
+  readonly at: number
+}
+
+/**
+ * The activity row (docs/08 §2 `access_log`) for a state change; goes into the same batch as the change, so a
+ * failed transition writes no activity. Only ids and fixed action names, never names, emails or tokens.
+ */
+export const activity = (d: Database, input: ActivityInput, id: string) =>
+  d.insert(schema.accessLog).values({
+    id,
+    workspaceId: input.workspaceId,
+    actorKind: input.caller === null ? 'system' : 'user',
+    actorUserId: input.caller?.userId ?? null,
+    linkId: null,
+    targetKind: input.targetKind,
+    targetId: input.targetId,
+    action: input.action,
+    outcome: 'allowed',
+    requestId: input.caller?.requestId ?? 'cron',
+    createdAt: fromUnixSeconds(input.at),
+    reason: null,
+  })
 
 /** Keyset cursor `<createdAt>.<id>`: stable under concurrent inserts, never an offset. */
 export const encodeCursor = (createdAt: number, id: string) => `${createdAt}.${id}`

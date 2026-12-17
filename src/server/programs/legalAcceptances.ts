@@ -15,7 +15,7 @@ import { ACCEPTED_AT_SIGNUP, type LegalKind } from '#/shared/legalTypes'
 import * as schema from '../db/schema'
 import { Db } from '../services/Db'
 import { fromUnixSeconds } from '../time'
-import { nowSeconds } from './shared'
+import { nowSeconds } from './ids'
 
 const ld = schema.legalDocuments
 

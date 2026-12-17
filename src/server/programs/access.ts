@@ -9,9 +9,12 @@ import type { FileAccessEntry, FileAccessList } from '../../shared/fileViews'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import {
-  activity, authorize, type Caller, fileForPermission, fileGrantOf, guard, loadFile, loadProject, newId, nowSeconds, opt, permissionActor, projectForPermission, projectGrantOf, projectStill, requireMembership, runBatch, stillRole,
-} from './shared'
+import { activity } from './activity'
+import { authorize, fileForPermission, opt, permissionActor, projectForPermission } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newId, nowSeconds } from './ids'
+import { fileGrantOf, loadFile, loadProject, projectGrantOf, projectStill } from './loaders'
+import { requireMembership, stillRole } from './tenancy/membership'
 
 /** The recipient's role in the workspace, or MemberUnavailable. */
 export const memberRole = Effect.fnUntraced(function* (workspaceId: string, userId: string) {

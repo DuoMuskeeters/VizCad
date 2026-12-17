@@ -16,9 +16,11 @@ import { Entitlements } from '../services/Entitlements'
 import { authorizeGrant, checkExpiry, fileContext, memberRole, projectContext } from './access'
 import { limitInvites, normalizeEmail, sendInvitation } from './invitationMail'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import {
-  accountOf, activity, authorize, type Caller, guard, liveGuestScope, mergeGuestGrant, newId, notSuspended, nowSeconds, runBatch, stillRole,
-} from './shared'
+import { activity } from './activity'
+import { authorize } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newId, nowSeconds } from './ids'
+import { accountOf, liveGuestScope, mergeGuestGrant, notSuspended, stillRole } from './tenancy/membership'
 
 export type GuestLevel = 'view' | 'comment' | 'download'
 export type GuestTarget = { readonly fileId: string } | { readonly projectId: string }

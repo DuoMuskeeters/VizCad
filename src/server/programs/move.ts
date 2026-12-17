@@ -5,9 +5,12 @@ import { WriteConflict } from '../errors'
 import { Db } from '../services/Db'
 import { openFile } from './fileContext'
 import { fromUnixSeconds } from '../time'
-import {
-  activity, authorize, type Caller, guard, loadProject, newUlid, opt, projectGrantOf, projectStill, runBatch, stillRole,
-} from './shared'
+import { activity } from './activity'
+import { authorize, opt } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid } from './ids'
+import { loadProject, projectGrantOf, projectStill } from './loaders'
+import { stillRole } from './tenancy/membership'
 
 /** What a move into a restricted project takes away (docs/08 §4 step 5, docs/09 §5.4). All zero for any other target. */
 export interface MoveEffects {

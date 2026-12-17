@@ -4,7 +4,8 @@ import * as schema from '../db/schema'
 import { Db, type Database } from '../services/Db'
 import { Storage } from '../services/Storage'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import { isolated, runBatch, nowSeconds } from './shared'
+import { isolated, runBatch } from './batch'
+import { nowSeconds } from './ids'
 
 type DeletionReason = (typeof schema.storageDeletionReasons)[number]
 

@@ -4,7 +4,8 @@ import * as schema from '../db/schema'
 import { Db } from '../services/Db'
 import { defaultPlan, Entitlements } from '../services/Entitlements'
 import { fromUnixSeconds } from '../time'
-import { isolated, nowSeconds } from './shared'
+import { isolated } from './batch'
+import { nowSeconds } from './ids'
 
 const DAY = 24 * 60 * 60
 const PRUNE_BATCH = 1000

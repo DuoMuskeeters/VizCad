@@ -26,7 +26,8 @@ import { AssetInUse, AssetUnavailable, ContentConflict, InvalidAsset, PayloadToo
 import { type Database, Db } from '../../services/Db'
 import { Storage } from '../../services/Storage'
 import { fromUnixSeconds, toUnixSeconds } from '../../time'
-import { guard, newUlid, nowSeconds, runBatch } from '../shared'
+import { guard, runBatch } from '../batch'
+import { newUlid, nowSeconds } from '../ids'
 import type { Actor } from './posts'
 
 const ca = schema.cmsAssets

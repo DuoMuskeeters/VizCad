@@ -17,9 +17,11 @@ import { Entitlements } from '../services/Entitlements'
 import { memberRole } from './access'
 import { limitInvites, normalizeEmail, sendInvitation } from './invitationMail'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import {
-  accountOf, activity, authorize, type Caller, guard, liveGuestScope, newId, notSuspended, nowSeconds, permissionActor, requireMembership, runBatch, stillRole,
-} from './shared'
+import { activity } from './activity'
+import { authorize, permissionActor } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newId, nowSeconds } from './ids'
+import { accountOf, liveGuestScope, notSuspended, requireMembership, stillRole } from './tenancy/membership'
 
 type InternalRole = 'admin' | 'member' | 'commenter'
 

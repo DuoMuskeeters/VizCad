@@ -13,9 +13,12 @@ import {
 } from '../../shared/fileTypes'
 import { drainStorageDeletions, enqueueDeletion } from './storageCleanup'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import {
-  activity, authorize, type Caller, fileForPermission, fileGrantOf, guard, loadProject, newUlid, nowSeconds, permissionActor, projectForPermission, projectGrantOf, projectStill, requireMembership, runBatch, snapshotCurrentVersion, stillRole,
-} from './shared'
+import { activity } from './activity'
+import { authorize, fileForPermission, permissionActor, projectForPermission } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, newUlid, nowSeconds } from './ids'
+import { fileGrantOf, loadProject, projectGrantOf, projectStill, snapshotCurrentVersion } from './loaders'
+import { requireMembership, stillRole } from './tenancy/membership'
 
 /** The one content type of every presigned upload; the file's real type comes from its extension and bytes. */
 export const UPLOAD_CONTENT_TYPE = 'application/octet-stream'

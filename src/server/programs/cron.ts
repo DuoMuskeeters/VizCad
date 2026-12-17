@@ -13,7 +13,7 @@ import { expireDerivativeSessions } from './derivatives'
 import { DRAIN_MAX_CALLS, drainCachePurges } from './cachePurges'
 import { pruneContactMessages, retryContactEmails } from './contact'
 import { pruneExpiredSessions } from './sessionCleanup'
-import { causeTag } from './shared'
+import { causeTag } from './batch'
 
 /** Must match `triggers.crons` in wrangler.jsonc (top level; `env.production` overrides it with an empty list before the cutover). */
 export const HOURLY = '0 * * * *'

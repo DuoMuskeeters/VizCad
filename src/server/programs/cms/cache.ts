@@ -9,7 +9,8 @@ import { Cache, CacheErrorReason, siteUrlOf } from '../../services/Cache'
 import { type Database, Db } from '../../services/Db'
 import { toUnixSeconds } from '../../time'
 import { countIntoLog, DRAIN_MAX_CALLS, drainCachePurges, enqueuePurges, MAX_ATTEMPTS, PUBLISH_MAX_CALLS } from '../cachePurges'
-import { nowSeconds, runBatch } from '../shared'
+import { runBatch } from '../batch'
+import { nowSeconds } from '../ids'
 
 /**
  * Admin cache operations behind `/api/cms` (docs/12 §3.2, §9 "Önbellek"): the purge queue, its drain, and manual

@@ -1,6 +1,6 @@
 import { Effect, Option } from 'effect'
 import { Unauthenticated } from '../errors'
-import type { Caller } from '../programs/shared'
+import type { Caller } from '../programs/ids'
 import { Auth } from '../services/Auth'
 
 /**

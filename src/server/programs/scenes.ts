@@ -16,7 +16,9 @@ import { Entitlements } from '../services/Entitlements'
 import { authorizeDelivery, workspaceOfFile } from './delivery'
 import { can, currentVersionOf, openFile } from './fileContext'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import { guard, newUlid, runBatch, stillRole, type Caller } from './shared'
+import { guard, runBatch } from './batch'
+import { newUlid, type Caller } from './ids'
+import { stillRole } from './tenancy/membership'
 
 /** `scene.updated` goes into the activity at most this often per file (§3.1: not every colour change). */
 export const SCENE_ACTIVITY_SECONDS = 10 * 60

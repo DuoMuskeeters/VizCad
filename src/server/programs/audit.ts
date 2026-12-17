@@ -2,7 +2,8 @@ import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { auditId, proofKey } from '../shareCrypto'
 import { fromUnixSeconds } from '../time'
-import { newUlid, runBatch, type Trace } from './shared'
+import { runBatch } from './batch'
+import { newUlid, type Trace } from './ids'
 
 /** Who a delivery or link event is attributed to. Users by id, links by link id (never by token). */
 export type AuditActor =

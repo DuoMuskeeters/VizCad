@@ -6,7 +6,7 @@ import { Background } from '../services/Background'
 import { Email } from '../services/Email'
 import { Entitlements } from '../services/Entitlements'
 import { RateLimit } from '../services/RateLimit'
-import type { Caller } from './shared'
+import type { Caller } from './ids'
 
 const DAY = 24 * 60 * 60
 

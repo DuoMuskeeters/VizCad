@@ -14,7 +14,7 @@ import { MemoryStorageControl, Storage } from '../services/Storage'
 import { programLayer, rows, seedFile, seedUser, seedWorkspace, T0 } from '../testing/fixtures'
 import { DAILY, runCron, runJobs } from './cron'
 import { drainStorageDeletions, enqueueDeletion } from './storageCleanup'
-import { runBatch } from './shared'
+import { runBatch } from './batch'
 import { purgeExpiredTrash } from './trash'
 
 /** Review 2026-12-07 S-F3 / V-F2: one poisoned row or one failing job never stops the rest, and a failure is visible. */
@@ -85,7 +85,7 @@ describe('cron isolation', () => {
 })
 
 /**
- * Every job loop over rows runs each item through `isolated` (programs/shared.ts). A loop over pages or rounds is fine;
+ * Every job loop over rows runs each item through `isolated` (programs/batch.ts). A loop over pages or rounds is fine;
  * a loop over items without it fails here.
  */
 const here = fileURLToPath(new URL('.', import.meta.url))

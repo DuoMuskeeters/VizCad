@@ -11,7 +11,8 @@ import { Email } from '../services/Email'
 import { RateLimit } from '../services/RateLimit'
 import { Turnstile } from '../services/Turnstile'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import { isolated, newUlid, nowSeconds } from './shared'
+import { isolated } from './batch'
+import { newUlid, nowSeconds } from './ids'
 
 /** Delivery attempts per message: the submit itself plus cron retries. Past this the message stays unsent (docs/12 §3.1). */
 export const MAX_EMAIL_ATTEMPTS = 5

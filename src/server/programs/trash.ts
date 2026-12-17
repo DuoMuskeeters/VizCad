@@ -10,7 +10,11 @@ import { defaultPlan, Entitlements } from '../services/Entitlements'
 import { fileGrantsOf, loadScope, openFile, personOf, scopedInput } from './fileContext'
 import { drainStorageDeletions } from './storageCleanup'
 import { fromUnixSeconds } from '../time'
-import { activity, authorize, type Caller, guard, isolated, newUlid, nowSeconds, runBatch, stillRole } from './shared'
+import { activity } from './activity'
+import { authorize } from './authorize'
+import { guard, isolated, runBatch } from './batch'
+import { type Caller, newUlid, nowSeconds } from './ids'
+import { stillRole } from './tenancy/membership'
 
 const DAY = 24 * 60 * 60
 

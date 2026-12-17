@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 import * as schema from '../db/schema'
 import { Db } from '../services/Db'
 import { fromUnixSeconds } from '../time'
-import { nowSeconds } from './shared'
+import { nowSeconds } from './ids'
 
 /** Days a session row is kept after it expires (docs/12 §8, privacy policy "Sessions"). Sign-out deletes the row at once (better-auth). */
 export const SESSION_RETENTION_DAYS = 30

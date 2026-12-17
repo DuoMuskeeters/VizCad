@@ -8,7 +8,11 @@ import { Entitlements } from '../services/Entitlements'
 import { decryptToken, encryptToken, hashPassword, newToken, tokenDigest, tokenKeyOf, tokenKeys } from '../shareCrypto'
 import { openFile } from './fileContext'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import { activity, authorize, type Caller, guard, maxUnixSeconds, newId, newUlid, runBatch, stillRole } from './shared'
+import { activity } from './activity'
+import { authorize } from './authorize'
+import { guard, runBatch } from './batch'
+import { type Caller, maxUnixSeconds, newId, newUlid } from './ids'
+import { stillRole } from './tenancy/membership'
 
 /** Link password length (docs/09 §4.2). */
 const PASSWORD_MIN = 8

@@ -24,7 +24,9 @@ import { authorizeDelivery, workspaceOfFile } from './delivery'
 import { currentVersionOf, openFile } from './fileContext'
 import { drainStorageDeletions, enqueueDeletion } from './storageCleanup'
 import { fromUnixSeconds, toUnixSeconds } from '../time'
-import { guard, newUlid, nowSeconds, runBatch, stillRole, type Caller } from './shared'
+import { guard, runBatch } from './batch'
+import { newUlid, nowSeconds, type Caller } from './ids'
+import { stillRole } from './tenancy/membership'
 import { objectKey, UPLOAD_CONTENT_TYPE, uploadTtlSeconds } from './uploads'
 
 interface DerivativeTicket {

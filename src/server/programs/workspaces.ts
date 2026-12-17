@@ -7,7 +7,10 @@ import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { RateLimit } from '../services/RateLimit'
 import { fromUnixSeconds } from '../time'
-import { activity, type Caller, guard, liveGuestScope, newId, nowSeconds, runBatch } from './shared'
+import { activity } from './activity'
+import { guard, runBatch } from './batch'
+import { type Caller, newId, nowSeconds } from './ids'
+import { liveGuestScope } from './tenancy/membership'
 
 /** Deterministic personal workspace ids: the backfill script (scripts/backfillPersonalWorkspaces.ts) uses the same scheme. */
 const personalWorkspaceId = (userId: string) => `personal-${userId}`

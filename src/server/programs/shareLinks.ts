@@ -18,7 +18,8 @@ import { modelTarget, streamContent, streamModel, streamThumbnail } from './deli
 import { bodyOf, sceneModelKey } from './scenes'
 import type { SceneAnswer } from '../../shared/scene'
 import { toUnixSeconds } from '../time'
-import { fileForPermission, nowSeconds, truncateIp, truncateUserAgent, type Trace } from './shared'
+import { fileForPermission } from './authorize'
+import { nowSeconds, truncateIp, truncateUserAgent, type Trace } from './ids'
 
 /** What the link endpoints know about a request: no session, only the visitor's address, agent and cookies. */
 export interface LinkRequest {
