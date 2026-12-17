@@ -1,6 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBlocker, useNavigate } from '@tanstack/react-router'
-import { createClientOnlyFn } from '@tanstack/react-start'
 import { ArrowLeft, Eye } from 'lucide-react'
 import { Button } from '#/components/ui/Button'
 import { Dialog, DialogContent, DialogFooter } from '#/components/ui/Dialog'
@@ -25,9 +24,7 @@ import { failureText } from './failures'
 import { StatusBadge } from './PostsPage'
 import { type AdminText, useAdminText } from './text'
 
-// Client only (CodeMirror needs the DOM); the admin is client rendered anyway, and this keeps it out of the server build.
-const loadEditor = createClientOnlyFn(() => import('./MarkdownEditor.client'))
-const MarkdownEditor = lazy(loadEditor)
+import { MarkdownEditor } from './MarkdownEditorSlot'
 
 /** `disabledReason` only when there is one (`exactOptionalPropertyTypes`). */
 const why = (reason: string | undefined) => (reason === undefined ? {} : { disabledReason: reason })

@@ -183,4 +183,9 @@ export default tseslint.config(
       ...syntax('vi-mock-internal', 'warn'),
     },
   },
+  {
+    files: TESTS,
+    ignores: SERVER,
+    rules: syntax('vi-mock-internal', 'error'),
+  },
 )

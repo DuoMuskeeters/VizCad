@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /** While this tab's upload queue converts the file, the page shows Preparing and starts no second conversion. */
 import { act, screen, waitFor } from '@testing-library/react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ReactNode } from 'react'
 import type { ViewerProps } from '#/viewer/Viewer.client'
 import { FileDetailPage } from './FileDetailPage'
 import { renderApp } from './testApp'
+import { UploadsContext, type Uploads } from './UploadProvider'
 
 vi.mock('@tanstack/react-router', async () => (await import('./routerMock')).routerMock)
 
@@ -17,22 +18,28 @@ vi.mock('#/viewer/Viewer.client', () => ({
   },
 }))
 
-// The upload queue, as the page sees it: only `preparing` changes here.
-const uploads = vi.hoisted(() => ({ preparing: new Set<string>(), finishedFor: new Map<string, number>(), rerender: () => {} }))
-vi.mock('./UploadProvider', async () => {
-  const { useState, useEffect } = await import('react')
-  return {
-    UploadProvider: ({ children }: { children: ReactNode }) => children,
-    UploadPill: () => null,
-    useUploads: () => {
-      const [, bump] = useState(0)
-      useEffect(() => {
-        uploads.rerender = () => bump((n) => n + 1)
-      }, [])
-      return { items: [], allowed: true, pick: () => {}, start: () => {}, setProject: () => {}, finished: 0, finishedFor: uploads.finishedFor, preparing: uploads.preparing }
-    },
+// The upload queue, driven through its real React context seam: only `preparing` and `finishedFor` change here.
+const uploads = { preparing: new Set<string>(), finishedFor: new Map<string, number>(), rerender: () => {} }
+const FakeUploads = ({ children }: { children: ReactNode }) => {
+  const [, bump] = useState(0)
+  useEffect(() => {
+    uploads.rerender = () => bump((n) => n + 1)
+  }, [])
+  const value: Uploads = {
+    items: [],
+    allowed: true,
+    pick: () => {},
+    start: () => {},
+    setProject: () => {},
+    finished: 0,
+    finishedFor: uploads.finishedFor,
+    preparing: uploads.preparing,
+    cancel: () => {},
+    retry: () => {},
+    dismiss: () => {},
   }
-})
+  return <UploadsContext.Provider value={value}>{children}</UploadsContext.Provider>
+}
 
 const file = (model: Record<string, unknown>) => ({
   id: 'f1', name: 'Pump.step', extension: 'step', size: 12_400_000, projectId: null, projectName: null, createdAt: 1, updatedAt: 1,
@@ -53,7 +60,7 @@ describe('file page while the upload queue prepares the file', () => {
   it('shows Preparing instead of a viewer that would convert it again, then opens the stored GLB', async () => {
     let model: Record<string, unknown> = source
     let reads = 0
-    renderApp(<FileDetailPage />, 'admin', (op) => (op === 'getFile' ? (reads++, answer(file(model))) : undefined))
+    renderApp(<FakeUploads><FileDetailPage /></FakeUploads>, 'admin', (op) => (op === 'getFile' ? (reads++, answer(file(model))) : undefined))
     expect(await screen.findByText('Preparing')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '3D view' })).not.toBeInTheDocument()
     expect(seen.props).toEqual([])
@@ -71,7 +78,7 @@ describe('file page while the upload queue prepares the file', () => {
   it('a recorded failure: Preparing stays until the reload answers, and the viewer opens on the failure without converting', async () => {
     let model: Record<string, unknown> = source
     let release: (() => void) | null = null
-    renderApp(<FileDetailPage />, 'admin', (op) => {
+    renderApp(<FakeUploads><FileDetailPage /></FakeUploads>, 'admin', (op) => {
       if (op !== 'getFile') return undefined
       const data = file(model)
       return model === source ? answer(data) : new Promise<Response>((resolve) => (release = () => resolve(answer(data))))
@@ -93,7 +100,7 @@ describe('file page while the upload queue prepares the file', () => {
   it('the job ends and the version counts as finished in one render: Preparing waits for the read that is applied', async () => {
     let model: Record<string, unknown> = source
     const pending: Array<() => void> = []
-    renderApp(<FileDetailPage />, 'admin', (op) => {
+    renderApp(<FakeUploads><FileDetailPage /></FakeUploads>, 'admin', (op) => {
       if (op !== 'getFile') return undefined
       if (model === source) return answer(file(source))
       const data = file(model)
@@ -117,7 +124,7 @@ describe('file page while the upload queue prepares the file', () => {
 
   it('another file being prepared does not hold this one', async () => {
     uploads.preparing = new Set(['f2'])
-    renderApp(<FileDetailPage />, 'admin', (op) => (op === 'getFile' ? answer(file(source)) : undefined))
+    renderApp(<FakeUploads><FileDetailPage /></FakeUploads>, 'admin', (op) => (op === 'getFile' ? answer(file(source)) : undefined))
     await screen.findByRole('region', { name: '3D view' })
     expect(seen.props.at(-1)).toMatchObject({ source: 'source' })
   })

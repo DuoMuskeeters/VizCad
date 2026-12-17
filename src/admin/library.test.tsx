@@ -11,6 +11,8 @@ import { type AdminScenario, fixtureCmsFetch } from './fixture'
 import { AssetsPage } from './AssetsPage'
 import { AuthorsPage } from './AuthorsPage'
 import { CachePage } from './CachePage'
+import type { MarkdownEditorProps } from './MarkdownEditor.client'
+import { MarkdownEditorProvider } from './MarkdownEditorSlot'
 import { PostEditor } from './PostEditor'
 
 const navigate = vi.fn()
@@ -20,16 +22,13 @@ vi.mock('@tanstack/react-router', () => ({
   useBlocker: () => undefined,
   useParams: () => ({ _splat: 'cms/posts' }),
 }))
-vi.mock('@tanstack/react-start', () => ({ createClientOnlyFn: <F,>(fn: F) => fn }))
-// CodeMirror needs layout APIs jsdom lacks; the editor's contract (value in, onChange out) is what the screen relies on.
-vi.mock('./MarkdownEditor.client', () => ({
-  default: ({ value, onChange, label, labels, onImage }: { value: string; onChange: (v: string) => void; label: string; labels: { image: string }; onImage?: (insert: (md: string) => void) => void }) => (
-    <>
-      <textarea aria-label={label} value={value} onChange={(e: Parameters<NonNullable<ComponentProps<'textarea'>['onChange']>>[0]) => onChange(e.target.value)} />
-      <button type="button" onClick={() => onImage?.((md) => onChange(`${value}${md}`))}>{labels.image}</button>
-    </>
-  ),
-}))
+// CodeMirror needs layout APIs jsdom lacks; inject the editor contract (value, onChange, toolbar image insert) via context.
+const PlainMarkdownEditor = ({ value, onChange, label, labels, onImage }: MarkdownEditorProps) => (
+  <>
+    <textarea aria-label={label} value={value} onChange={(e: Parameters<NonNullable<ComponentProps<'textarea'>['onChange']>>[0]) => onChange(e.target.value)} />
+    <button type="button" onClick={() => onImage?.((md) => onChange(`${value}${md}`))}>{labels.image}</button>
+  </>
+)
 
 type Call = { operation: string; body: Record<string, unknown> }
 
@@ -44,7 +43,9 @@ const mount = (ui: ReactNode, scenario: AdminScenario = 'admin') => {
   render(
     <I18nProvider initialLocale="en">
       <UiProvider>
-        <AdminLayout>{ui}</AdminLayout>
+        <MarkdownEditorProvider component={PlainMarkdownEditor}>
+          <AdminLayout>{ui}</AdminLayout>
+        </MarkdownEditorProvider>
       </UiProvider>
     </I18nProvider>,
   )

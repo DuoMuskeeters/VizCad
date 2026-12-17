@@ -9,6 +9,8 @@ import { I18nProvider } from '#/i18n'
 import { AdminLayout } from './AdminLayout'
 import { type AdminScenario, fixtureCmsFetch } from './fixture'
 import type { AdminPost } from '#/shared/cmsTypes'
+import type { MarkdownEditorProps } from './MarkdownEditor.client'
+import { MarkdownEditorProvider } from './MarkdownEditorSlot'
 import { PostEditor } from './PostEditor'
 import { PostsPage } from './PostsPage'
 
@@ -19,13 +21,10 @@ vi.mock('@tanstack/react-router', () => ({
   useBlocker: () => undefined,
   useParams: () => ({ _splat: 'cms/posts' }),
 }))
-vi.mock('@tanstack/react-start', () => ({ createClientOnlyFn: <F,>(fn: F) => fn }))
-// CodeMirror needs layout APIs jsdom lacks; the editor's contract (value in, onChange out) is what the screen relies on.
-vi.mock('./MarkdownEditor.client', () => ({
-  default: ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) => (
-    <textarea aria-label={label} value={value} onChange={(e: Parameters<NonNullable<ComponentProps<'textarea'>['onChange']>>[0]) => onChange(e.target.value)} />
-  ),
-}))
+// CodeMirror needs layout APIs jsdom lacks; inject the editor contract (value in, onChange out) via context.
+const PlainMarkdownEditor = ({ value, onChange, label }: MarkdownEditorProps) => (
+  <textarea aria-label={label} value={value} onChange={(e: Parameters<NonNullable<ComponentProps<'textarea'>['onChange']>>[0]) => onChange(e.target.value)} />
+)
 
 type Call = { operation: string; body: Record<string, unknown> }
 
@@ -40,7 +39,9 @@ const mount = (ui: React.ReactNode, scenario: AdminScenario = 'admin') => {
   render(
     <I18nProvider initialLocale="en">
       <UiProvider>
-        <AdminLayout>{ui}</AdminLayout>
+        <MarkdownEditorProvider component={PlainMarkdownEditor}>
+          <AdminLayout>{ui}</AdminLayout>
+        </MarkdownEditorProvider>
       </UiProvider>
     </I18nProvider>,
   )

@@ -30,6 +30,27 @@ const loadStlModule = () => import('./scene/stl')
 /** Section, measure and screenshot (Faz 5d) load the first time a tool opens. */
 const loadTools = () => import('./tools/tools')
 
+/** I/O boundaries (network, Worker, WebGL, lazy chunks); tests inject fakes here instead of mocking modules. */
+export type ViewerRuntime = {
+  readonly download: typeof download
+  readonly parseInWorker: typeof parseInWorker
+  readonly buildModel: typeof buildModel
+  readonly createScene: typeof createScene
+  readonly loadGlbModule: () => Promise<Pick<typeof import('./scene/loadGlb'), 'loadGlb'>>
+  readonly loadStlModule: () => Promise<Pick<typeof import('./scene/stl'), 'countTriangles' | 'writeStl'>>
+  readonly loadTools: () => Promise<Pick<typeof import('./tools/tools'), 'createTools'>>
+}
+
+const defaultRuntime: ViewerRuntime = {
+  download,
+  parseInWorker,
+  buildModel,
+  createScene,
+  loadGlbModule,
+  loadStlModule,
+  loadTools,
+}
+
 /** What the page may ask the open model (docs/11 §4): no three.js object leaves the viewer. */
 export type ViewerApi = {
   /** A small PNG of one node on its own; only while the canvas is hidden (folder view), else it would flicker. */
@@ -130,6 +151,8 @@ export type ViewerProps = {
   readonly toolbar?: ((controls: ViewerControls) => ReactNode) | undefined
   /** Hides the canvas (folder view) without unmounting the open model. */
   readonly hidden?: boolean | undefined
+  /** Injected I/O seam for tests (network, Worker, WebGL, lazy chunks). */
+  readonly runtime?: Partial<ViewerRuntime> | undefined
 }
 
 const viewKey: Record<ViewName, I18nKey> = { iso: 'viewer.view.iso', front: 'viewer.view.front', top: 'viewer.view.top', right: 'viewer.view.right' }
@@ -313,10 +336,12 @@ const StatusPanel = ({ state, format, onCancel, onStart, onReload, onRebuild, on
 
 const Viewer = ({
   name, extension, size, url, thumbnailUrl, start, source: sourceProp, modelBytes, maxConvertBytes, onThumbnail, onDerivative, onConvertFailed, onDeviceFailed, retryAlways,
-  rebuildUrl, onUploadVersion, downloadAction, studio, frameClassName, overlay, toolbarStart, toolbar, hidden,
+  rebuildUrl, onUploadVersion, downloadAction, studio, frameClassName, overlay, toolbarStart, toolbar, hidden, runtime,
 }: ViewerProps) => {
   const { t, locale } = useI18n()
   const [state, dispatch] = useReducer(viewerReducer, start, initialViewerState)
+  const runtimeRef = useRef<ViewerRuntime>(runtime ? { ...defaultRuntime, ...runtime } : defaultRuntime)
+  runtimeRef.current = runtime ? { ...defaultRuntime, ...runtime } : defaultRuntime
   // Frozen per mount (see `source`): the camera, wireframe and edges of the open model stay as they are.
   const [source] = useState(sourceProp)
   // The stored GLB failed to load (not the network): an editor may convert the source again (`rebuildUrl`).
@@ -360,7 +385,7 @@ const Viewer = ({
   useEffect(() => {
     if (!host.current) return
     try {
-      scene.current = createScene(host.current, canvasLabel, {
+      scene.current = runtimeRef.current.createScene(host.current, canvasLabel, {
         onPick: (path) => studioRef.current?.onPick(path),
         // No model on screen and none loading (a wait for a tap, an error): a new canvas quietly; the state stays. Over a
         // load or an open model the person is told and reloads.
@@ -412,7 +437,7 @@ const Viewer = ({
     void (async () => {
       // One render per whole percent, not per network chunk.
       let shown = -2
-      const fetched = await download(rebuilding ? rebuildFrom : url, controller.signal, (ratio) => {
+      const fetched = await runtimeRef.current.download(rebuilding ? rebuildFrom : url, controller.signal, (ratio) => {
         const step = ratio === null ? -1 : Math.floor(ratio * 100)
         if (step === shown) return
         shown = step
@@ -424,7 +449,7 @@ const Viewer = ({
         // The derivative: already triangles, read on this thread by a lazily loaded GLTFLoader (no Worker, no WASM).
         dispatch({ type: 'progress', stage: 'parse', ratio: null })
         // A chunk that did not arrive is the network (Retry), not the file.
-        const module = await loadGlbModule().catch(() => null)
+        const module = await runtimeRef.current.loadGlbModule().catch(() => null)
         if (controller.signal.aborted) return
         if (module === null) return dispatch({ type: 'fail', code: 'network' })
         try {
@@ -439,7 +464,7 @@ const Viewer = ({
         }
         return
       }
-      const job = parseInWorker({
+      const job = runtimeRef.current.parseInWorker({
         format,
         name: nameRef.current,
         bytes: fetched.bytes,
@@ -458,7 +483,7 @@ const Viewer = ({
       const handle = scene.current
       if (handle === null) return
       try {
-        handle.setModel(buildModel(outcome.model), outcome.stats)
+        handle.setModel(runtimeRef.current.buildModel(outcome.model), outcome.stats)
       } catch (error) {
         // three.js on the main thread (geometry upload, a GPU allocation) can still fail after a good parse.
         return dispatch({ type: 'fail', code: classifyError(error) })
@@ -502,12 +527,12 @@ const Viewer = ({
       triangles: async (path) => {
         const object = scene.current?.objectAt(path)
         if (!object) return 0
-        return (await loadStlModule()).countTriangles(object)
+        return (await runtimeRef.current.loadStlModule()).countTriangles(object)
       },
       exportStl: async (path, centered, partName) => {
         const object = scene.current?.objectAt(path)
         if (!object) return null
-        const module = await loadStlModule().catch(() => null)
+        const module = await runtimeRef.current.loadStlModule().catch(() => null)
         if (module === null || scene.current?.objectAt(path) !== object) return null
         const pieces = module.writeStl(object, { centered, name: partName })
         return pieces === null ? null : new Blob(pieces, { type: 'model/stl' })
@@ -518,7 +543,7 @@ const Viewer = ({
         if (handle === null) return Promise.resolve(null)
         if (tools.current?.scene !== handle) {
           const entry: { scene: SceneHandle; loading: Promise<ToolsApi | null>; live: ToolsApi | null } = { scene: handle, live: null, loading: Promise.resolve(null) }
-          entry.loading = loadTools().then(
+          entry.loading = runtimeRef.current.loadTools().then(
             (module) => {
               // The viewer may have closed while the chunk loaded.
               if (tools.current !== entry) return null
