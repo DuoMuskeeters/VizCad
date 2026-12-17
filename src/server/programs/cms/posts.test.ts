@@ -1,6 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
-import { eq } from 'drizzle-orm'
-import { Effect, Layer, Ref } from 'effect'
+import { eq, sql } from 'drizzle-orm'
+import { Effect, Layer, Logger, Ref, References } from 'effect'
 import { TestClock } from 'effect/testing'
 import { POST_LIMITS } from '#/shared/cmsTypes'
 import * as schema from '../../db/schema'
@@ -576,4 +576,34 @@ describe('listPostsAdmin', () => {
       assert.deepStrictEqual(after.rows.map((r) => r.id), [live.postId])
       assert.strictEqual(yield* tagOf(listPostsAdmin({ cursor: 'garbage' })), 'ValidationError')
     })))
+
+  it.effect('one unknown locale row among valid rows does not fail the page and logs only tag + table/column', () => {
+    const lines: Array<string> = []
+    const logger = Logger.make(({ message, logLevel, fiber }) => {
+      lines.push(JSON.stringify({ message, logLevel, annotations: fiber.getRef(References.CurrentLogAnnotations) }))
+    })
+    return run(Effect.gen(function* () {
+      const valid = yield* published({ slug: 'valid-post', title: 'Valid post' })
+      yield* TestClock.adjust('5 seconds')
+      const bad = yield* published({ slug: 'mixed-post', title: 'Mixed post' })
+      const db = yield* Db
+      yield* db.use((d) => d.run(sql`PRAGMA ignore_check_constraints = ON`))
+      yield* db.use((d) => d.run(sql`INSERT INTO post_translations (postId, locale, slug, title, excerpt, contentMd, contentHtml, toc, readTimeMin, publishedAt, updatedAt, updatedByUserId)
+        VALUES (${bad.postId}, 'zz-secret', 'secret-slug', 'Bad', 'Bad', '', '', '[]', 2, ${T0}, ${T0}, 'ada')`))
+      yield* db.use((d) => d.run(sql`INSERT INTO post_drafts (postId, locale, slug, title, excerpt, contentMd, revision, updatedAt, updatedByUserId)
+        VALUES (${bad.postId}, 'yy-secret', 'secret-draft', 'Bad draft', '', '', 1, ${T0}, 'ada')`))
+      yield* db.use((d) => d.run(sql`PRAGMA ignore_check_constraints = OFF`))
+      const listed = yield* listPostsAdmin({})
+      assert.deepStrictEqual(listed.rows.map((r) => r.id), [bad.postId, valid.postId])
+      assert.strictEqual(listed.rows[0]?.coverage.en, 'live')
+      assert.strictEqual(listed.rows[1]?.coverage.en, 'live')
+      const parsed = lines.map((l) => JSON.parse(l) as { logLevel: string; annotations: Record<string, unknown> })
+      assert.isTrue(parsed.some((l) => l.logLevel.includes('Warn') && l.annotations['error'] === 'StoredDataInvalid' && l.annotations['table'] === 'post_translations' && l.annotations['column'] === 'locale'))
+      assert.isTrue(parsed.some((l) => l.logLevel.includes('Warn') && l.annotations['error'] === 'StoredDataInvalid' && l.annotations['table'] === 'post_drafts' && l.annotations['column'] === 'locale'))
+      const raw = lines.join('\n')
+      assert.notInclude(raw, 'zz-secret')
+      assert.notInclude(raw, 'yy-secret')
+      assert.notInclude(raw, 'secret-slug')
+    })).pipe(Effect.provide(Logger.layer([logger])))
+  })
 })

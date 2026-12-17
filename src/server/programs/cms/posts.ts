@@ -35,7 +35,7 @@ import { affectedUrls, type ContentChange, type RelatedCandidate } from '../../c
 import { blogImageKey, renderMarkdown, type KnownAsset, type Rendered } from '../../cms/markdown'
 import { isValidSlug, slugify } from '../../cms/slug'
 import * as schema from '../../db/schema'
-import { decodeStored, LocaleListJson } from '../../db/stored'
+import { decodeStoredLocales } from '../../db/stored'
 import { byLocale } from '#/i18n/locales'
 import { AssetUnavailable, AuthorUnavailable, ContentConflict, PostUnavailable, PublishBlocked, SlugConflict, TextTooLong, ValidationError } from '../../errors'
 import { AppConfig } from '../../services/AppConfig'
@@ -292,8 +292,8 @@ export const listPostsAdmin = Effect.fn('listPostsAdmin')(function* (input: {
   )
   const page = rows.slice(0, ADMIN_PAGE_SIZE)
   const last = page.at(-1)
-  const decodeLive = decodeStored(LocaleListJson, { table: 'post_translations', column: 'locale' })
-  const decodeDrafts = decodeStored(LocaleListJson, { table: 'post_drafts', column: 'locale' })
+  const decodeLive = decodeStoredLocales({ table: 'post_translations', column: 'locale' })
+  const decodeDrafts = decodeStoredLocales({ table: 'post_drafts', column: 'locale' })
   const listed = yield* Effect.forEach(page, (r) =>
     Effect.all([decodeLive(r.live), decodeDrafts(r.drafts)]).pipe(
       Effect.map(([liveLocales, draftLocales]): AdminPostRow => {

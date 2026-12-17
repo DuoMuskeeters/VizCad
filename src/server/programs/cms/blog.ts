@@ -11,18 +11,15 @@
  */
 import { and, type AnyColumn, count, desc, eq, gt, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 import type { Locale } from '#/i18n/locales'
 import type { AuthorDetail, AuthorPage, AuthorRef, ImageRef, PostCard, PostList, PostResult, PostView, TocItem } from '#/shared/blogTypes'
 import { blogLocales, paths } from '#/shared/marketingRoutes'
 import * as schema from '../../db/schema'
-import { decodeStored, StoredLocale } from '../../db/stored'
+import { decodeStoredLocalePairs } from '../../db/stored'
 import { AuthorUnavailable, PageUnavailable, PostGone, PostUnavailable } from '../../errors'
 import { Db } from '../../services/Db'
 import { toUnixSeconds } from '../../time'
-
-/** `json_group_array(json_array(locale, slug))`: a post's live translations, for hreflang alternates. */
-const AlternatesJson = Schema.fromJsonString(Schema.Array(Schema.Tuple([StoredLocale, Schema.String])))
 
 /** `$RX(` and `<!--$!-->` in stored post HTML, as entities: they render the same, but no longer look like a failed render. */
 export const neutraliseRenderMarkers = (html: string): string => html.replaceAll('$RX(', '&#36;RX(').replaceAll('<!--$!-->', '&#x3C;!--$!-->')
@@ -262,7 +259,7 @@ export const getPublicPost = Effect.fn('getPublicPost')(function* (locale: Local
   const tags = row.tags ?? []
   const related = pickRelated({ category: row.category, tags }, candidates.map((c) => ({ ...c, tags: c.tags ?? [] }))).map(toCard)
   const alternates: Partial<Record<Locale, string>> = {}
-  const pairs = yield* decodeStored(AlternatesJson, { table: 'post_translations', column: 'slug' })(row.alternates)
+  const pairs = yield* decodeStoredLocalePairs({ table: 'post_translations', column: 'locale' })(row.alternates)
   for (const [l, s] of pairs) if (blogLocales.includes(l)) alternates[l] = paths.post(l, s)
   const ogImage = row.ogKey !== null ? { url: blogImagePath(row.ogKey), width: row.ogWidth, height: row.ogHeight, alt: row.ogAlt ?? card.title } : card.cover
   const author = card.author
