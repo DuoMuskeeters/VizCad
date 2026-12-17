@@ -46,8 +46,7 @@ const useThumbnails = (paths: readonly string[], draw: ThumbnailSource, store: T
     return () => {
       stopped = true
     }
-    // `key` stands for `paths`; `empty` restarts the loop after a clear.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `paths`; `empty` restarts the loop after a clear
   }, [key, draw, store, empty])
 }
 

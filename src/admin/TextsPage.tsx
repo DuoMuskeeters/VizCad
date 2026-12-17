@@ -96,7 +96,7 @@ export const TextsPage = ({ search }: { search: TextsSearch }) => {
     }
   }, [locale, group, attempt])
 
-  const rows = load.status === 'ready' ? load.list.rows : []
+  const rows = useMemo(() => (load.status === 'ready' ? load.list.rows : []), [load])
   const dirtyRows = useMemo(() => rows.filter((row) => isDirty(row, edits[row.key])), [rows, edits])
   const draftCount = rows.filter((row) => row.draft !== null).length
   const dirty = dirtyRows.length > 0

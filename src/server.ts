@@ -40,6 +40,7 @@ const serve = (request: Request, env: Cloudflare.Env, ctx: ExecutionContext): Pr
     buildId: BUILD_ID,
     now: () => Date.now(),
     // A fixed label only (docs/12 §7.1: a cache failure is logged by tag and never breaks the page).
+    // eslint-disable-next-line no-console -- Effect-free hit path (CLAUDE.md): no Effect logger here
     log: (label) => console.warn(label),
   })
 }

@@ -9,7 +9,7 @@ const run = (production: boolean) => {
   const hook = plugin.generateBundle
   const fn = typeof hook === 'function' ? hook : hook?.handler
   // Only `emitFile` of the Rollup plugin context is used.
-  fn?.call({ emitFile: (file: Emitted) => void emitted.push(file) } as never, {} as never, {} as never, false)
+  void fn?.call({ emitFile: (file: Emitted) => void emitted.push(file) } as never, {} as never, {} as never, false)
   return { plugin, emitted }
 }
 

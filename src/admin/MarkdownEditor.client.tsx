@@ -101,7 +101,7 @@ export default function MarkdownEditor({ value, onChange, label, labels, placeho
       editor.destroy()
       view.current = null
     }
-    // Created once; outside value changes are applied by the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; outside value changes are applied by the effect below
   }, [])
 
   // A new value from outside (another locale tab, a reload) replaces the document.

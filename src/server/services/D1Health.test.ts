@@ -1,5 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
 import { Effect } from 'effect'
+import { allowErrorLogs } from '#/test/logs'
 import { openMemoryD1 } from '../testing/memoryD1'
 import { healthResponse } from './D1Health'
 
@@ -21,6 +22,7 @@ describe('GET /api/health', () => {
     { name: 'D1 answers with something else', d1: fake(() => Promise.resolve(null)) },
   ])('fixed 503 {"ok":false} when $name', ({ d1 }) =>
     Effect.gen(function* () {
+      allowErrorLogs()
       const response = yield* Effect.promise(() => healthResponse(d1, null))
       assert.strictEqual(response.status, 503)
       assert.deepStrictEqual(yield* json(response), { ok: false })

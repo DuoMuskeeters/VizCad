@@ -189,7 +189,8 @@ export const useScene = (
     if (!enabled) return
     const session: Session = { fileId, version, fetcher, live: true, revision: 0, latest: EMPTY_SCENE, dirty: false, inFlight: false, stopped: false, failed: false, tooLarge: false, lastTry: false, timer: null }
     current.current = session
-    sessions.current.add(session)
+    const open = sessions.current
+    open.add(session)
     setAnswer(null)
     setRead(false)
     setBody(EMPTY_SCENE)
@@ -213,10 +214,9 @@ export const useScene = (
         session.timer = null
       }
       if (busy(session)) void flush(session)
-      else sessions.current.delete(session)
+      else open.delete(session)
     }
-    // `fetcher` is a test seam, fixed per page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fetcher` is a test seam, fixed per page
   }, [fileId, version, model, enabled, readKey, flush])
 
   // Leaving the page: warn while a change is pending, on its way or failed; on pagehide send what waits (keepalive).

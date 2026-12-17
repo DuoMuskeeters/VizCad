@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
  * A link inside the `/admin/$` splat route: client-side navigation (the gate and the loaded state stay), a real `href`
  * for new tabs and modified clicks.
  */
-export const AdminLink = ({ href, onClick, ...rest }: ComponentProps<'a'> & { href: string }) => {
+export const AdminLink = ({ href, onClick, children, ...rest }: ComponentProps<'a'> & { href: string }) => {
   const navigate = useNavigate()
   const go = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event)
@@ -13,5 +13,9 @@ export const AdminLink = ({ href, onClick, ...rest }: ComponentProps<'a'> & { hr
     event.preventDefault()
     void navigate({ href })
   }
-  return <a href={href} onClick={go} {...rest} />
+  return (
+    <a href={href} onClick={go} {...rest}>
+      {children}
+    </a>
+  )
 }

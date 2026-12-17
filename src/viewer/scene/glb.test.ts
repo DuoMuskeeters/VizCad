@@ -195,6 +195,7 @@ describe.skipIf(samples === undefined || !existsSync(samples))('bench samples (V
     // Screenshots and manual checks reuse the GLBs (scripts/shoot-derivative.cjs).
     const out = process.env['VIZCAD_GLB_OUT']
     if (out !== undefined) writeFileSync(join(out, `${fileName}.glb`), new Uint8Array(glb))
+    // eslint-disable-next-line no-console -- measurement output of this opt-in large-file test
     console.log(JSON.stringify({ file: fileName, sourceMB: +(statSync(path).size / 1e6).toFixed(1), glbMB: +(glb.byteLength / 1e6).toFixed(1), nodes: stats.nodes, parts: stats.parts, triangles: stats.triangles, ms: Math.round(performance.now() - started) }))
   }, 600_000)
 })
