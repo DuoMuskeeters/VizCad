@@ -10,7 +10,7 @@ import type { PublicPageResult } from '#/shared/pageTypes'
 /** Never cached at the edge, never indexed. */
 export const RESULT_HEADERS = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } as const
 
-export const reasonOf = (value: unknown): ContactFailure => ((contactFailures as ReadonlyArray<unknown>).includes(value) ? (value as ContactFailure) : 'unavailable')
+export const reasonOf = (value: unknown): ContactFailure => contactFailures.find((f) => f === value) ?? 'unavailable'
 
 /** The CMS title of the result when the page data loaded, else the English default; always `noindex`. */
 export const resultHead = (result: PublicPageResult | undefined, key: 'contact.sent.title' | 'contact.failed.title', fallback: string) => ({

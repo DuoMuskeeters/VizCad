@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
+import { ACCESS_LEVELS, isOneOf } from '#/shared/domain'
 import * as schema from '../db/schema'
 import { decidePermission } from '../permissions'
 import type { SharedByMeItem, SharedPage, SharedWithMeItem } from '../../shared/fileViews'
@@ -8,8 +9,7 @@ import { decodeCursor, encodeCursor } from './activity'
 import { fileGrantsOf, loadScope, scopedInput } from './fileContext'
 import { type Caller, toSeconds } from './shared'
 
-const isLevel = (value: string | undefined): value is SharedWithMeItem['level'] =>
-  value === 'view' || value === 'comment' || value === 'download' || value === 'edit'
+const isLevel = isOneOf(ACCESS_LEVELS)
 
 type Position = { readonly createdAt: number; readonly id: string }
 const FILL_ROUNDS = 10
