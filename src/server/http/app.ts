@@ -89,18 +89,20 @@ const decode = <S extends Schema.Top & { readonly DecodingServices: never }>(sch
 /** An operation whose body is `fields`; the result is the program's value. */
 type Fields = { readonly [key: string]: Schema.Top & { readonly DecodingServices: never } }
 
+const opResult = <F extends Fields, O>(
+  fields: F,
+  run: (input: Schema.Struct<F>['Type'], ctx: Context) => Effect.Effect<Result<O>, AppError, AppServices>,
+  limit?: Operation['limit'],
+): Operation<Schema.Struct<F>['Encoded'], O> => ({
+  ...(limit === undefined ? {} : { limit }),
+  run: (body, ctx) => decode(Schema.Struct(fields), body).pipe(Effect.flatMap((input) => run(input, ctx))),
+})
+
 const op = <F extends Fields, O>(
   fields: F,
   run: (input: Schema.Struct<F>['Type'], ctx: Context) => Effect.Effect<O, AppError, AppServices>,
   limit?: Operation['limit'],
-): Operation<Schema.Struct<F>['Encoded'], O> => ({
-  ...(limit === undefined ? {} : { limit }),
-  run: (body, ctx) =>
-    decode(Schema.Struct(fields), body).pipe(
-      Effect.flatMap((input) => run(input, ctx)),
-      Effect.map((data) => ({ data })),
-    ),
-})
+): Operation<Schema.Struct<F>['Encoded'], O> => opResult(fields, (input, ctx) => run(input, ctx).pipe(Effect.map((data) => ({ data }))), limit)
 
 const operations = {
   // Workspaces
@@ -112,13 +114,9 @@ const operations = {
       return { workspaceId, needsOnboarding: yield* needsOnboarding(caller) }
     })),
   completeOnboarding: op({}, (_, { caller }) => completeOnboarding(caller)),
-  switchWorkspace: {
-    run: (body: unknown, { caller, request }: Context) =>
-      decode(Schema.Struct(Workspace), body).pipe(
-        Effect.flatMap((input) => switchWorkspace(caller, request.headers, input.workspaceId)),
-        Effect.map(({ workspaceId, headers }) => ({ data: { workspaceId }, headers })),
-      ),
-  } satisfies Operation<Schema.Struct<typeof Workspace>['Encoded'], { workspaceId: string }>,
+  switchWorkspace: opResult(Workspace, (input, { caller, request }) =>
+    switchWorkspace(caller, request.headers, input.workspaceId).pipe(Effect.map(({ workspaceId, headers }) => ({ data: { workspaceId }, headers }))),
+  ),
   // Members and invitations
   listMembers: op(Workspace, (input, { caller }) => listMembers(caller, input)),
   inviteMember: op({ ...Workspace, email: EmailAddress, role: InternalRole, locale: LocaleField }, (input, { caller, locale }) =>

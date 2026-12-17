@@ -33,6 +33,10 @@ describe('typed API contract', () => {
       void cms('listPost', {})
       // @ts-expect-error: `level` is a link level
       void call('createShareLink', { workspaceId: 'w', fileId: 'f', level: 'edit' })
+      // @ts-expect-error: `workspaceId` is required on switchWorkspace
+      void call('switchWorkspace', {})
+      // @ts-expect-error: unknown body field on switchWorkspace
+      void call('switchWorkspace', { bogus: 123 })
     }
     expect(typeof typeErrors).toBe('function')
 
