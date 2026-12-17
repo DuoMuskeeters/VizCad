@@ -28,6 +28,7 @@
 		"db:materialize:staging": "node scripts/staging.ts materialize",
 		"deploy:staging": "node scripts/staging.ts deploy",
 		"deploy:staging:alchemy": "node scripts/staging.ts alchemy",
+		"staging:cpu": "node scripts/staging-cpu.ts",
 		"infra:plan": "node scripts/staging.ts plan",
 		"cf-typegen": "wrangler types"
 	},
