@@ -26,6 +26,22 @@
 - Sorgu planı testi: büyük tablolarda `SCAN` yok. Rate limit kapsama testi. Test çıktısında beklenmeyen ERROR başarısızlık.
 - Katman düzeltmeleri (A-F3), yetki girdileri birlik tipi (A-F4), tekrar eden tanımlar (A-F5), D1 JSON'u decode (A-F6), ölü kod (knip).
 
+**B1 lint durumu (2026-12-17, `eslint.config.js`):** `pnpm lint` 0 hata ile geçer; `pnpm check` onu çalıştırır. Bugün tutan kurallar `error`: istemci import yasakları (effect, drizzle-orm, better-auth, aws4fetch, sunucu kodu, `cloudflare:workers`; yalnız tip importu serbest) ve `import('effect')` seçicisi, sunucuda `try`/`throw`/`.transaction()`/`process.env` (`vizcad/server-effect`), `no-explicit-any`, JSX `style` (viewer hariç), `src`'de `no-console` (3 bilinçli dosyada satır içi muafiyet), `rules-of-hooks`, `exhaustive-deps`, `switch-exhaustiveness-check` (bilinçli `default` yeterli), `no-floating-promises`, jsx-a11y recommended. Azaltılacak kurallar `warn`; sıfıra inen `error` olur:
+
+| Kural | Uyarı |
+|---|---|
+| `@typescript-eslint/consistent-type-assertions` (testler hariç) | 186 |
+| `@typescript-eslint/no-non-null-assertion` (testler hariç) | 58 |
+| `vizcad/effect-gen-arrow` (`=> Effect.gen`, sunucu) | 44 |
+| `vizcad/core-layering` (çekirdekte `schema.member`/`FROM member`/`defaultPlan`, A-F3) | 32 |
+| `vizcad/vi-mock-internal` (`vi.mock('./…')`) | 16 |
+| `vizcad/includes-cast` (`(X as …).includes`, A-F5) | 15 |
+| `max-lines` 500 (testler hariç) | 11 |
+| `vizcad/effect-catch-all` (`Effect.catch(() =>`) | 5 |
+| `vizcad/server-json-parse` | 5 |
+| `vizcad/server-date-now` | 3 |
+| `vizcad/home-path` (`/Users/` literali; `.cjs` betikleri lint dışı) | 0 |
+
 **Dalga C, doğrulama ve yayın kapısı:**
 - GitHub Actions: `rewrite*` için check + build.
 - Kapılı `deploy:staging`: check, bekleyen migration, build, yayın, sağlık ve önbellek kontrolü (V-F12).

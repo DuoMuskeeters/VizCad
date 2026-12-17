@@ -78,6 +78,7 @@ export const ChipsInput = ({
   const describedBy = field['aria-describedby']
   return (
     // The wrapper only forwards pointer focus to the input; the input is the keyboard target.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- see above
     <div
       onClick={() => inputRef.current?.focus()}
       className={cx(

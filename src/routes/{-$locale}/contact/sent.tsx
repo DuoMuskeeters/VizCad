@@ -8,5 +8,7 @@ export const Route = createFileRoute('/{-$locale}/contact/sent')({
   loader: ({ params }) => cmsPageLoader('contact', params.locale ?? 'en'),
   headers: () => RESULT_HEADERS,
   head: ({ loaderData }) => resultHead(loaderData, 'contact.sent.title', 'Message sent'),
-  component: () => <ContactResultPage locale={Route.useParams().locale ?? 'en'} result={Route.useLoaderData()} failure={null} />,
+  component: function ContactSentPage() {
+    return <ContactResultPage locale={Route.useParams().locale ?? 'en'} result={Route.useLoaderData()} failure={null} />
+  },
 })

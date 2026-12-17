@@ -68,7 +68,7 @@ export const AccessPanel = ({ workspaceId, target }: { workspaceId: string; targ
   const load = useCallback(async () => {
     const result = await call<FileAccessList>(operation.list, { workspaceId, ...targetBody(target) })
     setState(result.ok ? { status: 'ready', list: result.data } : { status: 'error' })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `targetKey` stands for `target` (a new object each render)
   }, [call, workspaceId, operation.list, targetKey])
 
   useEffect(() => {
