@@ -5,7 +5,7 @@ import * as StorageMemory from '../services/Storage'
 import { MemoryStorageControl, Storage } from '../services/Storage'
 import { blogImageKeyOf, blogImageResponse } from './blogImage'
 
-const layer = StorageMemory.memory.pipe(Layer.provideMerge(AppConfig.test()))
+const layer = StorageMemory.memory.pipe(Layer.provideMerge(AppConfig.memory()))
 const meta = { requestId: null }
 const get = (path: string, method = 'GET') =>
   Effect.gen(function* () {

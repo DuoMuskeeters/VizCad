@@ -5,7 +5,7 @@ import * as AppConfig from '../services/AppConfig'
 import * as DbMemory from '../services/Db.memory'
 import { marketingPage } from './marketingPages'
 
-const layer = Layer.mergeAll(DbMemory.memory, AppConfig.test())
+const layer = Layer.mergeAll(DbMemory.memory, AppConfig.memory())
 const failing = Layer.mergeAll(DbMemory.memory, Layer.effect(AppConfig.AppConfig, Effect.fail(new ConfigError({ message: 'x' }))))
 
 describe('marketingPage', () => {

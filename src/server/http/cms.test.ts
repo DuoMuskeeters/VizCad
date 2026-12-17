@@ -33,7 +33,7 @@ const session = (userId: string, overrides: Partial<Auth.SessionSummary> = {}): 
 })
 
 const layer = (cache: MemoryOptions, config: Partial<AppConfig.AppConfig['Service']>) =>
-  Layer.mergeAll(DbMemory.memory, Auth.memory, RateLimit.memory, memoryWith(cache), Storage.memory).pipe(Layer.provideMerge(AppConfig.test(config)))
+  Layer.mergeAll(DbMemory.memory, Auth.memory, RateLimit.memory, memoryWith(cache), Storage.memory).pipe(Layer.provideMerge(AppConfig.memory(config)))
 
 const call = (request: Request) =>
   Effect.gen(function* () {

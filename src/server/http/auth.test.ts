@@ -4,13 +4,13 @@ import { AuthError, CaptchaFailed } from '../errors'
 import * as AppConfig from '../services/AppConfig'
 import { Auth, MemoryAuth, memory as authMemory } from '../services/Auth'
 import { memory as rateLimitMemory, unavailable } from '../services/RateLimit'
-import { Turnstile, test as TurnstileTest } from '../services/Turnstile'
+import { Turnstile, memory as TurnstileTest } from '../services/Turnstile'
 import { TURNSTILE_HEADER, identityResponse } from './auth'
 
 const ORIGIN = 'https://vizcad.test'
 const meta = { requestId: 'ray-1' }
 
-const config = AppConfig.test({
+const config = AppConfig.memory({
   rateLimits: {
     ...AppConfig.defaultRateLimits,
     signIn: { target: { limit: 2, windowSeconds: 60 }, ip: { limit: 100, windowSeconds: 60 } },
@@ -193,7 +193,7 @@ describe('identity HTTP surface', () => {
         },
       }),
     )
-    const tight = AppConfig.test({
+    const tight = AppConfig.memory({
       rateLimits: {
         ...AppConfig.defaultRateLimits,
         signUp: { target: { limit: 1, windowSeconds: 60 }, ip: { limit: 2, windowSeconds: 60 } },

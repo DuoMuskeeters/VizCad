@@ -7,15 +7,15 @@ import { AuthError, ConfigError, Unauthenticated, WorkspaceUnavailable } from '.
 import { AppConfig } from './AppConfig'
 import { Auth, type SessionSummary } from './Auth'
 import { platformRoleOf } from '../permissions'
-import { isBanned } from './accountStatus'
-import type { AuthMailer } from './authOptions'
+import { isBanned } from './auth/accountStatus'
+import type { AuthMailer } from './auth/authOptions'
 import { Email } from './Email'
-import { googleUserInfo } from './googleProfile'
+import { googleUserInfo } from './auth/googleProfile'
 import { isLocale, type Locale } from '#/i18n/locales'
 import { SIGNUP_LOCALE_HEADER } from '#/shared/legalTypes'
 import { recordSignupAcceptances } from '../programs/legalAcceptances'
 import * as DbLive from './Db.live'
-import { dontRememberCookieName, readCookie, withoutRepeatedCookies, SESSION_EXPIRES_IN, SESSION_UPDATE_AGE, sessionCookieName, signCookieValue, verifySignedCookie } from './sessionCookie'
+import { dontRememberCookieName, readCookie, withoutRepeatedCookies, SESSION_EXPIRES_IN, SESSION_UPDATE_AGE, sessionCookieName, signCookieValue, verifySignedCookie } from './auth/sessionCookie'
 
 const fail = (operation: string) => (cause: unknown) => new AuthError({ operation, cause })
 
@@ -102,7 +102,7 @@ export const layer = (d1: D1Database, defer: Defer = detached) =>
       const sdk = yield* Effect.cachedWithTTL(
         Effect.tryPromise({
           try: () =>
-            import('./authOptions').then(({ createAuth }) =>
+            import('./auth/authOptions').then(({ createAuth }) =>
               createAuth({
                 db,
                 settings,

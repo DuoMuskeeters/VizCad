@@ -18,7 +18,7 @@ import { llmsTxt, sitemapIndexXml, sitemapXml } from './public'
 import { saveSettings } from './settings'
 
 type R = Db | CachePurges | Cache | Storage.Storage | Storage.MemoryStorageControl | AppConfig.AppConfig
-const layer = (cache: MemoryOptions) => Layer.mergeAll(DbMemory.memory, memoryWith(cache), Storage.memory).pipe(Layer.provideMerge(AppConfig.test()))
+const layer = (cache: MemoryOptions) => Layer.mergeAll(DbMemory.memory, memoryWith(cache), Storage.memory).pipe(Layer.provideMerge(AppConfig.memory()))
 const run = <A, E>(body: Effect.Effect<A, E, R>, cache: MemoryOptions = {}) =>
   TestClock.setTime(T0 * 1000).pipe(Effect.andThen(seedUser('ada')), Effect.andThen(body), Effect.provide(layer(cache)))
 

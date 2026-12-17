@@ -5,7 +5,7 @@ import { CaptchaFailed, LinkExpired, LinkPasswordInvalid, LinkPasswordRequired, 
 import { modelPreview } from '../derivative'
 import { decidePermission, type DenialReason, type PermissionInput } from '../permissions'
 import type { LinkFileView, ResolvedLink } from '../../shared/fileViews'
-import { isBanned } from '../services/accountStatus'
+import { isBanned } from '../services/auth/accountStatus'
 import { Db } from '../services/Db'
 import { Entitlements } from '../services/Entitlements'
 import { RateLimit } from '../services/RateLimit'

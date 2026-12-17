@@ -286,7 +286,7 @@ describe('purge', () => {
       assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 0, failed: 0 })
       yield* TestClock.adjust(`${20 * DAY} seconds`)
       assert.deepStrictEqual(yield* purgeExpiredTrash(), { purged: 1, failed: 0 })
-    }).pipe(Effect.provide(AppConfig.test({ trashRetentionFloor: T0 + 20 * DAY })))))
+    }).pipe(Effect.provide(AppConfig.memory({ trashRetentionFloor: T0 + 20 * DAY })))))
 
   it.effect('the daily job purges files past the workspace retention as the system and leaves younger ones', () =>
     run(Effect.gen(function* () {

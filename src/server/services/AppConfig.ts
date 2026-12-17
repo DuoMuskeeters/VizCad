@@ -193,5 +193,5 @@ export const testConfig: AppConfig['Service'] = {
   contactRecipient: Option.some('hello@vizcad.test'),
 }
 
-export const test = (overrides: Partial<AppConfig['Service']> = {}) =>
+export const memory = (overrides: Partial<AppConfig['Service']> = {}) =>
   Layer.succeed(AppConfig, AppConfig.of({ ...testConfig, ...overrides }))

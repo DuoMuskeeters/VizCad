@@ -111,8 +111,8 @@ export const defaultPlan: WorkspaceLimits = {
   savedViewsPerScene: 20,
 }
 
-/** Every workspace gets `limits`. Tests override single fields with `fixed({ ...defaultPlan, seats: 2 })`. */
-export const fixed = (limits: WorkspaceLimits) =>
+/** Every workspace gets `limits`. Tests override single fields with `memory({ ...defaultPlan, seats: 2 })`. */
+export const memory = (limits: WorkspaceLimits) =>
   Layer.succeed(Entitlements, Entitlements.of({ limits: () => Effect.succeed(limits), userLimits: () => Effect.succeed(limits) }))
 
 /**

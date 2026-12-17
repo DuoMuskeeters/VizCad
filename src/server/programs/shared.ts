@@ -12,7 +12,7 @@ import {
 } from '../errors'
 import { ACCESS_LEVELS, type DenialReason, decidePermission, type PermissionInput, type WorkspaceRole } from '../permissions'
 import type { AccessLevel, ProjectAccessMode } from '#/shared/domain'
-import { isBanned } from '../services/accountStatus'
+import { isBanned } from '../services/auth/accountStatus'
 import { type Database, Db } from '../services/Db'
 import { fromUnixSeconds, millisToUnixSeconds, toUnixSeconds } from '../time'
 

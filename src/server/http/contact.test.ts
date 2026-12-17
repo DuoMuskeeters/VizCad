@@ -24,7 +24,7 @@ const form = (fields: Record<string, string>, extra: Record<string, string> = {}
   new Request(`${ORIGIN}/api/contact`, { method: 'POST', headers: headers('application/x-www-form-urlencoded', extra), body: new URLSearchParams(fields).toString() })
 
 const layer = (config: Partial<AppConfig.AppConfig['Service']>) =>
-  Layer.mergeAll(DbMemory.memory, RateLimit.memory, Turnstile.test, Email.memory).pipe(Layer.provideMerge(AppConfig.test(config)))
+  Layer.mergeAll(DbMemory.memory, RateLimit.memory, Turnstile.memory, Email.memory).pipe(Layer.provideMerge(AppConfig.memory(config)))
 
 const call = (request: Request) =>
   Effect.gen(function* () {

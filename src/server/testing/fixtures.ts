@@ -31,12 +31,12 @@ export const programLayer = (
     Auth.memory,
     Email.memory,
     RateLimit.memory,
-    Entitlements.fixed(limits),
-    Background.inline,
+    Entitlements.memory(limits),
+    Background.memory,
     Storage.memory,
-    Turnstile.test,
+    Turnstile.memory,
     Cache.memory,
-  ).pipe(Layer.provideMerge(AppConfig.test(config)))
+  ).pipe(Layer.provideMerge(AppConfig.memory(config)))
 
 const at = (seconds: number) => new Date(seconds * 1000)
 

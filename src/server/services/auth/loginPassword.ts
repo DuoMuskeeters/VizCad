@@ -2,9 +2,9 @@ import { verifyPassword as verifyScrypt } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { Effect } from 'effect'
-import * as schema from '../db/schema'
-import { AuthError } from '../errors'
-import { hashPassword, verifyPassword } from '../shareCrypto'
+import * as schema from '../../db/schema'
+import { AuthError } from '../../errors'
+import { hashPassword, verifyPassword } from '../../shareCrypto'
 
 /**
  * Login passwords for better-auth's `emailAndPassword.password.{hash,verify}` (docs/08, "Giriş parolaları").

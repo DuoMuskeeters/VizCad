@@ -17,7 +17,7 @@ const site = new URL('https://vizcad.test')
 const urls = (n: number, prefix = 'p') => Array.from({ length: n }, (_, i) => `https://vizcad.test/blog/${prefix}${i}`)
 
 const layer = (cache: MemoryOptions = {}) =>
-  Layer.mergeAll(DbMemory.memory, memoryWith(cache)).pipe(Layer.provideMerge(AppConfig.test({ siteUrl: site })))
+  Layer.mergeAll(DbMemory.memory, memoryWith(cache)).pipe(Layer.provideMerge(AppConfig.memory({ siteUrl: site })))
 
 const within = (cache: MemoryOptions = {}) => <A, E, R>(body: Effect.Effect<A, E, R>) =>
   TestClock.setTime(T0 * 1000).pipe(Effect.andThen(body), Effect.provide(layer(cache)))

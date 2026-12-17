@@ -157,7 +157,7 @@ describe('Storage.live', () => {
       const url = yield* storage.presignDownload('u/f/a b.stl', { expiresInSeconds: 60, downloadFilename: 'a b.stl' })
       assert.strictEqual(url.pathname, '/vizcad-files-test/u/f/a%20b.stl')
       assert.isTrue(url.searchParams.has('response-content-disposition'))
-    }).pipe(Effect.provide(StorageLive.layer(bucket).pipe(Layer.provide(AppConfig.test())))),
+    }).pipe(Effect.provide(StorageLive.layer(bucket).pipe(Layer.provide(AppConfig.memory())))),
   )
 
   it.effect('presigned uploads carry the signed size, if-none-match and content type', () =>
@@ -168,7 +168,7 @@ describe('Storage.live', () => {
       assert.isTrue(yield* Effect.promise(() => serverAccepts(url, 'PUT', 'w/ws1/f/f1/o1', {
         'content-length': '52428800', 'if-none-match': '*', 'content-type': 'application/octet-stream',
       })))
-    }).pipe(Effect.provide(StorageLive.layer(bucket).pipe(Layer.provide(AppConfig.test())))),
+    }).pipe(Effect.provide(StorageLive.layer(bucket).pipe(Layer.provide(AppConfig.memory())))),
   )
 
   it.effect('reads ranges through the binding and returns the whole-object size', () => {
@@ -184,7 +184,7 @@ describe('Storage.live', () => {
       assert.strictEqual(tail.size, 1000)
       assert.strictEqual(viaGet.etag, 'abc')
       assert.deepStrictEqual(calls, [{ range: { offset: 0, length: 64 } }, { range: { suffix: 64 } }, { range: { offset: 10, length: 5 } }])
-    }).pipe(Effect.provide(StorageLive.layer(fake).pipe(Layer.provide(AppConfig.test()))))
+    }).pipe(Effect.provide(StorageLive.layer(fake).pipe(Layer.provide(AppConfig.memory()))))
   })
 
   it.effect('passes onlyIf to R2 as etagMatches and fails with ContentIntegrity when R2 answers without a body', () => {
@@ -198,7 +198,7 @@ describe('Storage.live', () => {
       const failed = yield* storage.get('k', { onlyIf: { etagMatches: 'abc' } }).pipe(Effect.flip)
       assert.strictEqual(failed._tag, 'ContentIntegrity')
       assert.deepStrictEqual(calls, [{ range: { offset: 0, length: 2 }, onlyIf: { etagMatches: 'abc' } }, { onlyIf: { etagMatches: 'abc' } }])
-    }).pipe(Effect.provide(StorageLive.layer(fake).pipe(Layer.provide(AppConfig.test()))))
+    }).pipe(Effect.provide(StorageLive.layer(fake).pipe(Layer.provide(AppConfig.memory()))))
   })
 
   it.effect('fails with ConfigError when R2 credentials are missing', () =>
@@ -206,7 +206,7 @@ describe('Storage.live', () => {
       const storage = yield* Storage
       const error = yield* storage.presignUpload('k', signed(60)).pipe(Effect.flip)
       assert.strictEqual(error._tag, 'ConfigError')
-    }).pipe(Effect.provide(StorageLive.layer(bucket).pipe(Layer.provide(AppConfig.test({ r2Presign: Option.none() }))))),
+    }).pipe(Effect.provide(StorageLive.layer(bucket).pipe(Layer.provide(AppConfig.memory({ r2Presign: Option.none() }))))),
   )
 })
 

@@ -9,7 +9,7 @@ import { seedAuthor, seedPost } from '../testing/blog'
 import { BLOG_PAGE_MAX, BLOG_SLUG_MAX } from '#/shared/marketingRoutes'
 import { authorPage, blogListPage, postPage } from './blogPages'
 
-const layer = Layer.mergeAll(DbMemory.memory, AppConfig.test({ siteUrl: new URL('https://viz-cad.com') }))
+const layer = Layer.mergeAll(DbMemory.memory, AppConfig.memory({ siteUrl: new URL('https://viz-cad.com') }))
 const shared = Effect.fnUntraced(function* () {
   return Layer.succeedContext(yield* Effect.context<Db | AppConfig.AppConfig>())
 })
@@ -41,7 +41,7 @@ describe('blog page results', () => {
       // Every Db call fails: a 404 here proves the input was rejected before any read.
       const noDb = Layer.mergeAll(
         Layer.succeed(DbService, DbService.of({ use: () => Effect.fail(new DbError({ cause: new Error('must not read') })) })),
-        AppConfig.test({ siteUrl: new URL('https://viz-cad.com') }),
+        AppConfig.memory({ siteUrl: new URL('https://viz-cad.com') }),
       )
       const notFound = { ok: false, status: 404 } as const
       for (const page of [BLOG_PAGE_MAX + 1, 99_999, 0, 1.5, Number.NaN, '2']) assert.deepStrictEqual(yield* blogListPage({ locale: 'en', page }, noDb), notFound)
@@ -69,7 +69,7 @@ describe('blog page results', () => {
     Effect.gen(function* () {
       const failing = Layer.mergeAll(
         Layer.succeed(DbService, DbService.of({ use: () => Effect.fail(new DbError({ cause: new Error('down') })) })),
-        AppConfig.test({ siteUrl: new URL('https://viz-cad.com') }),
+        AppConfig.memory({ siteUrl: new URL('https://viz-cad.com') }),
       )
       assert.deepStrictEqual(yield* postPage({ locale: 'en', slug: 'x' }, failing), { ok: false, status: 500 })
     }),
